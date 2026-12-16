@@ -21,6 +21,7 @@ What is rule-based and what is machine-learned
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import math
 import pickle
@@ -37,6 +38,8 @@ ARTIFACTS = Path(__file__).resolve().parent / "artifacts"
 #: Scenario lever for snow chains on low-class roads (assumption, see module docstring).
 CHAINS_CLOSURE_MULTIPLIER = 1.5
 CHAINS_LOW_SPEED_FACTOR = 0.45
+#: Points on each one-lever response curve returned by ``surrogate_trace``.
+SURROGATE_CURVE_POINTS = 21
 #: Pins closer than this to a mapped road are treated as "at the road" (no
 #: separate walking leg); farther than this the final hop is walked at the
 #: over-snow foot speed. GEOFF's graph has no driveways or building entrances.
@@ -171,6 +174,10 @@ class GulmargEngine:
                 "metrics": s.get("metrics", {}),
                 "features": list(meta["storm_lab"]["features"]),
                 "param_specs": meta["storm_lab"]["param_specs"],
+                "fingerprint": s.get("fingerprint"),
+                "trained_at": s.get("trained_at"),
+                # Filled lazily by surrogate_structure() the first time it is asked for.
+                "structure": None,
             }
             self.surrogate["mean_r2"] = float(np.mean(
                 [m["r2"] for m in self.surrogate["metrics"].values()
@@ -283,10 +290,9 @@ class GulmargEngine:
         return Condition.from_snow(snow_cm, has_chains, is_snowing, self)
 
     # --------------------------------------------------------------- surrogate
-    def surrogate_predict(self, params: dict[str, Any] | None) -> dict[str, Any] | None:
-        if self.surrogate is None:
-            return None
-        vals = {}
+    def _surrogate_params(self, params: dict[str, Any] | None) -> dict[str, float]:
+        """Slider settings resolved against the param specs and clamped to the fitted box."""
+        vals: dict[str, float] = {}
         for f in self.surrogate["features"]:
             spec = self.surrogate["param_specs"][f]
             v = (params or {}).get(f, spec["default"])
@@ -295,12 +301,62 @@ class GulmargEngine:
             except (TypeError, ValueError):
                 v = float(spec["default"])
             vals[f] = float(np.clip(v, float(spec["min"]), float(spec["max"])))
+        return vals
+
+    def _surrogate_predict_raw(self, vals: dict[str, float]) -> dict[str, float]:
+        """Prediction for already-resolved settings, clipped to the training range."""
         x = np.array([[vals[f] for f in self.surrogate["features"]]], dtype=float)
         out = self.surrogate["pipeline"].predict(x)[0]
         pred = {}
         for k, raw in zip(self.surrogate["targets"], out):
             lo, hi = self.surrogate["bounds"].get(k, (-np.inf, np.inf))
             pred[k] = float(np.clip(float(raw), lo, hi))
+        return pred
+
+    def _surrogate_boosting(self):
+        """(scaler, per-target tree ensembles) if the fitted pipeline is a
+        boosted-tree model with readable internals, else None."""
+        pipe = self.surrogate["pipeline"]
+        try:
+            scale = pipe.named_steps["scale"]
+            ests = list(pipe.named_steps["hgb"].estimators_)
+        except (AttributeError, KeyError):
+            return None
+        if not ests or not all(
+            hasattr(e, "_predictors") and hasattr(e, "_baseline_prediction") for e in ests
+        ):
+            return None
+        return scale, ests
+
+    def _surrogate_tables(self, ests) -> dict[str, list[tuple]]:
+        """Plain-Python node lists for every tree, built once and cached.
+
+        Walking numpy structured scalars in a Python loop is ~50x slower than
+        walking these lists, which matters because /surrogate/trace follows
+        one path through all 2,400 trees on every slider change.
+        """
+        cached = self.surrogate.get("tables")
+        if cached is not None:
+            return cached
+        tables: dict[str, list[tuple]] = {}
+        for k, est in zip(self.surrogate["targets"], ests):
+            per_tree = []
+            for it in est._predictors:
+                nd = it[0].nodes
+                per_tree.append((
+                    nd["feature_idx"].tolist(), nd["num_threshold"].tolist(),
+                    nd["left"].tolist(), nd["right"].tolist(),
+                    nd["is_leaf"].tolist(), nd["value"].tolist(),
+                ))
+            tables[k] = per_tree
+        self.surrogate["tables"] = tables
+        return tables
+
+    def surrogate_predict(self, params: dict[str, Any] | None) -> dict[str, Any] | None:
+        if self.surrogate is None:
+            return None
+        vals = self._surrogate_params(params)
+        pred = self._surrogate_predict_raw(vals)
         return {
             "params": vals,
             "prediction": {k: round(v, 2) for k, v in pred.items()},
@@ -311,6 +367,165 @@ class GulmargEngine:
             },
             "note": "Valley-wide outlook from the Storm Lab surrogate; individual route times below use the road graph directly.",
         }
+
+    def surrogate_structure(self) -> dict[str, Any]:
+        """What the fitted surrogate is made of, read from the loaded artifact.
+
+        For the bundled boosted-tree model: the five inputs with their
+        standardiser, and per target head the number of trees, leaves, depth
+        and how many splits use each lever. Cached after the first call.
+        """
+        if self.surrogate is None:
+            return {"available": False, "reason": "No surrogate model artifact is loaded."}
+        s = self.surrogate
+        if s.get("structure") is not None:
+            return s["structure"]
+        built = self._surrogate_boosting()
+        if built is None:
+            return {
+                "available": False,
+                "reason": (
+                    f"The bundled surrogate ({s['family']}) has no tree structure to draw; "
+                    "only boosted-tree artifacts can be opened node by node."
+                ),
+            }
+        scale, ests = built
+        feats = s["features"]
+        nf = len(feats)
+        inputs = []
+        for i, f in enumerate(feats):
+            spec = s["param_specs"][f]
+            inputs.append({
+                "key": f, "label": spec["label"], "unit": spec["unit"],
+                "min": float(spec["min"]), "max": float(spec["max"]),
+                "step": float(spec["step"]), "default": float(spec["default"]),
+                "scaler_mean": round(float(scale.mean_[i]), 4),
+                "scaler_scale": round(float(scale.scale_[i]), 4),
+            })
+        heads = []
+        for k, est in zip(s["targets"], ests):
+            trees = int(len(est._predictors))
+            splits = np.zeros(nf, dtype=int)
+            leaves = 0
+            depth = 0
+            for it in est._predictors:
+                nodes = it[0].nodes
+                leaf = nodes["is_leaf"].astype(bool)
+                leaves += int(leaf.sum())
+                depth = max(depth, int(nodes["depth"].max()))
+                splits += np.bincount(nodes["feature_idx"][~leaf], minlength=nf)[:nf]
+            m = s["metrics"].get(k, {})
+            lo, hi = s["bounds"].get(k, (None, None))
+            heads.append({
+                "key": k, "n_trees": trees,
+                "leaves": leaves, "n_splits": int(splits.sum()), "depth": depth,
+                "splits": {f: int(splits[i]) for i, f in enumerate(feats)},
+                "baseline": round(float(est._baseline_prediction.ravel()[0]), 4),
+                "r2": m.get("r2"), "mae": m.get("mae"), "std": m.get("std"),
+                "bounds": [float(lo), float(hi)] if lo is not None else None,
+            })
+        trained_at = s.get("trained_at")
+        structure = {
+            "available": True,
+            "kind": "boosted_trees",
+            "family": s["family"],
+            "estimator": type(ests[0]).__name__,
+            "n_samples": s["n_samples"],
+            "mean_heldout_r2": round(s["mean_r2"], 3),
+            "fingerprint": s.get("fingerprint"),
+            "trained_at_utc": (
+                dt.datetime.fromtimestamp(float(trained_at), dt.timezone.utc).isoformat(timespec="seconds")
+                if trained_at else None
+            ),
+            "inputs": inputs,
+            "heads": heads,
+            "totals": {
+                "heads": len(heads),
+                "trees": sum(h["n_trees"] for h in heads),
+                "leaves": sum(h["leaves"] for h in heads),
+                "splits": sum(h["n_splits"] for h in heads),
+            },
+            "note": (
+                "The fitted surrogate is a gradient-boosted tree ensemble, not a neural network: "
+                "five levers are standardised and fed to one head per target, and each head adds "
+                "the leaf values of its boosted trees to a baseline."
+            ),
+            "disclaimer": DISCLAIMER,
+        }
+        s["structure"] = structure
+        return structure
+
+    def surrogate_trace(self, params: dict[str, Any] | None) -> dict[str, Any] | None:
+        """Live state of the fitted surrogate at one slider setting.
+
+        Returns the standardised inputs, the clipped prediction and, for a
+        boosted-tree artifact, every tree's leaf value for this setting (the
+        leaf values plus each head's baseline are the raw prediction before
+        clipping), plus a one-lever-at-a-time response curve for every lever
+        and target with the other four held at the given settings.
+        """
+        if self.surrogate is None:
+            return None
+        s = self.surrogate
+        feats = s["features"]
+        vals = self._surrogate_params(params)
+        x = np.array([[vals[f] for f in feats]], dtype=float)
+        pred = self._surrogate_predict_raw(vals)
+        out: dict[str, Any] = {
+            "params": vals,
+            "prediction": {k: round(v, 2) for k, v in pred.items()},
+        }
+        built = self._surrogate_boosting()
+        if built is not None:
+            scale, ests = built
+            xs = scale.transform(x)[0]
+            xsv = xs.tolist()
+            out["z"] = {f: round(float(xs[i]), 3) for i, f in enumerate(feats)}
+            tables = self._surrogate_tables(ests)
+            contributions: dict[str, list[float]] = {}
+            baseline: dict[str, float] = {}
+            for k, est in zip(s["targets"], ests):
+                leaves = []
+                for feat, thr, left, right, leaf, val in tables[k]:
+                    i = 0
+                    while not leaf[i]:
+                        i = left[i] if xsv[feat[i]] <= thr[i] else right[i]
+                    leaves.append(round(val[i], 4))
+                contributions[k] = leaves
+                baseline[k] = round(float(est._baseline_prediction.ravel()[0]), 4)
+            out["baseline"] = baseline
+            out["contributions"] = contributions
+            out["tree_counts"] = {k: len(v) for k, v in contributions.items()}
+        # All five sweeps go through one predict call: the multi-output
+        # wrapper's per-call overhead is about as large as the trees themselves.
+        npts = SURROGATE_CURVE_POINTS
+        grids: list[tuple[str, np.ndarray]] = []
+        blocks = []
+        for fi, f in enumerate(feats):
+            spec = s["param_specs"][f]
+            grid = np.linspace(float(spec["min"]), float(spec["max"]), npts)
+            block = np.tile(x, (npts, 1))
+            block[:, fi] = grid
+            grids.append((f, grid))
+            blocks.append(block)
+        raw_all = s["pipeline"].predict(np.vstack(blocks))
+        curves: dict[str, Any] = {}
+        for bi, (f, grid) in enumerate(grids):
+            raw = raw_all[bi * npts:(bi + 1) * npts]
+            ys: dict[str, list[float]] = {}
+            for j, k in enumerate(s["targets"]):
+                lo, hi = s["bounds"].get(k, (-np.inf, np.inf))
+                ys[k] = [round(float(v), 3) for v in np.clip(raw[:, j], lo, hi)]
+            curves[f] = {"x": [round(float(v), 4) for v in grid], "y": ys}
+        out["curves"] = curves
+        out["curve_points"] = npts
+        out["note"] = (
+            "Each point on a response curve is the fitted surrogate's prediction with one lever "
+            "moved and the other four held at these settings, clipped to the range seen in training. "
+            "Leaf values are the raw units of the boosted trees; baseline plus all leaf values is "
+            "the prediction before clipping."
+        )
+        return out
 
     # ------------------------------------------------------------------ route
     def _reconstruct(self, preds: np.ndarray, source: int, target: int) -> list[int]:

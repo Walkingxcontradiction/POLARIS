@@ -14,6 +14,9 @@ GET  /situation cached forecast as issued, run through the road model with no le
 GET  /terrain-grid  downsampled elevation grid for the elevation-gated snow overlay
 POST /simulate  one scenario for a clicked point
 POST /outlook   valley-wide outlook from the Storm Lab gradient-boosting surrogate
+GET  /surrogate       what the fitted surrogate is made of (inputs, target heads, trees)
+POST /surrogate/trace live state of the surrogate: standardised inputs, per-tree leaf
+                      values and one-lever response curves for the current slider settings
 
 The engine (``engine.py``) is self-contained: it reads the exported artifacts in
 ``artifacts/`` and needs neither the parent POLARIS repository nor network
@@ -149,7 +152,7 @@ def root() -> dict[str, Any]:
         "name": "Gulmarg Winter Emergency Response API",
         "docs": "/docs",
         "endpoints": ["/health", "/meta", "/hubs", "/simulate", "/outlook", "/forecast",
-                      "/situation", "/terrain-grid"],
+                      "/situation", "/terrain-grid", "/surrogate", "/surrogate/trace"],
         "disclaimer": DISCLAIMER,
     }
 
@@ -215,6 +218,29 @@ def outlook(req: OutlookRequest | None = None) -> dict[str, Any]:
     eng = _engine()
     storm = req.storm_params.model_dump(exclude_none=True) if req and req.storm_params else None
     out = eng.surrogate_predict(storm or None)
+    if out is None:
+        return {"available": False, "reason": "No surrogate model artifact is loaded."}
+    return {"available": True, **out, "disclaimer": DISCLAIMER}
+
+
+@app.get("/surrogate")
+def surrogate() -> dict[str, Any]:
+    """What the fitted Storm Lab surrogate is made of, read from the loaded
+    artifact: the five inputs with their standardiser, and for every target
+    head the number of boosted trees, leaves, depth and split counts per
+    lever. The bundled model is gradient-boosted trees, not a neural network."""
+    return _engine().surrogate_structure()
+
+
+@app.post("/surrogate/trace")
+def surrogate_trace(req: OutlookRequest | None = None) -> dict[str, Any]:
+    """Live state of the fitted surrogate for the given slider settings:
+    standardised inputs, clipped prediction, each tree's leaf value for this
+    setting (they add up to the raw prediction before clipping) and a
+    one-lever-at-a-time response curve for every lever and target."""
+    eng = _engine()
+    storm = req.storm_params.model_dump(exclude_none=True) if req and req.storm_params else None
+    out = eng.surrogate_trace(storm or None)
     if out is None:
         return {"available": False, "reason": "No surrogate model artifact is loaded."}
     return {"available": True, **out, "disclaimer": DISCLAIMER}

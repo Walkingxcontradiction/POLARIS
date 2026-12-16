@@ -29,6 +29,27 @@ export function snowWord(cm) {
   return "Extreme · whiteout";
 }
 
+/** Format a Storm Lab lever setting with its unit, e.g. "1.00×" or "−2.0 °C". */
+export function fmtLever(key, v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "—";
+  const signed = (d) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(d)}`;
+  switch (key) {
+    case "precip_multiplier":
+      return `${n.toFixed(2)}×`;
+    case "temperature_offset_c":
+      return `${signed(1)} °C`;
+    case "humidity_offset_pct":
+      return `${signed(0)} %`;
+    case "duration_multiplier":
+      return `${n.toFixed(2)}×`;
+    case "orographic_gradient_pct_per_km":
+      return `${n.toFixed(0)} %`;
+    default:
+      return String(n);
+  }
+}
+
 export function titleCase(s) {
   const str = String(s || "").replace(/_/g, " ");
   return str ? str[0].toUpperCase() + str.slice(1) : "";

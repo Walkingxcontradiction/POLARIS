@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { postJson } from "../api.js";
-import { RISK_LABEL, etaModeLine } from "../ui.js";
+import SurrogatePanel from "../SurrogatePanel.jsx";
+import { RISK_LABEL, etaModeLine, fmtLever } from "../ui.js";
 
 /** Targets the surrogate predicts that are worth showing, in display order. */
 const TARGETS = [
@@ -12,27 +13,6 @@ const TARGETS = [
   { key: "n_over_2h", label: "Settlements over 2 h from care", unit: "of 132", count: true },
   { key: "n_losing_access", label: "Settlements losing vehicle access", unit: "of 132", count: true },
 ];
-
-/** Short, key-specific number formatting for the five levers. */
-function fmtValue(key, v) {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return "—";
-  const signed = (d) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(d)}`;
-  switch (key) {
-    case "precip_multiplier":
-      return `${n.toFixed(2)}×`;
-    case "temperature_offset_c":
-      return `${signed(1)} °C`;
-    case "humidity_offset_pct":
-      return `${signed(0)} %`;
-    case "duration_multiplier":
-      return `${n.toFixed(2)}×`;
-    case "orographic_gradient_pct_per_km":
-      return `${n.toFixed(0)} %`;
-    default:
-      return String(n);
-  }
-}
 
 function unitNote(key) {
   switch (key) {
@@ -67,7 +47,7 @@ function Lever({ name, spec, value, onChange }) {
           {spec.label}
         </label>
         <span className="shrink-0 whitespace-nowrap font-mono text-[11px] font-medium text-ink">
-          {fmtValue(name, value)}
+          {fmtLever(name, value)}
           <span className="ml-1 text-[9px] font-normal uppercase tracking-[0.08em] text-ink-mute">
             {unitNote(name)}
           </span>
@@ -84,12 +64,12 @@ function Lever({ name, spec, value, onChange }) {
         className="depth-slider mt-1.5"
         style={{ "--pct": `${pct}%`, "--fill": changed ? "#1f6a85" : "#16191c" }}
         aria-label={`${spec.label} (${spec.unit})`}
-        aria-valuetext={`${fmtValue(name, value)} ${unitNote(name)}`}
+        aria-valuetext={`${fmtLever(name, value)} ${unitNote(name)}`}
       />
       <div className="mt-0.5 flex justify-between font-mono text-[8.5px] text-ink-mute" aria-hidden="true">
-        <span>{fmtValue(name, min)}</span>
-        <span>forecast as issued: {fmtValue(name, spec.default)}</span>
-        <span>{fmtValue(name, max)}</span>
+        <span>{fmtLever(name, min)}</span>
+        <span>forecast as issued: {fmtLever(name, spec.default)}</span>
+        <span>{fmtLever(name, max)}</span>
       </div>
       <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-mute">{spec.help}</p>
       <span className="sr-only">{`step ${step.toFixed(dec)}`}</span>
@@ -507,6 +487,9 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
           </section>
         </div>
       </div>
+
+      {/* ---------------- inside the fitted model ---------------- */}
+      <SurrogatePanel active={active} paramKey={paramKey} />
 
       {/* ---------------- what the AI is / isn't ---------------- */}
       <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
