@@ -432,7 +432,7 @@ class GulmargEngine:
 
         delay = float(snow_eta - baseline_eta)
         mult = float(snow_eta / baseline_eta) if baseline_eta > 1e-9 else float("nan")
-        risk = _risk_level(snow_eta, eta_mode, baseline_eta)
+        risk = _risk_level(snow_eta, eta_mode, baseline_eta, snow_cm)
 
         # ---- advisory text ---------------------------------------------------
         closed_labels = [CLASS_LABELS.get(c, c) for c in sorted(cond.closed)]
@@ -452,6 +452,12 @@ class GulmargEngine:
                 warnings.append("Open but slowed by lying snow: " + slows + ".")
         if cond.closed and not route_closed:
             warnings.append("Road classes shut in this scenario: " + ", ".join(closed_labels) + ". Your route stays on open classes.")
+        if snow_cm >= 100.0:
+            warnings.append(
+                f"Extreme snow depth scenario ({snow_cm:.0f} cm lying snow): every road class is modelled "
+                "as overwhelmed and response is on foot or not possible by vehicle. This is a what-if "
+                "stress scenario, not a forecast."
+            )
         if hub_path_len["bridges"] > 0 and not off_road:
             warnings.append(f"Route crosses {hub_path_len['bridges']} mapped bridge(s); bridge condition is not monitored by this simulator.")
         if off_road:
@@ -572,9 +578,14 @@ class GulmargEngine:
         }
 
 
-def _risk_level(snow_eta_min: float, eta_mode: str, baseline_eta_min: float) -> str:
-    """Risk bands aligned with GEOFF's TTES bands (15, 30, 60, 120, 240 min)."""
-    if snow_eta_min > 120.0:
+def _risk_level(snow_eta_min: float, eta_mode: str, baseline_eta_min: float,
+                snow_cm: float = 0.0) -> str:
+    """Risk bands aligned with GEOFF's TTES bands (15, 30, 60, 120, 240 min).
+
+    Lying snow at or above 100 cm is classed critical on its own: at that
+    depth even the ploughed high-class roads are modelled as overwhelmed.
+    """
+    if snow_eta_min > 120.0 or snow_cm >= 100.0:
         return "critical"
     if snow_eta_min > 60.0 or eta_mode != "vehicle":
         return "high"
@@ -624,6 +635,11 @@ def _advice(snow_cm: float, has_chains: bool, cond: "Condition", eta_mode: str, 
                 "is off the drivable network, so a foot approach still applies.")
     if eta_mode == "vehicle" and snow_cm >= 1.0:
         out.append("Allow extra time, keep headlights on, and check road status with the district administration before setting out.")
+    if snow_cm >= 100.0:
+        out.append(
+            "At 100 cm or more of lying snow, do not travel by road at all. Shelter in place, keep warm "
+            "and contact the district control room; road and avalanche conditions are beyond this model."
+        )
     if snow_cm < 1.0:
         out.append("No snow effect is modelled at this depth. Standard mountain-road care applies.")
     out.append("Simulation estimate only; in a real emergency call the local authorities.")
@@ -686,7 +702,8 @@ class Condition:
                     reopened.append(road_class)
         name = ("clear" if snow_depth_cm < 1 else
                 "light snow" if snow_depth_cm < 10 else
-                "heavy snow" if snow_depth_cm < 25 else "severe snow")
+                "heavy snow" if snow_depth_cm < 25 else
+                "severe snow" if snow_depth_cm < 100 else "extreme snow")
         cond = cls(
             name=name, factors=factors, closed=closed, snow_depth_cm=float(snow_depth_cm),
             basis=(
