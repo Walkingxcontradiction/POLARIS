@@ -1,0 +1,40 @@
+# NEGATIVE CONTROL.
+#
+# Sets the synthetic network effect to exactly zero, which makes the central
+# hypothesis false by construction: the disruption process does not depend on
+# infrastructure-dependency structure at all.
+#
+# A correct evaluation engine MUST report "inconclusive" or "not supported"
+# here. If this run reports the hypothesis as supported, the evaluation engine
+# has a bug and no other result from the platform should be trusted. This is
+# asserted in tests/test_evaluation.py::test_negative_control_hypothesis_false.
+name: null_control
+region_key: tx_triangle
+event_key: uri_2021
+seed: 7
+estimator_key: hist_gbm
+n_bootstrap: 300
+primary_metric: auprc
+
+cv:
+  n_splits: 5
+  buffer_cells: 1
+
+model_blocks: [B_weather_exposure, C_polaris_integrated]
+baseline_block: B_weather_exposure
+treatment_block: C_polaris_integrated
+
+synthetic:
+  network_effect: 0.0          # the hypothesis is false by construction
+  base_rate: 0.17
+  reporting_bias: 0.55
+
+stages:
+  comparison: true
+  civi: false
+  cascade: false
+  recovery: false
+  optimisation: false
+  robustness: false
+  ablation: false
+  sensitivity: false

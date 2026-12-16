@@ -1,0 +1,51 @@
+# Full study: every stage including ablation and sensitivity.
+# Expect this to take considerably longer than the baseline configuration,
+# because the sensitivity sweep re-runs the pipeline and comparison per
+# configuration.
+name: full_study
+region_key: tx_triangle
+event_key: uri_2021
+seed: 20261212
+estimator_key: hist_gbm
+n_bootstrap: 500
+primary_metric: auprc
+
+cv:
+  n_splits: 5
+  buffer_cells: 1
+  block_size_cells: 6
+
+model_blocks:
+  - A_weather_only
+  - B_weather_exposure
+  - C_polaris_integrated
+  - Z_exposure_confound_probe
+
+synthetic:
+  network_effect: 0.9
+  base_rate: 0.17
+
+stages:
+  comparison: true
+  civi: true
+  cascade: true
+  recovery: true
+  optimisation: true
+  robustness: true
+  ablation: true
+  sensitivity: true
+
+ablation:
+  kind: block
+
+sensitivity:
+  max_configurations: 10
+
+optimisation:
+  n_facilities: 10
+  max_demand_cells: 400
+  time_limit_s: 40.0
+
+robustness:
+  n_scenarios: 25
+  demand_cv: 0.35

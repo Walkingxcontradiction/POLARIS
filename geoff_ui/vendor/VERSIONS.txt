@@ -1,0 +1,13 @@
+Vendored browser libraries for the GEOFF digital twin.
+
+deck.gl        9.1.14   MIT     dist.min.js        -> deck.gl.min.js
+maplibre-gl    4.7.1    BSD-3   dist/maplibre-gl.js
+maplibre-gl    4.7.1    BSD-3   dist/maplibre-gl.css
+
+Installed from the npm registry and vendored rather than loaded from a CDN.
+Two reasons. The twin must render in an environment with no outbound internet
+access, which is the case in GEOFF's own build and test environment and may
+well be the case in a field deployment during the exact winter storm the
+application exists to support. And a pinned local copy cannot change
+underneath the application between runs, so a view that was verified stays
+verified.

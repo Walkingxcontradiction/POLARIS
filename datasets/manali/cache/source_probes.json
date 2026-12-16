@@ -1,0 +1,135 @@
+{
+  "isro_bhoonidhi": {
+    "status": "auth_required",
+    "status_detail": "HTTP 401. The endpoint is reachable and answered, but refused without credentials. This confirms the service exists; GEOFF simply has no account configured.",
+    "http_code": 401,
+    "latency_ms": 1940.5596139999943,
+    "last_probe_utc": "2026-12-13T05:11:16+00:00"
+  },
+  "isro_bhuvan": {
+    "status": "unreachable",
+    "status_detail": "No response (TimeoutError: The read operation timed out). This may be the service, the network or a firewall; GEOFF cannot tell which.",
+    "http_code": null,
+    "latency_ms": 21854.890784999952,
+    "last_probe_utc": "2026-12-13T05:11:37+00:00"
+  },
+  "isro_mosdac": {
+    "status": "unreachable",
+    "status_detail": "No response (URLError: <urlopen error [Errno 104] Connection reset by peer>). This may be the service, the network or a firewall; GEOFF cannot tell which.",
+    "http_code": null,
+    "latency_ms": 18486.633855000036,
+    "last_probe_utc": "2026-12-13T05:11:56+00:00"
+  },
+  "isro_cartodem": {
+    "status": "manual_only",
+    "status_detail": "No programmatic endpoint to test. Access is through a portal or a credentialed workflow, so GEOFF documents this source rather than claiming a connection.",
+    "http_code": null,
+    "latency_ms": null,
+    "last_probe_utc": "2026-12-13T05:11:56+00:00"
+  },
+  "nasa_modis_snow": {
+    "status": "available",
+    "status_detail": "HTTP 200 in 795 ms.",
+    "http_code": 200,
+    "latency_ms": 795.4040659999464,
+    "last_probe_utc": "2026-12-13T05:11:57+00:00"
+  },
+  "nasa_nasadem": {
+    "status": "available",
+    "status_detail": "HTTP 200 in 328 ms.",
+    "http_code": 200,
+    "latency_ms": 328.21393100005025,
+    "last_probe_utc": "2026-12-13T05:11:57+00:00"
+  },
+  "nasa_gpm_imerg": {
+    "status": "available",
+    "status_detail": "HTTP 200 in 305 ms.",
+    "http_code": 200,
+    "latency_ms": 304.57960499995806,
+    "last_probe_utc": "2026-12-13T05:11:57+00:00"
+  },
+  "nasa_viirs": {
+    "status": "manual_only",
+    "status_detail": "No programmatic endpoint to test. Access is through a portal or a credentialed workflow, so GEOFF documents this source rather than claiming a connection.",
+    "http_code": null,
+    "latency_ms": null,
+    "last_probe_utc": "2026-12-13T05:11:57+00:00"
+  },
+  "esa_copernicus_dem": {
+    "status": "available",
+    "status_detail": "HTTP 200 in 372 ms.",
+    "http_code": 200,
+    "latency_ms": 372.252352999908,
+    "last_probe_utc": "2026-12-13T05:11:58+00:00"
+  },
+  "esa_sentinel2": {
+    "status": "available",
+    "status_detail": "HTTP 200 in 383 ms.",
+    "http_code": 200,
+    "latency_ms": 383.26145299993186,
+    "last_probe_utc": "2026-12-13T05:11:58+00:00"
+  },
+  "esa_sentinel1": {
+    "status": "available",
+    "status_detail": "HTTP 200 in 178 ms.",
+    "http_code": 200,
+    "latency_ms": 178.19850199998655,
+    "last_probe_utc": "2026-12-13T05:11:58+00:00"
+  },
+  "esa_worldcover": {
+    "status": "available",
+    "status_detail": "HTTP 200 in 425 ms.",
+    "http_code": 200,
+    "latency_ms": 424.94082300004266,
+    "last_probe_utc": "2026-12-13T05:11:59+00:00"
+  },
+  "ecmwf_era5_land": {
+    "status": "rate_limited",
+    "status_detail": "HTTP 429: rate limited. Retry later.",
+    "http_code": 429,
+    "latency_ms": 504.69919900001514,
+    "last_probe_utc": "2026-12-13T05:11:59+00:00"
+  },
+  "open_meteo_forecast": {
+    "status": "unreachable",
+    "status_detail": "No response (URLError: <urlopen error [Errno 104] Connection reset by peer>). This may be the service, the network or a firewall; GEOFF cannot tell which.",
+    "http_code": null,
+    "latency_ms": 14516.233100000023,
+    "last_probe_utc": "2026-12-13T05:12:14+00:00"
+  },
+  "osm_overpass": {
+    "status": "error",
+    "status_detail": "HTTP 504: Gateway Time-out",
+    "http_code": 504,
+    "latency_ms": 1365.3106689999959,
+    "last_probe_utc": "2026-12-13T05:12:15+00:00"
+  },
+  "osm_nominatim": {
+    "status": "available",
+    "status_detail": "HTTP 200 in 272 ms.",
+    "http_code": 200,
+    "latency_ms": 272.43688400005794,
+    "last_probe_utc": "2026-12-13T05:12:15+00:00"
+  },
+  "imd_forecast": {
+    "status": "manual_only",
+    "status_detail": "No programmatic endpoint to test. Access is through a portal or a credentialed workflow, so GEOFF documents this source rather than claiming a connection.",
+    "http_code": null,
+    "latency_ms": null,
+    "last_probe_utc": "2026-12-13T05:12:15+00:00"
+  },
+  "hp_sdma": {
+    "status": "manual_only",
+    "status_detail": "No programmatic endpoint to test. Access is through a portal or a credentialed workflow, so GEOFF documents this source rather than claiming a connection.",
+    "http_code": null,
+    "latency_ms": null,
+    "last_probe_utc": "2026-12-13T05:12:15+00:00"
+  },
+  "worldpop": {
+    "status": "manual_only",
+    "status_detail": "No programmatic endpoint to test. Access is through a portal or a credentialed workflow, so GEOFF documents this source rather than claiming a connection.",
+    "http_code": null,
+    "latency_ms": null,
+    "last_probe_utc": "2026-12-13T05:12:15+00:00"
+  }
+}

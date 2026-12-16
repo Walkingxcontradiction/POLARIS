@@ -1,0 +1,27 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+
+# POLARIS working data. Run directories are reproducible from their manifests,
+# so they are not version controlled; keep the configs instead.
+datasets/raw/*
+datasets/interim/*
+datasets/processed/*
+datasets/cache/*
+!datasets/**/.gitkeep
+models/*
+!models/.gitkeep
+outputs/runs/*
+outputs/figures/*
+outputs/tables/*
+!outputs/**/.gitkeep
+
+.pytest_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+.DS_Store
+.streamlit/secrets.toml

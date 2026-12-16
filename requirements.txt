@@ -1,0 +1,70 @@
+# POLARIS requirements
+#
+# Tiered deliberately. The core tier is everything the scientific backend and
+# the test suite need; POLARIS runs end to end in synthetic mode with only
+# these. The remaining tiers add live Earth-observation access and optional
+# estimators, and the code degrades with a recorded reason when they are
+# absent rather than failing.
+#
+#   pip install -r requirements.txt
+#
+# Minimal install (backend plus tests, no live data, no UI):
+#   pip install numpy pandas scipy scikit-learn networkx
+
+# ---------------------------------------------------------------- core
+numpy>=1.26
+pandas>=2.0
+scipy>=1.11                 # scipy.optimize.milp (HiGHS) powers the exact p-median
+scikit-learn>=1.3
+networkx>=3.1
+
+# ------------------------------------------------------ application layer
+streamlit>=1.36             # st.navigation requires 1.36 or newer
+plotly>=5.18
+pydeck>=0.8
+folium>=0.15
+streamlit-folium>=0.18
+matplotlib>=3.8
+altair>=5.0
+
+# ------------------------------------------------------------- geospatial
+pyproj>=3.6                 # without it, CRS handling falls back to a local
+                            # tangent-plane approximation and records the fact
+shapely>=2.0
+geopandas>=0.14
+rasterio>=1.3
+xarray>=2023.1
+rioxarray>=0.15
+pyarrow>=14.0               # GeoParquet and fast columnar IO
+
+# -------------------------------------------- live Earth-observation access
+# Without these POLARIS reports every provider unavailable, with the reason,
+# and falls back to the clearly labelled synthetic scenario.
+pystac-client>=0.7
+planetary-computer>=1.0
+requests>=2.31
+httpx>=0.26
+zarr>=2.16                  # ERA5 is served as Zarr
+
+# ------------------------------------------------------ optional estimators
+# The capacity guard substitutes an available estimator of the same family and
+# records the substitution when these are missing.
+xgboost>=2.0
+lightgbm>=4.1
+
+# --------------------------------------------------------------- tooling
+pyyaml>=6.0                 # experiment configuration files
+pytest>=7.4
+
+# ------------------------------------------------------- optional extras
+# mlflow>=2.9               # experiment tracking; POLARIS writes its own run
+#                           # manifests, so this is additive rather than required
+# torch>=2.1                # only needed for neural estimators, which the
+#                           # capacity guard will refuse on samples this size
+
+# --- GEOFF additions -------------------------------------------------------
+# networkx is already required by POLARIS for its infrastructure graphs and is
+# reused here for road routing. opencv-python-headless is used for fast PNG
+# encoding and image filtering in the digital twin's terrain rendering; the
+# headless build avoids pulling in GUI libraries that a server does not have.
+opencv-python-headless>=4.9

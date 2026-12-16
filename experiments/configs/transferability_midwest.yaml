@@ -1,0 +1,39 @@
+# Transferability probe: a different region and winter regime.
+#
+# The point is NOT to show the model works everywhere. It is to test whether a
+# conclusion drawn in one region holds in another with a different snow
+# climatology and settlement pattern. A result that differs here is evidence
+# against general applicability, which is a finding worth reporting.
+name: transferability_midwest
+region_key: upper_midwest
+event_key: midwest_2019
+seed: 20261212
+estimator_key: hist_gbm
+n_bootstrap: 400
+primary_metric: auprc
+
+cv:
+  n_splits: 5
+  buffer_cells: 1
+  block_size_cells: 5
+
+model_blocks: [A_weather_only, B_weather_exposure, C_polaris_integrated]
+
+synthetic:
+  network_effect: 0.9
+  base_rate: 0.14
+
+stages:
+  comparison: true
+  civi: true
+  cascade: true
+  recovery: false
+  optimisation: true
+  robustness: false
+  ablation: false
+  sensitivity: false
+
+optimisation:
+  n_facilities: 6
+  max_demand_cells: 250
+  time_limit_s: 20.0

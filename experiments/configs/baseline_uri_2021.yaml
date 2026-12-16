@@ -1,0 +1,59 @@
+# POLARIS baseline experiment: February 2021 North American cold wave
+#
+# The primary configuration. Compares the weather-only baseline against the
+# integrated model with buffered spatial cross-validation and a paired block
+# bootstrap, and includes the population-only confound probe that tests whether
+# the exposure signal is really just NOAA Storm Events reporting bias.
+name: baseline_uri_2021
+region_key: tx_triangle
+event_key: uri_2021
+grid_resolution_m: null        # use the region default (5000 m)
+seed: 20261212
+estimator_key: hist_gbm
+calibrate: true
+
+cv:
+  n_splits: 5
+  buffer_cells: 1              # exclusion ring around each test block
+  block_size_cells: 6
+
+n_bootstrap: 400
+metrics: [auprc, auroc, brier]
+primary_metric: auprc          # AUPRC, not AUROC: the target is a rare event
+
+model_blocks:
+  - A_weather_only
+  - B_weather_exposure
+  - C_polaris_integrated
+  - Z_exposure_confound_probe
+baseline_block: A_weather_only
+treatment_block: C_polaris_integrated
+
+synthetic:
+  network_effect: 0.9          # only used when running in synthetic mode
+  base_rate: 0.17
+  reporting_bias: 0.55
+
+stages:
+  comparison: true
+  civi: true
+  cascade: true
+  recovery: true
+  optimisation: true
+  robustness: true
+  ablation: true
+  sensitivity: false
+
+optimisation:
+  n_facilities: 8
+  coverage_radius_min: 30.0
+  max_demand_cells: 300
+  demand_rate: null            # defaults to 0.2% of population
+  time_limit_s: 25.0
+
+robustness:
+  n_scenarios: 15
+  demand_cv: 0.30
+
+ablation:
+  kind: block
