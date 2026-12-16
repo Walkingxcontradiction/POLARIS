@@ -135,7 +135,7 @@ def root() -> dict[str, Any]:
     return {
         "name": "Gulmarg Winter Emergency Response API",
         "docs": "/docs",
-        "endpoints": ["/health", "/meta", "/hubs", "/simulate"],
+        "endpoints": ["/health", "/meta", "/hubs", "/simulate", "/forecast", "/terrain-grid"],
         "disclaimer": DISCLAIMER,
     }
 
@@ -152,6 +152,19 @@ def meta() -> dict[str, Any]:
     out["load_seconds"] = _engine().load_seconds
     out["disclaimer"] = DISCLAIMER
     return out
+
+
+@app.get("/forecast")
+def forecast() -> dict[str, Any]:
+    """Cached Open-Meteo forecast snapshot at Gulmarg town: hourly series,
+    daily summary and the freezing-level snowline. Not live, not observed."""
+    return _engine().forecast_public()
+
+
+@app.get("/terrain-grid")
+def terrain_grid() -> dict[str, Any]:
+    """Downsampled Copernicus DEM grid (metres) for elevation-gated map overlay."""
+    return _engine().terrain_grid_public()
 
 
 @app.get("/hubs")

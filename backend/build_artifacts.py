@@ -335,6 +335,45 @@ def main():
         },
     }
     (OUT / "meta.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False), encoding="utf-8")
+
+    # ---- compact forecast series + downsampled elevation grid for the UI ----
+    # The forecast snapshot is the cached external product behind `series`
+    # (Open-Meteo, same fingerprint as the surrogate). Stored separately from
+    # meta.json so /forecast can serve it without bloating /meta.
+    fc_path = None
+    if fp:
+        cand = gcfg.area_cache_dir(AREA_KEY) / f"forecast_{fp}.json"
+        if cand.exists():
+            fc_path = cand
+    if fc_path is not None:
+        raw = json.loads(fc_path.read_text(encoding="utf-8"))
+        h = raw.get("payload", {}).get("hourly", {})
+        keys = ["temperature_2m", "relative_humidity_2m", "precipitation", "rain", "snowfall",
+                "snow_depth", "cloud_cover", "wind_speed_10m", "wind_gusts_10m",
+                "wind_direction_10m", "freezing_level_height", "weather_code"]
+        fvars = {}
+        for k in keys:
+            vals = h.get(k) or []
+            if k in ("weather_code", "wind_direction_10m"):
+                fvars[k] = [int(round(v)) if v is not None else None for v in vals]
+            else:
+                fvars[k] = [round(float(v), 3) if v is not None else None for v in vals]
+        (OUT / "forecast.json").write_text(json.dumps({
+            "provider": meta["forecast"]["provider"], "label": meta["forecast"]["label"],
+            "fingerprint": fp, "is_stale": bool(meta["forecast"]["is_stale"]),
+            "period": meta["forecast"]["period"],
+            "requested_elevation_m": meta["forecast"]["requested_elevation_m"],
+            "model_elevation_m": raw.get("payload", {}).get("elevation"),
+            "timezone": "UTC", "times": list(h.get("time") or []),
+            "variables": fvars, "units": h.get("hourly_units", {}),
+        }, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+    zs = z[::8, ::8]
+    (OUT / "elev_grid.json").write_text(json.dumps({
+        "bbox": [float(v) for v in terrain.bbox], "rows": int(zs.shape[0]), "cols": int(zs.shape[1]),
+        "step": 8, "source_rows": int(z.shape[0]), "source_cols": int(z.shape[1]),
+        "min_m": round(float(np.nanmin(z)), 1), "max_m": round(float(np.nanmax(z)), 1),
+        "elevations": np.round(zs, 0).astype(int).tolist(),
+    }, separators=(",", ":")), encoding="utf-8")
     print("artifacts written to", OUT, "in %.1fs" % (time.time() - t0))
     for p in sorted(OUT.iterdir()):
         print(f"  {p.name:28s} {p.stat().st_size / 1e6:6.2f} MB")

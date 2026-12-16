@@ -50,6 +50,19 @@ CLASS_LABELS = {
     "unclassified": "Unclassified local road", "residential": "Residential street",
     "track": "Track / unpaved way", "service": "Service road", "motorway": "Motorway",
 }
+#: WMO weather interpretation codes used in the cached Open-Meteo forecast.
+WMO_CODES = {
+    0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast",
+    45: "Fog", 48: "Depositing rime fog",
+    51: "Light drizzle", 53: "Moderate drizzle", 55: "Dense drizzle",
+    56: "Light freezing drizzle", 57: "Dense freezing drizzle",
+    61: "Slight rain", 63: "Moderate rain", 65: "Heavy rain",
+    66: "Light freezing rain", 67: "Heavy freezing rain",
+    71: "Slight snow fall", 73: "Moderate snow fall", 75: "Heavy snow fall",
+    77: "Snow grains", 80: "Slight rain showers", 81: "Moderate rain showers",
+    82: "Violent rain showers", 85: "Slight snow showers", 86: "Heavy snow showers",
+    95: "Thunderstorm", 96: "Thunderstorm with slight hail", 99: "Thunderstorm with heavy hail",
+}
 DISCLAIMER = (
     "Simulation only. Travel times are free-flow model estimates from mapped "
     "roads and assumed speeds, with no traffic, ploughing progress or driver "
@@ -119,6 +132,13 @@ class GulmargEngine:
         self.terrain_z = td["elevation"].astype(np.float64)
         self.terrain_slope = td["slope_deg"].astype(np.float64)
         self.terrain_bbox = [float(v) for v in td["bbox"]]
+
+        # Optional forecast series and downsampled elevation grid for the
+        # dashboard (generated from the same cached datasets as the rest).
+        fpath = self.dir / "forecast.json"
+        self.forecast_series = json.loads(fpath.read_text(encoding="utf-8")) if fpath.exists() else None
+        gpath = self.dir / "elev_grid.json"
+        self.elev_grid = json.loads(gpath.read_text(encoding="utf-8")) if gpath.exists() else None
 
         self.surrogate = None
         sp = self.dir / "surrogate.joblib"
@@ -536,6 +556,174 @@ class GulmargEngine:
             "disclaimer": DISCLAIMER,
         }
         return payload
+
+    def terrain_grid_public(self) -> dict[str, Any]:
+        """Downsampled Copernicus DEM grid (metres) keyed by the study bbox."""
+        if not self.elev_grid:
+            return {"available": False}
+        return {"available": True, **self.elev_grid}
+
+    def forecast_public(self) -> dict[str, Any]:
+        """The cached Open-Meteo forecast snapshot as a compact hourly series,
+        plus a daily summary and a snowline derived from the forecast's
+        freezing level. This is a cached external forecast product, not an
+        observation and not live data."""
+        f = self.forecast_series
+        if not f:
+            return {"available": False}
+        times = list(f.get("times") or [])
+        v = f.get("variables") or {}
+        n = len(times)
+        if n == 0:
+            return {"available": False}
+
+        def arr(key: str) -> list[Any]:
+            a = list(v.get(key) or [])
+            return a + [None] * max(0, n - len(a))
+
+        temp = arr("temperature_2m")
+        snow = arr("snowfall")
+        prec = arr("precipitation")
+        sdep = arr("snow_depth")
+        flev = arr("freezing_level_height")
+        wind = arr("wind_speed_10m")
+        gust = arr("wind_gusts_10m")
+        cloud = arr("cloud_cover")
+        code = arr("weather_code")
+
+        import datetime as _dt
+        now_s = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:00")
+        idx = 0
+        for i, t in enumerate(times):
+            if t <= now_s:
+                idx = i
+            else:
+                break
+        in_window = times[0] <= now_s <= times[-1]
+
+        def _num(x: Any) -> float | None:
+            try:
+                return None if x is None else float(x)
+            except (TypeError, ValueError):
+                return None
+
+        def wmo_text(c: Any) -> str:
+            try:
+                c = int(c)
+            except (TypeError, ValueError):
+                return "Unknown"
+            return WMO_CODES.get(c, "Unknown")
+
+        cur_t = _num(temp[idx])
+        cur_fl = _num(flev[idx])
+        # Surface rain/snow line: the forecast freezing level, or a 6.5 K/km
+        # lapse estimate from the reference elevation if it is missing.
+        if cur_fl is not None and math.isfinite(cur_fl):
+            snowline = cur_fl
+            snowline_basis = "forecast freezing-level height at the current hour"
+        elif cur_t is not None:
+            snowline = self.ref_elev + (cur_t - 0.5) / 6.5 * 1000.0
+            snowline_basis = "6.5 K/km lapse estimate from the reference elevation"
+        else:
+            snowline = float("nan")
+            snowline_basis = "not available"
+        max_elev = float(np.nanmax(self.terrain_z))
+        min_elev = float(np.nanmin(self.terrain_z))
+
+        # Daily summary from the hourly series.
+        days: dict[str, dict[str, Any]] = {}
+        for i, t in enumerate(times):
+            d = t[:10]
+            row = days.setdefault(d, {"date": d, "snowfall_cm": 0.0, "precip_mm": 0.0,
+                                      "tmin_c": None, "tmax_c": None, "wind_max_kph": None,
+                                      "freezing_level_max_m": None, "code_midday": None})
+            if snow[i] is not None:
+                row["snowfall_cm"] += float(snow[i])
+            if prec[i] is not None:
+                row["precip_mm"] += float(prec[i])
+            if temp[i] is not None:
+                row["tmin_c"] = temp[i] if row["tmin_c"] is None else min(row["tmin_c"], temp[i])
+                row["tmax_c"] = temp[i] if row["tmax_c"] is None else max(row["tmax_c"], temp[i])
+            if wind[i] is not None:
+                kph = float(wind[i]) * 3.6
+                row["wind_max_kph"] = kph if row["wind_max_kph"] is None else max(row["wind_max_kph"], kph)
+            if flev[i] is not None:
+                row["freezing_level_max_m"] = flev[i] if row["freezing_level_max_m"] is None else max(row["freezing_level_max_m"], flev[i])
+            if i % 24 == 12:
+                row["code_midday"] = code[i]
+        daily = []
+        for d in sorted(days):
+            r = days[d]
+            daily.append({
+                "date": r["date"],
+                "snowfall_cm": round(r["snowfall_cm"], 2),
+                "precip_mm": round(r["precip_mm"], 2),
+                "tmin_c": None if r["tmin_c"] is None else round(r["tmin_c"], 1),
+                "tmax_c": None if r["tmax_c"] is None else round(r["tmax_c"], 1),
+                "wind_max_kph": None if r["wind_max_kph"] is None else round(r["wind_max_kph"], 1),
+                "freezing_level_max_m": None if r["freezing_level_max_m"] is None else round(r["freezing_level_max_m"], 0),
+                "weather": wmo_text(r["code_midday"] if r["code_midday"] is not None else 0),
+            })
+
+        def _sum_window(key_arr: list[Any], start: int, hours: int) -> float:
+            vals = [x for x in key_arr[start:start + hours] if x is not None]
+            return round(float(sum(vals)), 2)
+
+        # Hourly series as compact parallel arrays.
+        return {
+            "available": True,
+            "provider": f.get("provider", "Open-Meteo"),
+            "label": f.get("label", ""),
+            "fingerprint": f.get("fingerprint"),
+            "is_stale": bool(f.get("is_stale", False)),
+            "period": f.get("period") or f"{times[0]} to {times[-1]}",
+            "requested_elevation_m": f.get("requested_elevation_m", self.ref_elev),
+            "model_elevation_m": f.get("model_elevation_m"),
+            "retrieved_at_utc": f.get("retrieved_at_utc"),
+            "timezone": f.get("timezone", "UTC"),
+            "times": times,
+            "now_index": idx,
+            "now": now_s + ":00Z",
+            "now_in_window": in_window,
+            "current": {
+                "time": times[idx],
+                "temperature_c": cur_t,
+                "snowfall_cm": _num(snow[idx]),
+                "precipitation_mm": _num(prec[idx]),
+                "snow_depth_m": _num(sdep[idx]),
+                "freezing_level_m": cur_fl,
+                "wind_kph": None if _num(wind[idx]) is None else round(float(wind[idx]) * 3.6, 1),
+                "wind_gust_kph": None if _num(gust[idx]) is None else round(float(gust[idx]) * 3.6, 1),
+                "cloud_pct": _num(cloud[idx]),
+                "weather_code": code[idx],
+                "weather": wmo_text(code[idx]),
+            },
+            "snowline_m": None if not math.isfinite(snowline) else round(float(snowline), 0),
+            "snowline_basis": snowline_basis,
+            "snow_possible": bool(math.isfinite(snowline) and snowline < max_elev),
+            "max_elevation_m": round(max_elev, 1),
+            "min_elevation_m": round(min_elev, 1),
+            "reference_elevation_m": self.ref_elev,
+            "next_24h_snowfall_cm": _sum_window(snow, idx, 24),
+            "next_48h_snowfall_cm": _sum_window(snow, idx, 48),
+            "daily": daily,
+            "hourly": {
+                "temperature_c": temp,
+                "snowfall_cm": snow,
+                "precipitation_mm": prec,
+                "snow_depth_m": sdep,
+                "freezing_level_m": flev,
+                "wind_kph": [None if w is None else round(float(w) * 3.6, 1) for w in wind],
+                "cloud_pct": cloud,
+                "weather_code": code,
+            },
+            "units": f.get("units") or {},
+            "note": (
+                "Cached external forecast product from Open-Meteo for Gulmarg town "
+                f"({int(round(self.ref_elev))} m). A forecast, not an observation; valid "
+                f"only for the cached period {f.get('period') or times[0] + ' to ' + times[-1]}."
+            ),
+        }
 
     def model_quality(self) -> dict[str, Any]:
         return {
