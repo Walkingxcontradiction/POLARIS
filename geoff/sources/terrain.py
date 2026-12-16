@@ -121,7 +121,9 @@ class TerrainProduct:
 
 
 def _cache_path(area_key: str, collection: str, max_size: int) -> Path:
-    return gcfg.GEOFF_CACHE / f"terrain_{area_key}_{collection}_{max_size}.npz"
+    # Per-area cache. For Manali this resolves to the legacy GEOFF_CACHE
+    # (including when a test monkeypatches it); see geoff_config.area_cache_dir.
+    return gcfg.area_cache_dir(area_key) / f"terrain_{area_key}_{collection}_{max_size}.npz"
 
 
 def fetch_terrain(

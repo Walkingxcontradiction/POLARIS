@@ -225,11 +225,14 @@ def _request(url: str, params: dict[str, Any], timeout: float = 45.0) -> dict[st
 
 
 
-def _cache_key(prefix: str, **kw: Any) -> Path:
+def _cache_key(prefix: str, area_key: str = "manali", **kw: Any) -> Path:
     import hashlib
 
+    # The hash covers the request parameters only, so Manali cache filenames
+    # are unchanged from before the area split; the directory is per area
+    # (Manali keeps using the legacy GEOFF_CACHE location).
     h = hashlib.sha256(json.dumps(kw, sort_keys=True).encode()).hexdigest()[:16]
-    return gcfg.GEOFF_CACHE / f"{prefix}_{h}.json"
+    return gcfg.area_cache_dir(area_key) / f"{prefix}_{h}.json"
 
 
 def _series_from_payload(
@@ -357,7 +360,9 @@ def _nearest_cache(
     prefix = cache.name.split("_")[0]
     best: Path | None = None
     best_mtime = -1.0
-    for candidate in gcfg.GEOFF_CACHE.glob(f"{prefix}_*.json"):
+    # Search the same area's cache directory as the exact request, so a
+    # stale fallback can never serve another study area's weather.
+    for candidate in cache.parent.glob(f"{prefix}_*.json"):
         read = _read_cache(candidate)
         if read is None:
             continue
@@ -459,7 +464,7 @@ def fetch_forecast(
     if models:
         params["models"] = models
 
-    cache = _cache_key("forecast", **params)
+    cache = _cache_key("forecast", getattr(area, "key", "manali"), **params)
     # forecasts go stale, so a cache entry is only reused for three hours
     if cache.exists() and not force_refresh:
         age = time.time() - cache.stat().st_mtime
@@ -526,7 +531,7 @@ def fetch_archive(
     if elevation_m is not None:
         params["elevation"] = round(float(elevation_m))
 
-    cache = _cache_key("archive", **params)
+    cache = _cache_key("archive", getattr(area, "key", "manali"), **params)
     if cache.exists() and not force_refresh:
         read = _read_cache(cache)
         if read is not None:
@@ -585,6 +590,7 @@ def fetch_multi_point(
     end: str | None = None,
     forecast_days: int = gcfg.FORECAST_DAYS_DEFAULT,
     pause_s: float = 0.4,
+    area: Any = _STUDY_DEFAULT,
 ) -> dict[tuple[float, float], WeatherSeries]:
     """Fetch a series per (lon, lat, elevation) point, pacing the requests.
 
@@ -598,12 +604,12 @@ def fetch_multi_point(
         try:
             if kind == "forecast":
                 s = fetch_forecast(lon=lon, lat=lat, elevation_m=elev,
-                                   forecast_days=forecast_days)
+                                   forecast_days=forecast_days, area=area)
             else:
                 if not (start and end):
                     raise ValueError("archive requests need start and end")
                 s = fetch_archive(lon=lon, lat=lat, start=start, end=end,
-                                  elevation_m=elev)
+                                  elevation_m=elev, area=area)
         except RateLimited:
             log.warning(
                 "rate limited after %d of %d points; returning what was fetched",

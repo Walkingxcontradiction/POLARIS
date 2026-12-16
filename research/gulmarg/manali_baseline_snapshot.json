@@ -1,0 +1,181 @@
+{
+  "captured_utc": "2026-12-16T04:53:54Z",
+  "area_key": "manali",
+  "app_version": "1.0.0",
+  "build_seconds": 14.0,
+  "build_stages": [
+    {
+      "stage": "terrain",
+      "ok": true,
+      "seconds": 0.11,
+      "note": "699x900 cells"
+    },
+    {
+      "stage": "infrastructure",
+      "ok": true,
+      "seconds": 0.16,
+      "note": "1767 features"
+    },
+    {
+      "stage": "twin_layers",
+      "ok": true,
+      "seconds": 1.42,
+      "note": "469 points, 667 roads, 633 rivers"
+    },
+    {
+      "stage": "forecast",
+      "ok": true,
+      "seconds": 1.25,
+      "note": "216 hours from open-meteo (live)"
+    },
+    {
+      "stage": "snowfall",
+      "ok": true,
+      "seconds": 0.04,
+      "note": "9 bands, valley 29.4 cm"
+    },
+    {
+      "stage": "hazards",
+      "ok": true,
+      "seconds": 0.0,
+      "note": "9 bands assessed"
+    },
+    {
+      "stage": "road_network",
+      "ok": true,
+      "seconds": 1.18,
+      "note": "19779 nodes, 19831 edges"
+    },
+    {
+      "stage": "accessibility",
+      "ok": true,
+      "seconds": 8.51,
+      "note": "132 settlements"
+    },
+    {
+      "stage": "exposure",
+      "ok": true,
+      "seconds": 0.01,
+      "note": "67 exposed"
+    },
+    {
+      "stage": "prioritisation",
+      "ok": true,
+      "seconds": 0.17,
+      "note": "stability 0.99"
+    },
+    {
+      "stage": "scenarios",
+      "ok": true,
+      "seconds": 0.67,
+      "note": "7 scenarios"
+    },
+    {
+      "stage": "source_status",
+      "ok": true,
+      "seconds": 0.0,
+      "note": "19 sources"
+    }
+  ],
+  "forecast_provider": "open-meteo",
+  "forecast_period": "2026-12-14T00:00 to 2026-12-22T23:00",
+  "forecast_is_stale": false,
+  "forecast_fingerprint": "ffdd672e88d55ecd",
+  "series_label": "EXTERNAL FORECAST PRODUCT (Open-Meteo, national NWP models)",
+  "valley_elevation_m_param": 2050.0,
+  "valley_band_m": 2000.0,
+  "valley_snow_cm": 29.37,
+  "loading_snow_cm": 22.45,
+  "counts": {
+    "points": 469,
+    "settlements": 132,
+    "facilities": 10,
+    "road_pieces": 667,
+    "network_nodes": 19779,
+    "network_edges": 19831
+  },
+  "exposure_exposed_settlements": 67,
+  "baseline_ttes": {
+    "n_settlements": 132,
+    "n_reachable": 119,
+    "n_isolated": 13,
+    "n_edge_effect": 12,
+    "n_off_network": 1,
+    "n_snow_closed": 0,
+    "median_min": 18.5,
+    "mean_min": 21.4,
+    "p90_min": 41.7,
+    "worst_min": 81.0,
+    "over_critical": 2,
+    "critical_threshold_min": 60.0
+  },
+  "storm_ttes": {
+    "n_settlements": 132,
+    "n_reachable": 26,
+    "n_isolated": 106,
+    "n_edge_effect": 0,
+    "n_off_network": 0,
+    "n_snow_closed": 106,
+    "median_min": 55.2,
+    "mean_min": 62.7,
+    "p90_min": 117.1,
+    "worst_min": 206.3,
+    "over_critical": 12,
+    "critical_threshold_min": 60.0
+  },
+  "priority_rank_stability": 0.99,
+  "storm_risk_baseline": {
+    "valley_band_m": 2000.0,
+    "valley_peak24_cm": 22.45,
+    "valley_total_cm": 29.37,
+    "headline": "22 cm of fresh snow in the heaviest 24 h at the valley band \u00b7 4 road class(es) shut \u00b7 vehicle access lost for 93 of 119 connected settlements \u00b7 median journey on foot through snow 89 min",
+    "stats": {
+      "n_settlements": 132,
+      "n_settlements_in_scope": 119,
+      "n_lost_vehicle_access": 93,
+      "n_over_2h_effective": 49,
+      "n_by_road": 26,
+      "median_effective_min": 88.9,
+      "p90_effective_min": 248.1,
+      "median_vehicle_min": 55.2,
+      "n_roads": 667,
+      "n_roads_closed": 551,
+      "n_bridges_closed": 44,
+      "closed_classes": [
+        "residential",
+        "tertiary",
+        "track",
+        "unclassified"
+      ],
+      "open_classes": [
+        "primary",
+        "secondary",
+        "trunk"
+      ],
+      "tiers": {
+        "primary": {
+          "total": 80,
+          "closed": 0
+        },
+        "secondary": {
+          "total": 100,
+          "closed": 65
+        },
+        "local": {
+          "total": 352,
+          "closed": 351
+        },
+        "track": {
+          "total": 135,
+          "closed": 135
+        }
+      },
+      "saturated": false,
+      "avalanche": {
+        "mean_index": 0.351,
+        "pct_area_over_0_5": 34.2,
+        "label": "TERRAIN SUSCEPTIBILITY INDEX, NOT AN AVALANCHE FORECAST"
+      }
+    }
+  }
+}

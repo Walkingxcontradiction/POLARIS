@@ -785,7 +785,8 @@ def ceiling(pred: dict[str, float]) -> dict[str, Any] | None:
 
 # ------------------------------------------------------------------ storage
 def _cache_path(area_key: str, fingerprint: str) -> Path:
-    return gcfg.GEOFF_CACHE / f"storm_lab_surrogate_{area_key}_{fingerprint}.pkl"
+    # Per-area cache; Manali keeps using the legacy GEOFF_CACHE directory.
+    return gcfg.area_cache_dir(area_key) / f"storm_lab_surrogate_{area_key}_{fingerprint}.pkl"
 
 
 def save_surrogate(model: SurrogateModel, area_key: str) -> Path:
@@ -834,15 +835,19 @@ def get_or_train(
     area_key: str = gcfg.DEFAULT_STUDY_AREA,
     n_samples: int = 120,
     progress: Callable[[float, str], None] | None = None,
+    valley_elevation_m: float | None = None,
 ) -> SurrogateModel:
     """Load the cached surrogate for this forecast, or fit a new one."""
     fp = series_fingerprint(series)
     cached = load_surrogate(area_key, fp)
     if cached is not None:
         return cached
+    if valley_elevation_m is None:
+        area = gcfg.STUDY_AREAS.get(area_key)
+        valley_elevation_m = float(getattr(area, "reference_elevation_m", 2000.0))
     model = train_surrogate(
         series, net, settlements, facilities, n_samples=n_samples,
-        progress=progress,
+        progress=progress, valley_elevation_m=valley_elevation_m,
     )
     save_surrogate(model, area_key)
     return model

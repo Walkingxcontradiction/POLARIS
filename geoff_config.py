@@ -43,6 +43,37 @@ GEOFF_RESEARCH = ROOT / "research"
 for _d in (GEOFF_DATA, GEOFF_CACHE, GEOFF_OUTPUTS):
     _d.mkdir(parents=True, exist_ok=True)
 
+#: The Manali cache as defined at import time. ``GEOFF_DATA``/``GEOFF_CACHE``
+#: remain backward-compatible aliases for it; tests that monkeypatch
+#: ``GEOFF_CACHE`` to a temporary directory keep working through
+#: :func:`area_cache_dir`.
+_DEFAULT_MANALI_CACHE = GEOFF_CACHE
+
+
+def area_data_dir(area_key: str) -> Path:
+    """Per-area data root: ``datasets/<area_key>``."""
+    if area_key == "manali" and Path(GEOFF_CACHE) != _DEFAULT_MANALI_CACHE:
+        # a test or caller redirected the legacy alias; honour it
+        return Path(GEOFF_CACHE).parent
+    return ROOT / "datasets" / area_key
+
+
+def area_cache_dir(area_key: str) -> Path:
+    """Per-area cache: ``datasets/<area_key>/cache`` (created on demand)."""
+    if area_key == "manali" and Path(GEOFF_CACHE) != _DEFAULT_MANALI_CACHE:
+        base = Path(GEOFF_CACHE)
+    else:
+        base = area_data_dir(area_key) / "cache"
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def shared_cache_dir() -> Path:
+    """Area-neutral cache: GHCN inventory/records, request budget, probes."""
+    base = ROOT / "datasets" / "shared" / "cache"
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
 
 # ---------------------------------------------------------------------------
 # Study area
@@ -70,6 +101,12 @@ class StudyArea:
     elevation_range_m: tuple[float, float]
     boundary_rationale: str = ""
     notes: str = ""
+    #: Elevation of the main settlement / valley floor, in metres. This is
+    #: what "the valley" means for this area: it keys the nearest forecast
+    #: elevation band, road-closure readings and Storm Lab outputs. It is a
+    #: real field (not a getattr fallback) because a silent default of
+    #: 2 000 m happens to suit Manali and would quietly mis-key Gulmarg.
+    reference_elevation_m: float = 2050.0
 
     @property
     def bbox_str(self) -> str:
@@ -128,6 +165,42 @@ STUDY_AREAS: dict[str, StudyArea] = {
             "effects dominate every environmental field and no spatially "
             "uniform assumption is defensible here."
         ),
+        reference_elevation_m=2050.0,        # Manali town / upper Beas valley floor
+    ),
+    # Primary case study (research/gulmarg/): Gulmarg, Baramulla district,
+    # Jammu & Kashmir. Added 2026-12-16. The default study area is switched
+    # to Gulmarg only after the forecast chain is validated there.
+    "gulmarg": StudyArea(
+        key="gulmarg",
+        name="Gulmarg and the Baramulla–Tangmarg Corridor",
+        country="India",
+        admin="Baramulla district, Jammu and Kashmir",
+        # Chosen from the OSM/Overpass probe and place lookups recorded in
+        # research/gulmarg/03_gulmarg_research.md: the resort bowl and
+        # Apharwat ridge (34.02 N, 74.34 E) lie in the south; the single
+        # approach road climbs from Tangmarg (34.06 N, 74.42 E); Kunzer and
+        # Baramulla town (district hospital, 34.21 N, 74.34 E) lie north.
+        bbox=(74.22, 33.93, 74.54, 34.26),
+        # UTM zone 43N: 74.4 E is safely inside 72E-78E.
+        projected_crs="EPSG:32643",
+        centre=(74.3819, 34.0536),           # Gulmarg town (Open-Meteo geocode)
+        grid_resolution_m=500.0,
+        timezone="Asia/Kolkata",
+        elevation_range_m=(1550.0, 4700.0),  # provisional; DEM stats recorded in 04_dataset_inventory
+        boundary_rationale=(
+            "The box spans the Pir Panjal crest around Apharwat down the "
+            "Gulmarg-Tangmarg approach road to Tangmarg, Kunzer and Baramulla "
+            "town. It therefore contains the resort bowl, the high off-road "
+            "ridge, the approach road that closes in heavy snow, the PHC / CHC "
+            "/ SDH facilities and the district hospital at Baramulla."
+        ),
+        notes=(
+            "About 29.5 km east-west by 36.5 km north-south. Elevation runs "
+            "from about 1,580 m at Baramulla to above 4,300 m on the Apharwat "
+            "ridge. Reference elevation 2,650 m is Gulmarg town (IMD 42026 "
+            "station elevation 2,655 m)."
+        ),
+        reference_elevation_m=2650.0,        # Gulmarg town / resort bowl
     ),
 }
 

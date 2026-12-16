@@ -53,7 +53,7 @@ class BuildReport:
 def build_context(
     area_key: str = gcfg.DEFAULT_STUDY_AREA,
     forecast_days: int = 7,
-    valley_elevation_m: float = 2050.0,
+    valley_elevation_m: float | None = None,
     phase_method: str = "bivariate",
     with_isolation: bool = False,
     with_scenarios: bool = True,
@@ -70,6 +70,11 @@ def build_context(
     ctx: dict[str, Any] = {"area_key": area_key}
     rep = BuildReport()
     area = gcfg.STUDY_AREAS[area_key]
+    if valley_elevation_m is None:
+        # The valley floor is a property of the study area (Manali 2,050 m;
+        # Gulmarg 2,650 m from the IMD station elevation), never a hardcoded
+        # constant that silently suits one area.
+        valley_elevation_m = float(getattr(area, "reference_elevation_m", 2050.0))
     ctx["area"] = area
 
     def stage(name):
@@ -146,6 +151,7 @@ def build_context(
                     lon=area.centre[0], lat=area.centre[1],
                     elevation_m=valley_elevation_m,
                     forecast_days=forecast_days,
+                    area=area,
                 )
             except Exception as exc:
                 log.warning("forecast provider %s failed: %s", name, exc)

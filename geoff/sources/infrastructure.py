@@ -39,6 +39,9 @@ OVERPASS_QUERY = """
   node["amenity"~"^(hospital|clinic|doctors|pharmacy)$"]({s},{w},{n},{e});
   way["amenity"~"^(hospital|clinic|doctors)$"]({s},{w},{n},{e});
   node["amenity"~"^(police|fire_station)$"]({s},{w},{n},{e});
+  way["amenity"~"^(police|fire_station)$"]({s},{w},{n},{e});
+  node["healthcare"~"^(hospital|clinic|centre|doctor|doctors|pharmacy)$"]({s},{w},{n},{e});
+  way["healthcare"~"^(hospital|clinic|centre|doctor|doctors|pharmacy)$"]({s},{w},{n},{e});
   node["emergency"="shelter"]({s},{w},{n},{e});
   node["power"~"^(substation|plant|generator)$"]({s},{w},{n},{e});
   way["power"="substation"]({s},{w},{n},{e});
@@ -178,6 +181,22 @@ def _classify(tags: dict[str, Any]) -> str:
     amenity = tags.get("amenity", "")
     if amenity in ("hospital", "clinic", "doctors", "pharmacy", "police", "fire_station"):
         return amenity
+    # Health facilities mapped with the healthcare=* scheme only (no amenity
+    # tag). Added 2026-12-16 for Gulmarg: in Jammu & Kashmir the PHC / CHC
+    # buildings and nodes carry healthcare=centre plus a description, so the
+    # earlier amenity-only query missed PHC Gulmarg, CHC Tangmarg, PHC Baba
+    # Reshi, PHC Kunzar and PHC Hariwatnoo. Manali's cached bundle is
+    # unaffected; a refreshed Manali fetch would simply find any facilities
+    # tagged this way too.
+    healthcare = tags.get("healthcare", "")
+    if healthcare == "hospital":
+        return "hospital"
+    if healthcare in ("clinic", "centre"):
+        return "clinic"
+    if healthcare in ("doctor", "doctors"):
+        return "doctors"
+    if healthcare == "pharmacy":
+        return "pharmacy"
     if tags.get("emergency") == "shelter":
         return "shelter"
     if tags.get("power") in ("substation", "plant", "generator"):
@@ -194,7 +213,8 @@ def _classify(tags: dict[str, Any]) -> str:
 
 
 def _cache_path(area_key: str) -> Path:
-    return gcfg.GEOFF_CACHE / f"infrastructure_{area_key}.json"
+    # Per-area cache; Manali keeps using the legacy GEOFF_CACHE location.
+    return gcfg.area_cache_dir(area_key) / f"infrastructure_{area_key}.json"
 
 
 def fetch_infrastructure(

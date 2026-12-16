@@ -69,9 +69,11 @@ _INSTANT = {
 }
 
 
-def _cache_path(lon: float, lat: float, elevation_m: float | None) -> Path:
+def _cache_path(lon: float, lat: float, elevation_m: float | None,
+                area_key: str = "manali") -> Path:
     key = f"{lon:.4f}_{lat:.4f}_{'' if elevation_m is None else int(elevation_m)}"
-    return gcfg.GEOFF_CACHE / f"metno_{key}.json"
+    # Per-area cache; Manali resolves to the legacy GEOFF_CACHE directory.
+    return gcfg.area_cache_dir(area_key) / f"metno_{key}.json"
 
 
 def _request(url: str, timeout: float = 30.0) -> dict[str, Any]:
@@ -108,7 +110,8 @@ def fetch_forecast(
     if area is not None:
         _check_point(lon, lat, area)
 
-    cache = _cache_path(lon, lat, elevation_m)
+    cache = _cache_path(lon, lat, elevation_m,
+                        getattr(area, "key", "manali") if area is not None else "manali")
     if cache.exists() and not force_refresh:
         age_h = (time.time() - cache.stat().st_mtime) / 3600.0
         if age_h < ttl_hours:
