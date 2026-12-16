@@ -88,6 +88,109 @@ const placeIcon = (n, active, dimmed) =>
     iconAnchor: [11, 11],
   });
 
+/** Travelling marker used while a route is played back. */
+const RUNNER_ICON = L.divIcon({
+  className: "",
+  html: '<div class="route-runner"></div>',
+  iconSize: [18, 18],
+  iconAnchor: [9, 9],
+});
+
+/** Animate a marker along the selected route, paced by its length. */
+function RoutePlayback({ coords, playing, onDone }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!playing || !map || !Array.isArray(coords) || coords.length < 2) return undefined;
+    const pts = coords
+      .map((c) => [Number(c[0]), Number(c[1])])
+      .filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+    if (pts.length < 2) return undefined;
+
+    // Cumulative planar distance in metres, only for pacing the animation.
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) {
+      const dy = (pts[i][0] - pts[i - 1][0]) * 111320;
+      const dx =
+        (pts[i][1] - pts[i - 1][1]) *
+        111320 *
+        Math.cos((((pts[i][0] + pts[i - 1][0]) / 2) * Math.PI) / 180);
+      cum.push(cum[i - 1] + Math.hypot(dx, dy));
+    }
+    const total = cum[cum.length - 1];
+    const reduce = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    const marker = L.marker(pts[0], { icon: RUNNER_ICON, interactive: false, zIndexOffset: 950 }).addTo(map);
+    let raf = null;
+    let doneTimer = null;
+
+    const finish = (delay) => {
+      doneTimer = window.setTimeout(() => onDone?.(), delay);
+    };
+
+    if (reduce || total <= 0) {
+      marker.setLatLng(pts[pts.length - 1]);
+      finish(900);
+      return () => {
+        if (doneTimer) window.clearTimeout(doneTimer);
+        marker.remove();
+      };
+    }
+
+    const posAt = (dist) => {
+      let i = 1;
+      while (i < cum.length - 1 && cum[i] < dist) i += 1;
+      const a = pts[i - 1];
+      const b = pts[i];
+      const span = cum[i] - cum[i - 1] || 1;
+      const f = Math.max(0, Math.min(1, (dist - cum[i - 1]) / span));
+      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+    };
+
+    const duration = Math.max(4500, Math.min(18000, 2500 + (total / 1000) * 1400));
+    const t0 = performance.now();
+    const step = (now) => {
+      const p = Math.max(0, Math.min(1, (now - t0) / duration));
+      marker.setLatLng(posAt(p * total));
+      if (p < 1) raf = requestAnimationFrame(step);
+      else finish(450);
+    };
+    raf = requestAnimationFrame(step);
+
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      if (doneTimer) window.clearTimeout(doneTimer);
+      marker.remove();
+    };
+  }, [map, playing, coords, onDone]);
+  return null;
+}
+
+/** Play / stop control for the highlighted route (top-right, under the zoom stack). */
+function MapPlayback({ playing, disabled, onToggle }) {
+  return (
+    <div className="pointer-events-auto absolute right-3 top-[104px] z-[850]">
+      <button
+        type="button"
+        onClick={onToggle}
+        disabled={disabled}
+        aria-label={playing ? "Stop route playback" : "Play route along the selected route"}
+        title={
+          playing
+            ? "Stop route playback"
+            : disabled
+              ? "Pick a place or click the map first"
+              : "Play the highlighted route"
+        }
+        data-playback={playing ? "playing" : "idle"}
+        className={`grid h-9 w-9 place-items-center border border-ink/25 bg-paper/95 font-mono text-[11px] leading-none shadow-sheet backdrop-blur-sm transition ${
+          disabled ? "cursor-not-allowed text-ink-mute/45" : "text-ink hover:bg-ink hover:text-paper"
+        }`}
+      >
+        <span aria-hidden="true">{playing ? "■" : "▶"}</span>
+      </button>
+    </div>
+  );
+}
+
 /** Split a place's route_coords into consecutive legs of the same kind. */
 function buildLegs(place) {
   const coords = place?.route_coords || [];
@@ -314,6 +417,27 @@ export default function SituationMap({
   const active = activeId == null ? null : places.find((p) => p.id === activeId) || null;
   const highlightedHub = customPoint ? customResult?.nearest_hub?.name : active?.nearest_hub?.name;
 
+  // ---- optional route playback (one route at a time) ----------------------
+  const [playing, setPlaying] = useState(false);
+  const playCoords = useMemo(() => {
+    if (customPoint) return customResult?.route_coords || null;
+    return active?.route_coords || null;
+  }, [customPoint, customResult, active]);
+  const canPlay = Array.isArray(playCoords) && playCoords.length >= 2;
+  const routeKey = customPoint
+    ? `custom:${customPoint.lat},${customPoint.lng}:${customResult ? "r" : "w"}`
+    : active
+      ? `place:${active.id}`
+      : "none";
+  useEffect(() => {
+    setPlaying(false);
+  }, [routeKey]);
+  const stopPlayback = useCallback(() => setPlaying(false), []);
+  const togglePlayback = useCallback(() => {
+    if (!canPlay) return;
+    setPlaying((p) => !p);
+  }, [canPlay]);
+
   return (
     <>
       <div className="h-full w-full transition-[filter] duration-500" style={{ filter: mapFilter }}>
@@ -430,6 +554,7 @@ export default function SituationMap({
               </Tooltip>
             </Marker>
           )}
+          <RoutePlayback coords={playCoords} playing={playing && canPlay} onDone={stopPlayback} />
         </MapContainer>
       </div>
       <MapPickHint />
@@ -442,6 +567,7 @@ export default function SituationMap({
       />
       <MapLegend snowlineM={snowlineM} lying={lying} />
       <MapZoom map={map} />
+      <MapPlayback playing={playing && canPlay} disabled={!canPlay} onToggle={togglePlayback} />
     </>
   );
 }

@@ -1,9 +1,9 @@
 {
-  "name": "gulmarg-winter-response",
+  "name": "geoff-gulmarg-dashboard",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
-  "description": "Gulmarg Winter Emergency Response & Snowfall Impact Simulator - frontend",
+  "description": "GEOFF — Gulmarg winter emergency simulator frontend",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

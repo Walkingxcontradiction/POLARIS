@@ -325,9 +325,38 @@ function DispatchTab({ result }) {
   );
 }
 
-export default function Telemetry({ result, loading, lastUpdated }) {
+const fmtMin = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? `${n.toFixed(1)} min` : "—";
+};
+
+/** Read-only comparison between the pinned snapshot and the current result. */
+function compareWithPinned(result, pinned, risk) {
+  if (!pinned) return null;
+  const etaNow = Number(result?.snow_eta_min);
+  const pEta = Number(pinned.eta_min);
+  if (!Number.isFinite(etaNow) || !Number.isFinite(pEta)) return null;
+  const snowNow = Number(result?.request?.snowfall_cm);
+  const nowHub = result?.nearest_hub?.name || "—";
+  const pHub = pinned.hub || "—";
+  const d = etaNow - pEta;
+  const pct = pEta > 0 ? (d / pEta) * 100 : null;
+  const sign = d > 0 ? "+" : d < 0 ? "−" : "±";
+  const delta =
+    Math.abs(d) < 0.05
+      ? "no change"
+      : `${sign}${Math.abs(d).toFixed(1)} min${pct != null ? ` (${sign}${Math.abs(pct).toFixed(0)}%)` : ""}`;
+  return {
+    nowLine: `Now ${Number.isFinite(snowNow) ? snowNow : "—"} cm · ${fmtMin(etaNow)} · ${delta} vs pinned`,
+    riskLine: `${RISK_LABEL[pinned.risk] || pinned.risk || "—"} → ${RISK_LABEL[risk] || risk}`,
+    hubLine: pHub !== nowHub ? `${pHub} → ${nowHub}` : null,
+  };
+}
+
+export default function Telemetry({ result, loading, lastUpdated, pinned, onPin, onUnpin }) {
   const [tab, setTab] = useState("clear");
   const risk = result?.citizen_impact?.risk_level || "low";
+  const compare = compareWithPinned(result, pinned, risk);
   return (
     <section className="sheet pointer-events-auto relative overflow-hidden">
       {loading && (
@@ -366,6 +395,53 @@ export default function Telemetry({ result, loading, lastUpdated }) {
         {tab === "clear" && <ClearTab result={result} />}
         {tab === "storm" && <StormTab result={result} risk={risk} />}
         {tab === "dispatch" && <DispatchTab result={result} />}
+      </div>
+
+      <div className="border-t border-ink/15 px-4 py-2.5 sm:px-5" data-scenario-strip>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="font-mono text-[8.5px] font-medium uppercase leading-relaxed tracking-[0.1em] text-ink-mute">
+              {pinned ? (
+                <>
+                  Pinned <span className="text-ink">{pinned.point?.label || "point"}</span> ·{" "}
+                  {Number(pinned.snowfall_cm)} cm · {fmtMin(pinned.eta_min)}
+                  {pinned.risk ? ` · ${RISK_LABEL[pinned.risk] || pinned.risk}` : ""}
+                </>
+              ) : (
+                "Pin this result, change the snow, and compare"
+              )}
+            </p>
+            {compare && (
+              <p className="mt-1 font-mono text-[9px] leading-relaxed tracking-[0.02em] text-ink-soft">
+                {compare.nowLine}
+                <br />
+                risk {compare.riskLine}
+                {compare.hubLine ? ` · unit ${compare.hubLine}` : ""}
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {pinned && onUnpin && (
+              <button
+                type="button"
+                onClick={onUnpin}
+                className="border border-ink/30 px-2 py-1 font-mono text-[8px] font-semibold uppercase tracking-[0.12em] text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
+              >
+                Clear pin
+              </button>
+            )}
+            {onPin && (
+              <button
+                type="button"
+                onClick={() => onPin()}
+                aria-label="Pin this scenario for comparison"
+                className="border border-ink/30 px-2 py-1 font-mono text-[8px] font-semibold uppercase tracking-[0.12em] text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
+              >
+                Pin scenario
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-ink/15 bg-paper-dark/60 px-4 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-ink-mute sm:px-5">

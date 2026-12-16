@@ -1,0 +1,17 @@
+{
+  "name": "GEOFF — Gulmarg winter emergency simulator",
+  "short_name": "GEOFF",
+  "description": "Pick a point in Gulmarg, set the lying snow depth and see what it does to road access and the time help takes. A simulation only.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0e1113",
+  "theme_color": "#0e1113",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

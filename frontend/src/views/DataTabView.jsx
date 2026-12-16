@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { API_URL } from "../api.js";
+import { downloadFile, toCsv } from "../download.js";
 
 /** 05 — Data view: every dataset the dashboard holds, as tables, plus raw JSON. */
 
@@ -126,6 +127,20 @@ function RawLink({ path }) {
   );
 }
 
+/** Download the table's rows as a CSV file (client-side, no backend call). */
+function CsvButton({ onClick, label = "Download CSV", title }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title || label}
+      className="inline-flex items-baseline gap-1 border border-ink/25 px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
+    >
+      {label} <span aria-hidden="true">↓</span>
+    </button>
+  );
+}
+
 /** Table wrapper that scrolls horizontally on narrow screens. */
 function Scroll({ min = 720, children }) {
   return (
@@ -141,6 +156,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
   const [sideError, setSideError] = useState(null);
   const [hourLimit, setHourLimit] = useState(24);
   const [hubFilter, setHubFilter] = useState("all");
+  const [hubQuery, setHubQuery] = useState("");
   const sitAttempts = useRef(0);
   const surAttempts = useRef(0);
   const [sideSeq, setSideSeq] = useState(0);
@@ -244,7 +260,13 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
   const tstats = terrain.stats || {};
   const hubs = Array.isArray(meta.hubs) ? meta.hubs : [];
   const hubTypes = [...new Set(hubs.map((h) => h.type))];
-  const shownHubs = hubFilter === "all" ? hubs : hubs.filter((h) => h.type === hubFilter);
+  const hubNeedle = hubQuery.trim().toLowerCase();
+  const shownHubs = hubs.filter(
+    (h) =>
+      (hubFilter === "all" || h.type === hubFilter) &&
+      (!hubNeedle ||
+        `${h.name} ${h.type} ${h.osm_id} ${h.operational_status || ""}`.toLowerCase().includes(hubNeedle))
+  );
   const surroMeta = meta.storm_lab?.surrogate || null;
   const metrics = surroMeta?.metrics || {};
   const bounds = surroMeta?.bounds || {};
@@ -254,6 +276,23 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
   const shownHours = hourly.slice(0, hourLimit);
   const daily = Array.isArray(f?.daily) ? f.daily : [];
   const nowIdx = f?.now_index;
+
+  const downloadHourlyCsv = () => {
+    if (!hourly.length) return;
+    const rows = [["time_utc", ...HOUR_COLS.map((c) => c.key), "weather_code", "weather"]];
+    for (const r of hourly) {
+      rows.push([r.time, ...HOUR_COLS.map((c) => r[c.key]), r.weather_code, wmo(r.weather_code)]);
+    }
+    downloadFile("geoff-forecast-hourly.csv", toCsv(rows), "text/csv");
+  };
+  const downloadHubsCsv = () => {
+    if (!shownHubs.length) return;
+    const rows = [["id", "name", "type", "lat", "lng", "elevation_m", "osm_id", "operational_status"]];
+    for (const h of shownHubs) {
+      rows.push([h.id, h.name, h.type, h.lat, h.lng, h.elevation_m, h.osm_id, h.operational_status]);
+    }
+    downloadFile("geoff-hubs.csv", toCsv(rows), "text/csv");
+  };
 
   return (
     <Frame>
@@ -307,7 +346,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
             : forecastError || "The forecast snapshot is not loaded yet."
         }
         right={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {!f && onRetryForecast && (
               <button
                 type="button"
@@ -316,6 +355,13 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
               >
                 Retry forecast
               </button>
+            )}
+            {f && hourly.length > 0 && (
+              <CsvButton
+                onClick={downloadHourlyCsv}
+                label="Hourly CSV"
+                title={`Download all ${hourly.length} hourly rows as CSV`}
+              />
             )}
             <RawLink path="/forecast" />
           </div>
@@ -700,26 +746,43 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
         note={`${hubs.length} OpenStreetMap hospital, clinic and police records that can be assigned as responders. None is verified; no fire station and no Ski Patrol base is mapped.`}
         right={
           <div className="flex flex-wrap items-center gap-1.5">
+            {hubs.length > 0 && (
+              <CsvButton
+                onClick={downloadHubsCsv}
+                label="Hubs CSV"
+                title="Download the shown hub records as CSV"
+              />
+            )}
             <RawLink path="/hubs" />
           </div>
         }
       >
         {hubs.length > 0 ? (
           <>
-            <div className="mb-3 flex flex-wrap items-center gap-1" role="group" aria-label="Filter hubs by type">
-              {["all", ...hubTypes].map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setHubFilter(t)}
-                  aria-pressed={hubFilter === t}
-                  className={`border px-2 py-1 font-mono text-[8.5px] font-medium uppercase tracking-[0.12em] transition ${
-                    hubFilter === t ? "border-ink bg-ink text-paper" : "border-ink/25 text-ink-soft hover:border-ink hover:text-ink"
-                  }`}
-                >
-                  {t === "all" ? `All ${hubs.length}` : `${t} ${hubs.filter((h) => h.type === t).length}`}
-                </button>
-              ))}
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter hubs by type">
+                {["all", ...hubTypes].map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setHubFilter(t)}
+                    aria-pressed={hubFilter === t}
+                    className={`border px-2 py-1 font-mono text-[8.5px] font-medium uppercase tracking-[0.12em] transition ${
+                      hubFilter === t ? "border-ink bg-ink text-paper" : "border-ink/25 text-ink-soft hover:border-ink hover:text-ink"
+                    }`}
+                  >
+                    {t === "all" ? `All ${hubs.length}` : `${t} ${hubs.filter((h) => h.type === t).length}`}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="search"
+                value={hubQuery}
+                onChange={(e) => setHubQuery(e.target.value)}
+                placeholder="Search name, type or OSM id…"
+                aria-label="Search hubs by name"
+                className="min-w-[170px] flex-1 border border-ink/25 bg-paper-light/70 px-2 py-1 font-mono text-[10px] text-ink outline-none placeholder:text-ink-mute/80 focus:border-ink"
+              />
             </div>
             <Scroll min={760}>
               <table className="w-full border-collapse text-left" data-table="hubs">

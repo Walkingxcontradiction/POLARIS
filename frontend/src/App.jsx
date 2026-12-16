@@ -19,9 +19,40 @@ import SnowLabView from "./views/SnowLabView.jsx";
 import DataView from "./views/DataView.jsx";
 import DataTabView from "./views/DataTabView.jsx";
 import RealSituationView from "./views/RealSituationView.jsx";
+import CommandPalette from "./CommandPalette.jsx";
+import ShortcutsDialog from "./ShortcutsDialog.jsx";
+import Toast from "./Toast.jsx";
 import { API_URL, extractError } from "./api.js";
 import { hubColor, snowWord } from "./ui.js";
 import { gridBounds, snowOverlayUrl } from "./snowMask.js";
+import { copyText, readScenarioFromUrl, scenarioUrl, writeScenarioToUrl } from "./urlState.js";
+import { downloadFile, safeFilename, toCsv } from "./download.js";
+
+/** localStorage key for the pinned comparison scenario. */
+const PIN_KEY = "geoff.pinned.v1";
+
+/** Safely read the pinned scenario written by an earlier visit. */
+function readPinnedScenario() {
+  try {
+    const raw = window.localStorage.getItem(PIN_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw);
+    if (!p || typeof p !== "object") return null;
+    if (!Number.isFinite(Number(p.eta_min)) || !Number.isFinite(Number(p.snowfall_cm))) return null;
+    return p;
+  } catch {
+    return null;
+  }
+}
+
+/** Point label for an arbitrary coordinate pair: reuse a preset name when it matches. */
+function pointForCoords(lat, lng, fallbackLabel = "Shared point") {
+  const preset = PRESETS.find(
+    (p) => Math.abs(p.lat - lat) < 5e-5 && Math.abs(p.lng - lng) < 5e-5
+  );
+  if (preset) return { lat: preset.lat, lng: preset.lng, label: preset.name, presetId: preset.id };
+  return { lat, lng, label: fallbackLabel, presetId: null };
+}
 
 /** Map opens centred on Gulmarg town. */
 const MAP_CENTRE = [34.0484, 74.3805];
@@ -332,6 +363,9 @@ function Overview({
   forecastError,
   grid,
   flySeq,
+  pinned,
+  onPin,
+  onUnpin,
 }) {
   const [map, setMap] = useState(null);
 
@@ -445,10 +479,10 @@ function Overview({
             <p className="mt-2.5 max-w-[32ch] text-[12.5px] leading-relaxed text-ink-soft">
               Pick a point. Set how much snow is lying. See what it does to the time help takes.
             </p>
-            <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-ink/15 pt-2.5 font-mono text-[8px] font-medium uppercase tracking-[0.16em] text-ink-mute">
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-ink/15 pt-2.5 font-mono text-[8px] font-medium uppercase tracking-[0.1em] text-ink-mute">
               <span className="flex items-center gap-1.5">
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-moss" aria-hidden="true" />
-                Winter emergency simulator
+                GEOFF · winter emergency simulator
               </span>
               <span className="text-signal">Simulation only</span>
             </div>
@@ -636,7 +670,16 @@ function Overview({
             </div>
           )}
 
-          {shownResult && <Telemetry result={shownResult} loading={loading} lastUpdated={lastUpdated} />}
+          {shownResult && (
+            <Telemetry
+              result={shownResult}
+              loading={loading}
+              lastUpdated={lastUpdated}
+              pinned={pinned}
+              onPin={onPin}
+              onUnpin={onUnpin}
+            />
+          )}
         </aside>
       </div>
     </main>
@@ -667,17 +710,21 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }, []);
 
+  // ---- scenario from the URL (shareable links: ?lat=…&lng=…&cm=…) -----------
+  const [bootScenario] = useState(() => readScenarioFromUrl());
+  const [bootPoint] = useState(() => {
+    if (!bootScenario?.point) {
+      return { lat: PRESETS[0].lat, lng: PRESETS[0].lng, label: PRESETS[0].name, presetId: PRESETS[0].id };
+    }
+    return pointForCoords(bootScenario.point.lat, bootScenario.point.lng, "Shared point");
+  });
+
   // ---- backend metadata (hubs, graph, storm lab specs) ----------------------
   const [meta, setMeta] = useState(null);
   const [metaError, setMetaError] = useState(null);
   const [metaSeq, setMetaSeq] = useState(0);
-  const [point, setPoint] = useState({
-    lat: PRESETS[0].lat,
-    lng: PRESETS[0].lng,
-    label: PRESETS[0].name,
-    presetId: PRESETS[0].id,
-  });
-  const [snowfall, setSnowfall] = useState(25);
+  const [point, setPoint] = useState(bootPoint);
+  const [snowfall, setSnowfall] = useState(bootScenario?.cm ?? 25);
   const [flySeq, setFlySeq] = useState(0);
 
   const [result, setResult] = useState(null);
@@ -687,6 +734,75 @@ export default function App() {
   const [retrySeq, setRetrySeq] = useState(0);
   // Point selections run immediately; slider changes are debounced 300 ms.
   const immediateRef = useRef(true);
+
+  // ---- GEOFF command layer: palette, shortcuts, pinned scenario, status -----
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [pinned, setPinned] = useState(readPinnedScenario);
+  const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
+  const [apiStatus, setApiStatus] = useState({ state: "checking", ms: null, at: null });
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+  const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
+  const pushToast = useCallback((text) => {
+    if (!text) return;
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    setToast({ id: Date.now(), text });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 2800);
+  }, []);
+  useEffect(
+    () => () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    },
+    []
+  );
+
+  // Keep the URL in step with the selected point and depth (no new history entries).
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      writeScenarioToUrl({ lat: point.lat, lng: point.lng, cm: snowfall });
+    }, 150);
+    return () => window.clearTimeout(id);
+  }, [point.lat, point.lng, snowfall]);
+
+  // Pinned comparison scenario survives reloads.
+  useEffect(() => {
+    try {
+      if (pinned) window.localStorage.setItem(PIN_KEY, JSON.stringify(pinned));
+      else window.localStorage.removeItem(PIN_KEY);
+    } catch {
+      /* private mode / storage disabled: pinning still works for this visit */
+    }
+  }, [pinned]);
+
+  // Lightweight API liveness probe for the palette footer.
+  useEffect(() => {
+    let cancelled = false;
+    const ping = async () => {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 6000);
+      const t0 = performance.now();
+      try {
+        const res = await fetch(`${API_URL}/health`, { cache: "no-store", signal: controller.signal });
+        const ms = Math.round(performance.now() - t0);
+        if (!cancelled) setApiStatus({ state: res.ok ? "ok" : "error", ms, at: Date.now() });
+      } catch {
+        if (!cancelled) setApiStatus({ state: "error", ms: null, at: Date.now() });
+      } finally {
+        window.clearTimeout(timer);
+      }
+    };
+    ping();
+    const id = window.setInterval(ping, 30000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, []);
 
   // ---- cached forecast + terrain grid (snowline gating & forecast view) -----
   const [forecast, setForecast] = useState(null);
@@ -881,11 +997,272 @@ export default function App() {
     [navigate]
   );
 
+  // Immediate snow-depth change (palette / shortcuts); slider drags still debounce.
+  const applySnow = useCallback((cm) => {
+    const v = Math.max(0, Math.min(100, Math.round(Number(cm) || 0)));
+    immediateRef.current = true;
+    setSnowfall(v);
+  }, []);
+
+  // ---- command layer: share link, pinned comparison, exports ----------------
+  const copyShareLink = useCallback(async () => {
+    const url = scenarioUrl({ lat: point.lat, lng: point.lng, cm: snowfall, hash: window.location.hash });
+    const ok = await copyText(url);
+    pushToast(ok ? "Scenario link copied to clipboard" : "Could not copy — the scenario is already in the address bar");
+  }, [point.lat, point.lng, snowfall, pushToast]);
+
+  const pinScenario = useCallback(() => {
+    if (!result) {
+      pushToast("No simulation result to pin yet");
+      return;
+    }
+    const ci = result.citizen_impact || {};
+    const snap = {
+      point: { lat: point.lat, lng: point.lng, label: point.label },
+      snowfall_cm: Number(result.request?.snowfall_cm ?? snowfall),
+      eta_min: Number(result.snow_eta_min),
+      baseline_eta_min: Number(result.baseline_eta_min),
+      delay_min: result.delay_min != null ? Number(result.delay_min) : null,
+      delay_multiplier: result.delay_multiplier != null ? Number(result.delay_multiplier) : null,
+      risk: ci.risk_level || null,
+      road_status: ci.road_status || null,
+      hub: result.nearest_hub?.name || null,
+      hub_type: result.nearest_hub?.type || null,
+      off_road: Boolean(result.off_road_rescue),
+      at: new Date().toISOString(),
+    };
+    setPinned(snap);
+    pushToast(`Pinned ${snap.point.label} at ${snap.snowfall_cm} cm`);
+  }, [result, point, snowfall, pushToast]);
+
+  const unpinScenario = useCallback(() => {
+    setPinned(null);
+    pushToast("Pinned scenario cleared");
+  }, [pushToast]);
+
+  const exportScenario = useCallback(
+    (kind) => {
+      if (!result) {
+        pushToast("No simulation result to export yet");
+        return;
+      }
+      const cmVal = Number(result.request?.snowfall_cm ?? snowfall);
+      const stamp = `${Math.round(cmVal)}cm-${point.lat.toFixed(4)}_${point.lng.toFixed(4)}`;
+      const base = `geoff-scenario-${safeFilename(stamp)}`;
+      if (kind === "json") {
+        const payload = {
+          app: "GEOFF",
+          scope: "Gulmarg winter emergency simulator",
+          generated_at: new Date().toISOString(),
+          note: "Simulation only — a free-flow estimate from mapped roads, not a live dispatch time or operational advice.",
+          scenario: {
+            point: { label: point.label, lat: point.lat, lng: point.lng },
+            snowfall_cm: cmVal,
+          },
+          pinned: pinned || null,
+          result,
+        };
+        downloadFile(`${base}.json`, JSON.stringify(payload, null, 2), "application/json");
+        pushToast("Scenario exported as JSON");
+      } else {
+        const ci = result.citizen_impact || {};
+        const rs = result.route_summary || {};
+        const rows = [
+          ["field", "value", "unit"],
+          ["app", "GEOFF", ""],
+          ["scope", "Gulmarg winter emergency simulator", ""],
+          ["generated_at", new Date().toISOString(), "ISO 8601"],
+          ["point_label", point.label, ""],
+          ["lat", point.lat.toFixed(6), "deg"],
+          ["lng", point.lng.toFixed(6), "deg"],
+          ["snowfall_cm", cmVal, "cm"],
+          ["snow_eta_min", result.snow_eta_min, "min"],
+          ["baseline_eta_min", result.baseline_eta_min, "min"],
+          ["delay_min", result.delay_min, "min"],
+          ["delay_multiplier", result.delay_multiplier, "x"],
+          ["risk_level", ci.risk_level || "", ""],
+          ["road_status", ci.road_status || "", ""],
+          ["road_status_text", ci.road_status_text || "", ""],
+          ["nearest_hub", result.nearest_hub?.name || "", ""],
+          ["nearest_hub_type", result.nearest_hub?.type || "", ""],
+          ["route_distance_km", rs.distance_km ?? "", "km"],
+          ["vehicle_km", rs.vehicle_km ?? "", "km"],
+          ["walk_closed_km", rs.walk_closed_km ?? "", "km"],
+          ["approach_km", rs.approach_km ?? "", "km"],
+          ["off_road_rescue", Boolean(result.off_road_rescue), ""],
+          [
+            "pinned_scenario",
+            pinned ? `${pinned.point?.label || "point"} at ${pinned.snowfall_cm} cm, ${pinned.eta_min} min` : "",
+            "",
+          ],
+          ["note", "Simulation only — free-flow estimate from mapped roads; not a live dispatch time.", ""],
+        ];
+        downloadFile(`${base}.csv`, toCsv(rows), "text/csv");
+        pushToast("Scenario exported as CSV");
+      }
+    },
+    [result, point, snowfall, pinned, pushToast]
+  );
+
+  // Commands shown in the Ctrl/⌘+K palette.
+  const commands = useMemo(() => {
+    const out = [];
+    for (const v of VIEWS) {
+      out.push({
+        id: `view-${v.id}`,
+        group: "Views",
+        label: `Go to ${v.label}`,
+        hint: `${v.n} · ${v.id === "overview" ? "landing page" : `#${v.id}`}`,
+        keywords: `tab view navigate ${v.label} ${v.n}`,
+        run: () => navigate(v.id),
+      });
+    }
+    for (const p of PRESETS) {
+      out.push({
+        id: `preset-${p.id}`,
+        group: "Reference places",
+        label: `Pick ${p.name}`,
+        hint: p.note,
+        keywords: `place preset point ${p.id} ${p.name}`,
+        run: () => {
+          selectPreset(p);
+          navigate("overview");
+        },
+      });
+    }
+    for (const cm of QUICK_DEPTHS) {
+      out.push({
+        id: `depth-${cm}`,
+        group: "Snow depth",
+        label: `Set lying snow to ${cm} cm`,
+        hint:
+          cm === 0
+            ? "Bare road baseline"
+            : cm >= 100
+              ? "Whiteout · every road class overwhelmed"
+              : "What-if scenario on the Overview",
+        keywords: `snow depth cm slider what-if ${cm}`,
+        run: () => {
+          applySnow(cm);
+          navigate("overview");
+        },
+      });
+    }
+    out.push(
+      {
+        id: "act-copy",
+        group: "Actions",
+        label: "Copy shareable scenario link",
+        hint: "Current point, snow depth and tab in the URL",
+        keywords: "share url clipboard copy link",
+        run: copyShareLink,
+      },
+      {
+        id: "act-pin",
+        group: "Actions",
+        label: pinned ? "Re-pin current scenario" : "Pin current scenario for comparison",
+        hint: pinned
+          ? `Pinned: ${pinned.point?.label || "point"} · ${pinned.snowfall_cm} cm · ${Number(pinned.eta_min).toFixed(1)} min`
+          : "Snapshot the current result",
+        keywords: "pin compare snapshot baseline scenario",
+        run: pinScenario,
+      }
+    );
+    if (pinned) {
+      out.push({
+        id: "act-unpin",
+        group: "Actions",
+        label: "Clear pinned scenario",
+        hint: "Remove the comparison pin",
+        keywords: "unpin clear remove compare",
+        run: unpinScenario,
+      });
+    }
+    out.push(
+      {
+        id: "act-json",
+        group: "Actions",
+        label: "Export scenario as JSON",
+        hint: "Full simulation result plus the honesty note",
+        keywords: "download export json save file",
+        run: () => exportScenario("json"),
+      },
+      {
+        id: "act-csv",
+        group: "Actions",
+        label: "Export scenario as CSV",
+        hint: "One-row summary of the key numbers",
+        keywords: "download export csv save file",
+        run: () => exportScenario("csv"),
+      },
+      {
+        id: "act-docs",
+        group: "Actions",
+        label: "Open the API documentation",
+        hint: `${API_URL.replace(/^https?:\/\//, "")}/docs`,
+        keywords: "api docs swagger fastapi open",
+        run: () => window.open(`${API_URL}/docs`, "_blank", "noopener,noreferrer"),
+      },
+      {
+        id: "act-keys",
+        group: "Actions",
+        label: "Keyboard shortcuts",
+        hint: "Press ? anywhere",
+        keywords: "help keys keyboard shortcuts",
+        run: () => setShortcutsOpen(true),
+      }
+    );
+    return out;
+  }, [navigate, selectPreset, applySnow, copyShareLink, pinScenario, unpinScenario, pinned, exportScenario]);
+
+  // Global keyboard shortcuts: Ctrl/⌘+K, 1–6, [ ], P, ?. Paused while typing.
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setShortcutsOpen(false);
+        setPaletteOpen((o) => !o);
+        return;
+      }
+      if (paletteOpen || shortcutsOpen) return;
+      const el = e.target;
+      const tag = el?.tagName;
+      const typing =
+        tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || Boolean(el?.isContentEditable);
+      if (typing || mod || e.altKey) return;
+      if (e.key === "?") {
+        e.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
+      if (/^[1-6]$/.test(e.key)) {
+        const v = VIEWS[Number(e.key) - 1];
+        if (v) {
+          e.preventDefault();
+          navigate(v.id);
+        }
+        return;
+      }
+      if (view === "overview" && (e.key === "[" || e.key === "]")) {
+        e.preventDefault();
+        applySnow(snowfall + (e.key === "]" ? 5 : -5));
+        return;
+      }
+      if (e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        pinScenario();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [paletteOpen, shortcutsOpen, view, navigate, applySnow, snowfall, pinScenario]);
+
   const hubs = useMemo(() => (Array.isArray(meta?.hubs) ? meta.hubs : []), [meta]);
 
   return (
     <div className="relative flex min-h-full w-full flex-col overflow-x-hidden bg-[#0e1113] font-sans text-ink lg:h-full lg:overflow-hidden">
-      <TopNav view={view} onNavigate={navigate} />
+      <TopNav view={view} onNavigate={navigate} onOpenPalette={openPalette} />
 
       {view === "overview" && (
         <Overview
@@ -906,6 +1283,9 @@ export default function App() {
           forecastError={forecastError}
           grid={grid}
           flySeq={flySeq}
+          pinned={pinned}
+          onPin={pinScenario}
+          onUnpin={unpinScenario}
         />
       )}
 
@@ -952,6 +1332,15 @@ export default function App() {
           <DataView meta={meta} metaError={metaError} onRetryMeta={retryMeta} forecast={forecast} />
         </main>
       )}
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={closePalette}
+        commands={commands}
+        apiStatus={apiStatus}
+      />
+      <ShortcutsDialog open={shortcutsOpen} onClose={closeShortcuts} />
+      <Toast toast={toast} />
     </div>
   );
 }

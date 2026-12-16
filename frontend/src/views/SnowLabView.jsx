@@ -534,7 +534,8 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
             <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Where the weights live</h4>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
               The fitted model ships with the backend artifact and is evaluated on every request;
-              nothing is pre-recorded. Its test-set scores for every target are in Data &amp; sources.
+              nothing is pre-recorded. Its test-set scores for every target are in Data (05) and
+              Sources &amp; limits (06).
             </p>
           </div>
           <div>
