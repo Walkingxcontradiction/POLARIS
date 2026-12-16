@@ -10,6 +10,7 @@ GET  /health    liveness probe -> {"status": "ok"}
 GET  /meta      study area, graph stats, hub list, model quality, Storm Lab specs
 GET  /hubs      mapped health facilities and police posts (unverified OSM records)
 GET  /forecast  cached Open-Meteo forecast snapshot and snowline (external product)
+GET  /situation cached forecast as issued, run through the road model with no levers
 GET  /terrain-grid  downsampled elevation grid for the elevation-gated snow overlay
 POST /simulate  one scenario for a clicked point
 POST /outlook   valley-wide outlook from the Storm Lab gradient-boosting surrogate
@@ -147,7 +148,8 @@ def root() -> dict[str, Any]:
     return {
         "name": "Gulmarg Winter Emergency Response API",
         "docs": "/docs",
-        "endpoints": ["/health", "/meta", "/hubs", "/simulate", "/outlook", "/forecast", "/terrain-grid"],
+        "endpoints": ["/health", "/meta", "/hubs", "/simulate", "/outlook", "/forecast",
+                      "/situation", "/terrain-grid"],
         "disclaimer": DISCLAIMER,
     }
 
@@ -171,6 +173,15 @@ def forecast() -> dict[str, Any]:
     """Cached Open-Meteo forecast snapshot at Gulmarg town: hourly series,
     daily summary and the freezing-level snowline. Not live, not observed."""
     return _engine().forecast_public()
+
+
+@app.get("/situation")
+def situation() -> dict[str, Any]:
+    """The cached forecast as issued, with no what-if levers: forecast
+    conditions, road classes shut at the forecast snow depth, each reference
+    place's route and ETA, and the unmodified valley-wide outlook. The forecast
+    is a cached external product, not a live observation."""
+    return _engine().situation_public()
 
 
 @app.get("/terrain-grid")

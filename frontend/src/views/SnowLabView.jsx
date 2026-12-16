@@ -259,7 +259,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
       <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="kicker text-signal">03 — Snow Lab · AI surrogate</p>
+            <p className="kicker text-signal">04 — Snow Lab · AI surrogate</p>
             <h2 className="mt-2 font-display text-[32px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[42px]">
               Change the storm, not the map
             </h2>

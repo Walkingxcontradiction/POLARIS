@@ -54,6 +54,18 @@ CLASS_LABELS = {
     "unclassified": "Unclassified local road", "residential": "Residential street",
     "track": "Track / unpaved way", "service": "Service road", "motorway": "Motorway",
 }
+#: Reference places the "real situation" view reports for the cached forecast,
+#: with no what-if levers. Same places as the Overview presets.
+SITUATION_PLACES = (
+    {"id": "market", "name": "Gulmarg Market", "note": "Town centre · ~2,650 m",
+     "lat": 34.04897, "lng": 74.39212},
+    {"id": "gondola", "name": "Gondola Phase 1", "note": "G1 base station",
+     "lat": 34.04564, "lng": 74.38463},
+    {"id": "tangmarg", "name": "Tangmarg Road Hairpins", "note": "Gulmarg–Tangmarg road",
+     "lat": 34.053, "lng": 74.4139},
+    {"id": "apharwat", "name": "Apharwat Ridge", "note": "~4,140 m · off the drivable network",
+     "lat": 34.02044, "lng": 74.33699},
+)
 #: WMO weather interpretation codes used in the cached Open-Meteo forecast.
 WMO_CODES = {
     0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast",
@@ -818,6 +830,101 @@ class GulmargEngine:
                 f"({int(round(self.ref_elev))} m). A forecast, not an observation; valid "
                 f"only for the cached period {f.get('period') or times[0] + ' to ' + times[-1]}."
             ),
+        }
+
+    def situation_public(self) -> dict[str, Any]:
+        """The cached forecast as issued, run through the road model with no
+        what-if levers: the forecast's own snow depth and snowline, the road
+        classes open or shut at that depth, each reference place's route and
+        ETA, and the surrogate's valley-wide outlook for the unmodified
+        forecast.
+
+        Every input is the cached external forecast product (a forecast, not
+        an observation and not live data). Route times are the same free-flow
+        simulation estimates as /simulate, with chains off and no sliders."""
+        f = self.forecast_public()
+        if not f or not f.get("available"):
+            return {"available": False,
+                    "reason": "No cached forecast snapshot is bundled with this backend."}
+        cur = f.get("current") or {}
+        depth_m = cur.get("snow_depth_m")
+        if depth_m is None:
+            return {"available": False,
+                    "reason": "The cached forecast has no snow depth for its current hour."}
+        lying_cm = round(max(0.0, float(depth_m) * 100.0), 1)
+        snow_hour = cur.get("snowfall_cm")
+        snowing = bool(snow_hour is not None and float(snow_hour) > 0)
+        cond = self.condition(lying_cm, False, snowing)
+
+        road_classes = []
+        for c in sorted(self.closure_cm, key=lambda k: (-self.closure_cm[k], k)):
+            if c not in self.cls_names:
+                continue
+            factor = cond.factor_for(c)
+            road_classes.append({
+                "class": c,
+                "label": CLASS_LABELS.get(c, c),
+                "closes_at_cm": round(float(self.closure_cm[c]), 0),
+                "closed": bool(factor <= 0.0),
+                "factor": round(float(factor), 2),
+            })
+
+        places = []
+        for p in SITUATION_PLACES:
+            try:
+                res = self.simulate(lat=p["lat"], lng=p["lng"], snowfall_cm=lying_cm,
+                                    is_snowing=snowing)
+            except ValueError as exc:
+                places.append({**p, "error": str(exc)})
+                continue
+            places.append({
+                "id": p["id"], "name": p["name"], "note": p["note"],
+                "lat": p["lat"], "lng": p["lng"],
+                "baseline_eta_min": res["baseline_eta_min"],
+                "snow_eta_min": res["snow_eta_min"],
+                "delay_min": res["delay_min"],
+                "delay_multiplier": res["delay_multiplier"],
+                "eta_mode": res["eta_mode"],
+                "vehicle_accessible": res["vehicle_accessible"],
+                "nearest_hub": res["nearest_hub"],
+                "off_road_rescue": res["off_road_rescue"],
+                "route_summary": res["route_summary"],
+                "citizen_impact": {
+                    k: res["citizen_impact"][k]
+                    for k in ("risk_level", "road_status", "road_status_text", "elevation_m")
+                },
+            })
+
+        return {
+            "available": True,
+            "forecast": {
+                "provider": f.get("provider"), "label": f.get("label"),
+                "fingerprint": f.get("fingerprint"), "is_stale": f.get("is_stale"),
+                "period": f.get("period"), "retrieved_at_utc": f.get("retrieved_at_utc"),
+                "timezone": f.get("timezone"), "now": f.get("now"),
+                "now_in_window": f.get("now_in_window"), "current": cur,
+                "snowline_m": f.get("snowline_m"), "snowline_basis": f.get("snowline_basis"),
+                "snow_possible": f.get("snow_possible"),
+                "min_elevation_m": f.get("min_elevation_m"),
+                "max_elevation_m": f.get("max_elevation_m"),
+                "reference_elevation_m": f.get("reference_elevation_m"),
+                "next_24h_snowfall_cm": f.get("next_24h_snowfall_cm"),
+                "next_48h_snowfall_cm": f.get("next_48h_snowfall_cm"),
+            },
+            "lying_snow_cm": lying_cm,
+            "snowing": snowing,
+            "regime": cond.name,
+            "snow_basis": "the forecast's modelled snow depth at Gulmarg town — not a measured depth",
+            "road_classes": road_classes,
+            "places": places,
+            "outlook": self.surrogate_predict(None),
+            "note": (
+                "The forecast as issued, with every Snow Lab lever at its default. Lying snow is "
+                "the cached forecast's snow depth at Gulmarg town; routes and ETAs come from the "
+                "road graph at that depth. The valley-wide figures are the fitted surrogate's "
+                "prediction for the same unmodified forecast."
+            ),
+            "disclaimer": DISCLAIMER,
         }
 
     def model_quality(self) -> dict[str, Any]:

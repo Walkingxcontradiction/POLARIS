@@ -31,7 +31,7 @@ const CHAIN = [
   ["A", "Forecast snowline", "The cached Open-Meteo forecast's freezing level becomes the snowline. Ground above it is where snow can fall."],
   ["B", "Terrain mask", "The 30 m Copernicus elevation grid is cut at the snowline, so flakes and accumulation only cover high ground."],
   ["C", "Storm Lab surrogate", "Five levers on the forecast feed the fitted gradient-boosting model, which predicts fresh snow and the valley-wide outlook."],
-  ["D", "Road graph", "Predicted fresh snow (or the depth slider) sets which road classes close. Dijkstra over the OSM graph returns the route, split into driven, walked and approach legs."],
+  ["D", "Road graph", "Predicted fresh snow, the depth slider, or the cached forecast's own snow depth in Real situation sets which road classes close. Dijkstra over the OSM graph returns the route, split into driven, walked and approach legs."],
 ];
 
 const fmt = (v, d = 1) => {
@@ -119,7 +119,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
     <Frame>
       {/* ---------------- header ---------------- */}
       <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
-        <p className="kicker text-signal">04 — Data &amp; sources</p>
+        <p className="kicker text-signal">05 — Data &amp; sources</p>
         <h2 className="mt-2 font-display text-[32px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[42px]">
           What this is built on
         </h2>

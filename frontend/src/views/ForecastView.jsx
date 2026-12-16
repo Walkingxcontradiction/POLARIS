@@ -125,7 +125,7 @@ export default function ForecastView({ forecast, error, onRetry }) {
       <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="kicker text-signal">02 — Forecast weather</p>
+            <p className="kicker text-signal">03 — Forecast weather</p>
             <h2 className="mt-2 font-display text-[32px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[42px]">
               What the forecast says, as issued
             </h2>
@@ -136,8 +136,9 @@ export default function ForecastView({ forecast, error, onRetry }) {
         </div>
         <p className="mt-3 max-w-[70ch] text-[13px] leading-relaxed text-ink-soft">
           {f.provider}. This is a cached forecast snapshot for Gulmarg town — a forecast, not an
-          observation and not live data. It is the product the road model reacts to in Snow Lab, and
-          its freezing level sets the snowline for the map&apos;s snow layer.
+          observation and not live data. It is the product the road model reacts to in Snow Lab and
+          runs as issued in Real situation, and its freezing level sets the snowline for the map&apos;s
+          snow layer.
         </p>
         <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 border-t border-ink/15 pt-3 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ink-mute">
           <span>

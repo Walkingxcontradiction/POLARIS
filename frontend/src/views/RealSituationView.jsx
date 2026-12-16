@@ -1,0 +1,626 @@
+import { useEffect, useRef, useState } from "react";
+import { API_URL } from "../api.js";
+import { RISK_LABEL, etaModeLine, fmtEta } from "../ui.js";
+
+/** Real situation view: the cached forecast exactly as issued, run through
+ * the road model with no what-if levers. */
+
+const num = (v, digits = 1) => {
+  if (v == null || !Number.isFinite(Number(v))) return "—";
+  const n = Number(v);
+  const txt =
+    digits === 0
+      ? Math.abs(n).toLocaleString("en-GB", { maximumFractionDigits: 0 })
+      : Math.abs(n).toFixed(digits);
+  return n < 0 ? `−${txt}` : txt;
+};
+
+const periodLabel = (period) => {
+  const parts = String(period || "").split(" to ");
+  if (parts.length !== 2) return String(period || "—");
+  const d = (s) => {
+    const dt = new Date(`${String(s).slice(0, 10)}T00:00:00Z`);
+    if (Number.isNaN(dt.getTime())) return String(s).slice(0, 10);
+    return dt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  };
+  return `${d(parts[0])} → ${d(parts[1])}`;
+};
+
+const cm = (v) => {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "—";
+  return `${Number.isInteger(n) ? n : n.toFixed(1)} cm`;
+};
+
+const stampLabel = (iso) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso || "—");
+  const date = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+  return `${date}, ${time} UTC`;
+};
+
+const dateTimeLabel = (iso) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso || "—");
+  const date = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
+  return `${date} · ${time} UTC`;
+};
+
+function Fact({ label, value, unit, sub }) {
+  return (
+    <div className="min-w-0">
+      <p className="kicker text-[8.5px]">{label}</p>
+      <p className="mt-1 font-display text-[22px] font-semibold leading-none tracking-[-0.01em] text-ink">
+        {value}
+        {unit && <span className="ml-1 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-mute">{unit}</span>}
+      </p>
+      {sub && <p className="mt-1 font-mono text-[9px] leading-snug text-ink-mute">{sub}</p>}
+    </div>
+  );
+}
+
+function RiskTag({ risk }) {
+  const styles =
+    risk === "critical"
+      ? "border-signal bg-signal text-paper"
+      : risk === "high"
+        ? "border-signal text-signal"
+        : risk === "moderate"
+          ? "border-ochre text-ochre"
+          : "border-moss text-moss";
+  return (
+    <span
+      className={`shrink-0 border px-2 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] ${styles}`}
+    >
+      {RISK_LABEL[risk] || risk} risk
+    </span>
+  );
+}
+
+function PlaceCard({ place }) {
+  const impact = place.citizen_impact || {};
+  if (place.error) {
+    return (
+      <article className="border border-signal/40 bg-signal-soft/40 px-4 py-4">
+        <h4 className="font-display text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">{place.name}</h4>
+        <p className="mt-1.5 text-[11.5px] leading-snug text-signal-dark">{place.error}</p>
+      </article>
+    );
+  }
+  const eta = fmtEta(place.snow_eta_min);
+  const base = fmtEta(place.baseline_eta_min);
+  const hub = place.nearest_hub || {};
+  const offRoad = Boolean(place.off_road_rescue);
+  return (
+    <article className="flex flex-col border border-ink/15 bg-paper-light/70 px-4 py-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h4 className="font-display text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+            {place.name}
+          </h4>
+          <p className="mt-0.5 font-mono text-[8.5px] uppercase tracking-[0.12em] text-ink-mute">{place.note}</p>
+        </div>
+        <RiskTag risk={impact.risk_level} />
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-end gap-x-2.5 gap-y-1">
+        <span className="font-display text-[46px] font-semibold leading-[0.82] tracking-[-0.03em] text-ink">
+          {eta.value}
+        </span>
+        <span className="mb-1 font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-ink-mute">min</span>
+        <span className="mb-1 ml-auto text-right font-mono text-[9.5px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+          clear {base.value} min
+          {place.delay_multiplier != null && (
+            <>
+              <br />×{num(place.delay_multiplier, 2)} delay
+            </>
+          )}
+        </span>
+      </div>
+      {eta.sub && <p className="mt-1 font-mono text-[10px] text-ink-mute">{eta.sub}</p>}
+
+      <p className="mt-3 border-t border-ink/10 pt-2.5 text-[11.5px] leading-snug text-ink">
+        <span className="font-semibold">{hub.name || "—"}</span>
+        {hub.type ? ` · ${hub.type}` : ""}
+        {offRoad ? " · road head for foot approach" : ""}
+      </p>
+      {hub.type === "Police" && (
+        <p className="mt-1 text-[10.5px] leading-snug text-ink-mute">
+          Police post — the fastest mapped responder here, but not a medical facility.
+        </p>
+      )}
+      <p className="mt-1 text-[11px] leading-snug text-ink-soft">{impact.road_status_text}</p>
+      <p className="mt-1.5 text-[10.5px] leading-snug text-ink-mute">{etaModeLine(place)}</p>
+    </article>
+  );
+}
+
+function ValleyCard({ label, value, unit, sub, dark }) {
+  return (
+    <div
+      className={`flex min-h-[92px] flex-col justify-between border px-3 py-2.5 ${
+        dark ? "border-ink bg-ink text-paper" : "border-ink/15 bg-paper-light/70"
+      }`}
+    >
+      <p
+        className={`font-mono text-[8.5px] font-medium uppercase leading-snug tracking-[0.13em] ${
+          dark ? "text-paper/60" : "text-ink-mute"
+        }`}
+      >
+        {label}
+      </p>
+      <div className="mt-2 flex items-baseline gap-1.5">
+        <span className="font-display text-[30px] font-semibold leading-none tracking-[-0.02em]">{value}</span>
+        <span
+          className={`font-mono text-[9px] font-medium uppercase tracking-[0.1em] ${
+            dark ? "text-paper/60" : "text-ink-mute"
+          }`}
+        >
+          {unit}
+        </span>
+      </div>
+      {sub && (
+        <p
+          className={`mt-1.5 font-mono text-[8.5px] uppercase tracking-[0.1em] ${
+            dark ? "text-paper/50" : "text-ink-mute/80"
+          }`}
+        >
+          {sub}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Frame({ children }) {
+  return (
+    <div className="thin-scroll h-full overflow-y-auto bg-[#0e1113]">
+      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-3 px-3 py-4 sm:gap-4 sm:px-5 sm:py-6">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function LoadingOrError({ error, onRetry }) {
+  if (error) {
+    return (
+      <Frame>
+        <section className="sheet p-5">
+          <p className="kicker text-signal">Real situation unavailable</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">{error}</p>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-3 border border-ink bg-ink px-3 py-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
+          >
+            Retry
+          </button>
+        </section>
+      </Frame>
+    );
+  }
+  return (
+    <Frame>
+      <section className="sheet p-5">
+        <p className="kicker">Loading</p>
+        <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
+          Running the cached forecast as issued through the road model…
+        </p>
+        <div className="mt-3 h-[2px] w-full overflow-hidden bg-ink/10" aria-hidden="true">
+          <div className="load-bar" />
+        </div>
+      </section>
+    </Frame>
+  );
+}
+
+export default function RealSituationView({ onApplyToMap, onOpenLab }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [seq, setSeq] = useState(0);
+  const attemptsRef = useRef(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    let retryTimer = null;
+    (async () => {
+      try {
+        const res = await fetch(`${API_URL}/situation`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (cancelled) return;
+        attemptsRef.current = 0;
+        setData(json);
+        setError(null);
+      } catch (e) {
+        if (cancelled) return;
+        // A cold serverless function refuses the first requests; keep trying
+        // for about a minute before offering a manual retry.
+        if (attemptsRef.current < 20) {
+          attemptsRef.current += 1;
+          setError(
+            `Waiting for the backend at ${API_URL} to respond (${e.message || "network error"}). Retrying automatically…`
+          );
+          retryTimer = window.setTimeout(() => setSeq((s) => s + 1), 3000);
+        } else {
+          setError(`Could not load the real-situation snapshot (${e.message || "network error"}).`);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (retryTimer) window.clearTimeout(retryTimer);
+    };
+  }, [seq]);
+
+  const retry = () => {
+    attemptsRef.current = 0;
+    setError(null);
+    setSeq((s) => s + 1);
+  };
+
+  if (!data) return <LoadingOrError error={error} onRetry={retry} />;
+
+  if (data.available === false) {
+    return (
+      <Frame>
+        <section className="sheet p-5">
+          <p className="kicker text-signal">Real situation</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
+            {data.reason || "No cached forecast snapshot is bundled with this backend."}
+          </p>
+        </section>
+      </Frame>
+    );
+  }
+
+  const f = data.forecast || {};
+  const cur = f.current || {};
+  const lying = Number(data.lying_snow_cm);
+  const snowing = Boolean(data.snowing);
+  const applyCm = Math.max(0, Math.min(100, Math.round(Number.isFinite(lying) ? lying : 0)));
+  const snowline = f.snowline_m != null ? `${num(f.snowline_m, 0)} m` : "—";
+  const snowlineOn = f.snow_possible === true;
+  const classes = Array.isArray(data.road_classes) ? data.road_classes : [];
+  const shut = classes.filter((c) => c.closed);
+  const open = classes.filter((c) => !c.closed && Number(c.factor) > 0 && Number(c.factor) < 1);
+  const places = Array.isArray(data.places) ? data.places : [];
+  const outlook = data.outlook || null;
+  const pred = outlook?.prediction || null;
+  const model = outlook?.model || {};
+  const joinLabels = (arr) => arr.map((c) => c.label).join(", ");
+  const factorPct = open.length ? Math.round(Number(open[0].factor) * 100) : null;
+  const refElev = Math.round(Number(f.reference_elevation_m) || 2650);
+
+  return (
+    <Frame>
+      {/* ---------------- header ---------------- */}
+      <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="kicker text-signal">02 — Real situation · forecast as issued</p>
+            <h2 className="mt-2 font-display text-[32px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[42px]">
+              What the forecast says, right now
+            </h2>
+          </div>
+          <span className="mt-1 border border-ink/25 px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-signal-dark">
+            {f.label || "External forecast product (cached)"}
+          </span>
+        </div>
+        <p className="mt-3 max-w-[76ch] text-[13px] leading-relaxed text-ink-soft">
+          The Overview slider is a what-if. This view is not: it takes the cached forecast exactly
+          as issued — no levers, no invented snow — and runs the same road model on the
+          forecast&apos;s own snow depth. This is the real forecast data the dashboard holds, but
+          it is a cached forecast, not a live observation.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 border-t border-ink/15 pt-3 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ink-mute">
+          <span>
+            Retrieved <span className="text-ink-soft">{stampLabel(f.retrieved_at_utc)}</span>
+          </span>
+          <span>
+            Forecast hour <span className="text-ink-soft">{dateTimeLabel(f.now)}</span>
+          </span>
+          <span>
+            Valid <span className="text-ink-soft">{periodLabel(f.period)}</span>
+          </span>
+          {f.fingerprint && (
+            <span>
+              Fingerprint <span className="text-ink-soft">{f.fingerprint}</span>
+            </span>
+          )}
+          {f.is_stale && <span className="text-signal">Snapshot is stale for today&apos;s date</span>}
+        </div>
+      </section>
+
+      {/* ---------------- conditions ---------------- */}
+      <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
+        <div className="grid gap-6 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.35fr)]">
+          <div>
+            <p className="kicker">At the forecast&apos;s current hour · {dateTimeLabel(f.now)}</p>
+            <div className="mt-2 flex items-center gap-2">
+              <span
+                className={`inline-block h-2 w-2 rounded-full ${snowing ? "bg-glacier" : "bg-ink-mute/50"}`}
+                aria-hidden="true"
+              />
+              <span className="font-display text-[26px] font-semibold leading-tight tracking-[-0.01em] text-ink sm:text-[30px]">
+                {cur.weather || "Unknown"}
+              </span>
+            </div>
+            <div className="mt-3 flex items-end gap-2.5">
+              <span className="font-display text-[78px] font-semibold leading-[0.8] tracking-[-0.04em] text-ink sm:text-[92px]">
+                {num(cur.temperature_c, 1)}
+              </span>
+              <span className="mb-2 font-mono text-[13px] font-medium uppercase tracking-[0.2em] text-ink-mute">°C</span>
+            </div>
+            <p className="mt-3 font-mono text-[10px] leading-relaxed text-ink-mute">
+              Air temperature at {refElev} m in the forecast &middot; WMO code {cur.weather_code ?? "—"}
+            </p>
+          </div>
+
+          <div>
+            <div className="grid grid-cols-2 gap-x-5 gap-y-4 border-t border-ink/15 pt-4 sm:grid-cols-3 md:border-l md:border-t-0 md:pl-6 md:pt-0">
+              <Fact label="Snowfall this hour" value={num(cur.snowfall_cm, 2)} unit="cm" />
+              <Fact label="Precipitation this hour" value={num(cur.precipitation_mm, 1)} unit="mm" />
+              <Fact label="Cloud cover" value={num(cur.cloud_pct, 0)} unit="%" />
+              <Fact label="Wind · gust" value={num(cur.wind_kph, 1)} unit="km/h" sub={`gust ${num(cur.wind_gust_kph, 1)} km/h`} />
+              <Fact label="Snow in next 24 h" value={num(f.next_24h_snowfall_cm, 2)} unit="cm" sub="forecast at Gulmarg town" />
+              <Fact label="Snow in next 48 h" value={num(f.next_48h_snowfall_cm, 2)} unit="cm" sub="forecast at Gulmarg town" />
+            </div>
+          </div>
+        </div>
+
+        {/* the two numbers the road model and the map take from the forecast */}
+        <div className="mt-6 grid gap-3 border-t border-ink/15 pt-4 sm:grid-cols-2">
+          <div className="flex flex-col border-l-2 border-glacier bg-glacier-soft/50 px-3 py-3">
+            <p className="kicker text-[8.5px]">Lying snow the model uses</p>
+            <p className="mt-1 font-display text-[38px] font-semibold leading-none tracking-[-0.02em] text-glacier-dark">
+              {cm(lying)}
+            </p>
+            <p className="mt-2 text-[11.5px] leading-snug text-ink-soft">
+              The forecast&apos;s snow depth at Gulmarg town ({num(cur.snow_depth_m, 2)} m). Modelled by
+              the forecast, not measured. Every route below is run at this depth.
+            </p>
+            <button
+              type="button"
+              onClick={() => onApplyToMap(lying)}
+              className="mt-3 self-start border border-ink bg-ink px-3 py-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
+            >
+              Show {applyCm} cm on the Overview map →
+            </button>
+            {Number.isFinite(lying) && lying > 100 && (
+              <p className="mt-2 font-mono text-[9px] uppercase leading-snug tracking-[0.1em] text-ink-mute">
+                The Overview slider tops out at 100 cm.
+              </p>
+            )}
+          </div>
+          <div className="flex flex-col border-l-2 border-ink/30 bg-paper-dark/50 px-3 py-3">
+            <p className="kicker text-[8.5px]">Forecast snowline</p>
+            <p className="mt-1 font-display text-[38px] font-semibold leading-none tracking-[-0.02em] text-ink">
+              {snowline}
+            </p>
+            <p className="mt-2 text-[11.5px] leading-snug text-ink-soft">
+              Snow falls on ground at or above this height.{" "}
+              {snowlineOn
+                ? `Of the study area's ${num(f.min_elevation_m, 0)}–${num(f.max_elevation_m, 0)} m terrain, the Overview map draws flakes and accumulation only above this line.`
+                : "That is above the highest ground here, so the Overview map hides its snow layer."}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------------- places ---------------- */}
+      <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <p className="kicker">The road model on the forecast&apos;s own snow</p>
+            <h3 className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+              Place by place, no sliders
+            </h3>
+          </div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-mute">
+            Lying snow <span className="text-ink">{cm(lying)}</span> &middot; chains off
+          </p>
+        </div>
+        <p className="mt-2 max-w-[80ch] text-[12px] leading-relaxed text-ink-soft">
+          Each place is the same simulation as the Overview, run once at the forecast&apos;s{" "}
+          {cm(lying)} of lying snow instead of the slider. Clear-weather and forecast times come
+          from the same route on the road graph.
+        </p>
+        <div className="mt-4 grid gap-2.5 border-t border-ink/15 pt-4 sm:grid-cols-2">
+          {places.map((p) => (
+            <PlaceCard key={p.id || p.name} place={p} />
+          ))}
+        </div>
+        <p className="mt-3 text-[10.5px] leading-relaxed text-ink-mute">
+          Times are free-flow estimates with no traffic, ploughing progress or driver behaviour.
+          In an emergency, call the local authorities.
+        </p>
+      </section>
+
+      {/* ---------------- road classes ---------------- */}
+      <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
+        <p className="kicker">Road classes at {cm(lying)} of lying snow</p>
+        <h3 className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+          Which roads the forecast shuts
+        </h3>
+        <p className="mt-2 max-w-[80ch] text-[12px] leading-relaxed text-ink-soft">
+          {shut.length > 0 && open.length > 0 && (
+            <>
+              At {cm(lying)} the model shuts {shut.length === 1 ? "one road class" : `${shut.length} road classes`} to
+              vehicles — {joinLabels(shut)}. The {open.length === 1 ? "higher class stays" : `${open.length} higher classes stay`} open,
+              slowed to {factorPct}% of clear-road speed: {open.map((c) => `${c.label} ×${num(c.factor, 2)}`).join(", ")}.
+              Where a route needs a shut class it is walked at 3 km/h.
+            </>
+          )}
+          {shut.length > 0 && open.length === 0 && (
+            <>
+              At {cm(lying)} every mapped road class is shut to vehicles: {joinLabels(shut)}. All
+              movement on the network is walked at 3 km/h.
+            </>
+          )}
+          {shut.length === 0 && (
+            <>At {cm(lying)} no road class is shut; each class is slowed as listed below.</>
+          )}
+        </p>
+        <div className="mt-4">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-b border-ink/20">
+                <th
+                  scope="col"
+                  className="py-1.5 pr-3 font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-ink-mute"
+                >
+                  Road class
+                </th>
+                <th
+                  scope="col"
+                  className="hidden py-1.5 pr-3 font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-ink-mute sm:table-cell"
+                >
+                  Shut at lying snow
+                </th>
+                <th
+                  scope="col"
+                  className="py-1.5 font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-ink-mute"
+                >
+                  At {cm(lying)}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {classes.map((c) => (
+                <tr key={c.class} className="border-b border-ink/10 last:border-b-0">
+                  <th scope="row" className="py-2.5 pr-3 align-top text-[12px] font-medium text-ink">
+                    {c.label}
+                    {/* On phones the threshold moves under the class name so the status stays in view. */}
+                    <span className="mt-0.5 block font-mono text-[9px] font-medium uppercase tracking-[0.1em] text-ink-mute sm:hidden">
+                      Shuts at ≥ {num(c.closes_at_cm, 0)} cm
+                    </span>
+                  </th>
+                  <td className="hidden whitespace-nowrap py-2.5 pr-3 font-mono text-[11px] text-ink-soft sm:table-cell">
+                    ≥ {num(c.closes_at_cm, 0)} cm
+                  </td>
+                  <td className="whitespace-nowrap py-2.5 text-right sm:text-left">
+                    {c.closed ? (
+                      <span className="border border-signal/60 bg-signal-soft/60 px-2 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-signal-dark">
+                        Shut to vehicles
+                      </span>
+                    ) : (
+                      <span className="border border-moss/50 px-2 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-moss">
+                        Open · slowed ×{num(c.factor, 2)}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-[10.5px] leading-relaxed text-ink-mute">
+          Closure thresholds are GEOFF planning assumptions applied to the forecast snow depth,
+          not published criteria from any road authority, and not a live road-closure report.
+        </p>
+      </section>
+
+      {/* ---------------- valley outlook ---------------- */}
+      <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <p className="kicker">Valley-wide · surrogate on the unmodified forecast</p>
+            <h3 className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+              The valley, forecast as issued
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenLab}
+            className="border border-ink bg-ink px-3 py-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
+          >
+            Open Snow Lab →
+          </button>
+        </div>
+        <p className="mt-2 max-w-[80ch] text-[12px] leading-relaxed text-ink-soft">
+          The fitted {model.family || "gradient boosting"} surrogate with all five levers at their
+          defaults — the same numbers Snow Lab opens on. It estimates across the 132 mapped
+          settlements; the place times above come from the road graph directly.
+        </p>
+        {pred ? (
+          <>
+            <div className="mt-4 grid gap-2 border-t border-ink/15 pt-4 sm:grid-cols-2 lg:grid-cols-3">
+              <ValleyCard
+                dark
+                label="Fresh snow, heaviest 24 h"
+                value={num(pred.loading_snow_cm, 1)}
+                unit="cm"
+                sub={`R² ${num(model.mean_heldout_r2, 3)} · ${model.n_samples ?? "—"} runs`}
+              />
+              <ValleyCard label="Snow at the valley floor" value={num(pred.valley_snow_cm, 1)} unit="cm" sub="period total" />
+              <ValleyCard label="Rain at the valley floor" value={num(pred.valley_rain_mm, 1)} unit="mm" sub="period total" />
+              <ValleyCard label="Median journey to care" value={num(pred.median_effective_min, 1)} unit="min" sub="across 132 settlements" />
+              <ValleyCard label="Slowest tenth, journey to care" value={num(pred.p90_effective_min, 1)} unit="min" sub="90th percentile" />
+              <ValleyCard
+                label="Settlements losing vehicle access"
+                value={pred.n_losing_access != null ? String(Math.round(Number(pred.n_losing_access))) : "—"}
+                unit="of 132"
+                sub="rounded to whole settlements"
+              />
+            </div>
+            {data.note && (
+              <p className="mt-3 text-[10.5px] leading-relaxed text-ink-mute">{data.note}</p>
+            )}
+          </>
+        ) : (
+          <p className="mt-3 border-l-2 border-ochre bg-paper-dark/60 px-3 py-2 text-[11.5px] leading-snug text-ink-soft">
+            No surrogate model artifact is loaded on the backend, so the valley-wide outlook is
+            unavailable.
+          </p>
+        )}
+      </section>
+
+      {/* ---------------- what real means ---------------- */}
+      <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
+        <p className="kicker">Read this before quoting a number</p>
+        <h3 className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+          What &ldquo;real&rdquo; means here — and what it does not
+        </h3>
+        <div className="mt-4 grid gap-x-8 gap-y-3.5 border-t border-ink/15 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">A real forecast, cached</h4>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
+              The weather inputs are the bundled cached forecast snapshot — {f.provider || "Open-Meteo"} —
+              retrieved {stampLabel(f.retrieved_at_utc)}. It is an external forecast product: not a
+              live feed and not a weather observation.
+            </p>
+          </div>
+          <div>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Modelled snow, not a measurement</h4>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
+              The {cm(lying)} of lying snow and the {snowline} snowline are the forecast model&apos;s
+              numbers. No snow gauge, road sensor or satellite snow reading is used.
+            </p>
+          </div>
+          <div>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">No live road closures</h4>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
+              Which road classes are shut comes from GEOFF snow-depth thresholds applied to the
+              forecast depth — not from a road-authority advisory or police report.
+            </p>
+          </div>
+          <div>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Simulation ETAs</h4>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
+              Free-flow estimates from mapped roads and assumed speeds: no traffic, ploughing
+              progress or driver behaviour. They are not dispatch times or a guarantee of response.
+              In an emergency call the local authorities.
+            </p>
+          </div>
+        </div>
+        <p className="mt-4 border-t border-ink/10 pt-3 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-mute/80">
+          Forecast data: {f.provider || "Open-Meteo"} · snapshot fingerprint {f.fingerprint || "—"}
+        </p>
+      </section>
+    </Frame>
+  );
+}

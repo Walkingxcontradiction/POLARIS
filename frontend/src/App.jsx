@@ -17,6 +17,7 @@ import TopNav, { VIEWS } from "./TopNav.jsx";
 import ForecastView from "./views/ForecastView.jsx";
 import SnowLabView from "./views/SnowLabView.jsx";
 import DataView from "./views/DataView.jsx";
+import RealSituationView from "./views/RealSituationView.jsx";
 import { API_URL, extractError } from "./api.js";
 import { hubColor, snowWord } from "./ui.js";
 import { gridBounds, snowOverlayUrl } from "./snowMask.js";
@@ -905,6 +906,12 @@ export default function App() {
           grid={grid}
           flySeq={flySeq}
         />
+      )}
+
+      {view === "situation" && (
+        <main className="min-h-0 flex-1">
+          <RealSituationView onApplyToMap={applyFromLab} onOpenLab={() => navigate("lab")} />
+        </main>
       )}
 
       {view === "forecast" && (

@@ -2,9 +2,10 @@
 
 export const VIEWS = [
   { id: "overview", n: "01", label: "Overview" },
-  { id: "forecast", n: "02", label: "Forecast" },
-  { id: "lab", n: "03", label: "Snow Lab" },
-  { id: "data", n: "04", label: "Data & sources" },
+  { id: "situation", n: "02", label: "Real situation" },
+  { id: "forecast", n: "03", label: "Forecast" },
+  { id: "lab", n: "04", label: "Snow Lab" },
+  { id: "data", n: "05", label: "Data & sources" },
 ];
 
 export default function TopNav({ view, onNavigate }) {
@@ -29,7 +30,7 @@ export default function TopNav({ view, onNavigate }) {
 
       <nav
         aria-label="Dashboard views"
-        className="thin-scroll flex w-full items-center gap-1 sm:w-auto sm:justify-end"
+        className="thin-scroll flex w-full items-center gap-1 overflow-x-auto pb-0.5 sm:w-auto sm:justify-end sm:overflow-x-visible sm:pb-0"
       >
         {VIEWS.map((v) => {
           const on = view === v.id;
