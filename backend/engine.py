@@ -1,0 +1,702 @@
+"""Gulmarg Winter Emergency Response engine (self-contained, no GEOFF import).
+
+Everything here reproduces GEOFF's rules and constants exported into
+``artifacts/meta.json`` by ``build_artifacts.py``; it does not depend on the
+parent POLARIS repository, so ``backend/`` can be deployed to Hugging Face
+Spaces on its own.
+
+What is rule-based and what is machine-learned
+-----------------------------------------------
+* Road slowdown and closure: GEOFF's deterministic class thresholds and speed
+  factors (``RoadCondition.from_snow``). These are planning assumptions, not
+  measurements.
+* Valley-wide outlook: the Storm Lab surrogate (gradient boosting or MLP
+  fitted to full GEOFF runs for the cached forecast), loaded once at startup.
+* The 4x4 + snow-chain toggle is a *hypothetical scenario lever* layered on
+  the rule-based condition, clearly labelled in every response. It raises
+  the closure threshold of low-class (last-cleared) roads by 50 % and assigns
+  those roads a 0.45 speed factor once chains are needed. Higher classes
+  are unchanged because their closures represent ploughing, which chains do
+  not change. These two numbers are assumptions, not fitted or validated.
+"""
+from __future__ import annotations
+
+import json
+import math
+import pickle
+from pathlib import Path
+from typing import Any
+
+import joblib
+import numpy as np
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import dijkstra as cs_dijkstra
+
+ARTIFACTS = Path(__file__).resolve().parent / "artifacts"
+
+#: Scenario lever for snow chains on low-class roads (assumption, see module docstring).
+CHAINS_CLOSURE_MULTIPLIER = 1.5
+CHAINS_LOW_SPEED_FACTOR = 0.45
+LOW_CLASSES = ("tertiary", "unclassified", "residential", "track", "service")
+LINK_PARENT = {
+    "motorway_link": "motorway", "trunk_link": "trunk", "primary_link": "primary",
+    "secondary_link": "secondary", "tertiary_link": "tertiary",
+    "living_street": "residential", "road": "unclassified",
+}
+#: Display names for OSM highway classes.
+CLASS_LABELS = {
+    "trunk": "National highway (trunk)", "primary": "Primary road",
+    "secondary": "Secondary road", "tertiary": "Tertiary road",
+    "unclassified": "Unclassified local road", "residential": "Residential street",
+    "track": "Track / unpaved way", "service": "Service road", "motorway": "Motorway",
+}
+DISCLAIMER = (
+    "Simulation only. Travel times are free-flow model estimates from mapped "
+    "roads and assumed speeds, with no traffic, ploughing progress or driver "
+    "behaviour. They are not a guarantee of response time. Road closures are "
+    "GEOFF planning thresholds, not orders from any road authority. All mapped "
+    "facilities are unverified OpenStreetMap records. In an emergency call the "
+    "local authorities."
+)
+
+
+def _bearing(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Planar approximation of the squared-degree distance, as GEOFF uses."""
+    return ((a[0] - b[0]) * math.cos(math.radians(b[1]))) ** 2 + (a[1] - b[1]) ** 2
+
+
+class GulmargEngine:
+    """Loads artifacts once and answers /simulate requests."""
+
+    def __init__(self, artifacts_dir: Path | str = ARTIFACTS):
+        self.dir = Path(artifacts_dir)
+        t0 = __import__("time").perf_counter()
+        meta = json.loads((self.dir / "meta.json").read_text(encoding="utf-8"))
+        self.meta = meta
+        self.const = meta["constants"]
+        self.speeds = {k: float(v) for k, v in self.const["mountain_road_speeds_kph"].items()}
+        self.default_speed = float(self.const["default_road_speed_kph"])
+        self.closure_cm = {k: float(v) for k, v in self.const["road_closure_snow_cm"].items()}
+        self.wfactors = {k: float(v) for k, v in self.const["winter_speed_factors"].items()}
+        self.over_snow_kph = float(self.const["over_snow_speed_kph"])
+        self.foot_kph = float(self.const["foot_speed_kph"])
+        self.area = meta["area"]
+        self.w, self.s, self.e, self.n = [float(v) for v in self.area["bbox"]]
+        self.ref_elev = float(self.area["reference_elevation_m"])
+
+        gd = np.load(self.dir / "graph_data.npz", allow_pickle=False)
+        with (self.dir / "graph_meta.pkl").open("rb") as fh:
+            gm = pickle.load(fh)
+        self.coords = gd["coords"].astype(np.float64)          # (N, 2) lon, lat
+        self.elev = gd["elev"].astype(np.float64)
+        self.ea = gd["ea"].astype(np.int32)
+        self.eb = gd["eb"].astype(np.int32)
+        self.length = gd["length"].astype(np.float64)
+        self.base = gd["base"].astype(np.float64)
+        self.bridge = gd["bridge"].astype(bool)
+        self.core_mask = gd["core_mask"].astype(bool)
+        self.drivable_mask = gd["drivable_mask"].astype(bool)
+        self.edge_drivable = gd["edge_drivable"].astype(bool)
+        self.cls = list(gm["cls"])
+        self.names = list(gm["name"])
+        self.osm_ids = list(gm["osm_id"])
+        self.hubs = list(gm["hubs"])
+        self.n_nodes = int(self.coords.shape[0])
+        cls_names = sorted(set(self.cls))
+        self.cls_names = cls_names
+        self.cls_code = np.array([cls_names.index(c) for c in self.cls], dtype=np.int64)
+        # edge index arrays for the drivable and core (all-road) graphs
+        self.drv_e = np.flatnonzero(self.edge_drivable)
+        self.core_e = np.flatnonzero(self.core_mask[self.ea] & self.core_mask[self.eb])
+        self._drv_struct = self._build_struct(self.drv_e)
+        self._core_struct = self._build_struct(self.core_e)
+        self._drv_lut = self._edge_lookup(self._drv_struct)
+        self._core_lut = self._edge_lookup(self._core_struct)
+        self._clear_veh = self._weights(self._drv_struct, clear=True)
+
+        tp = self.dir / "terrain.npz"
+        td = np.load(tp, allow_pickle=False)
+        self.terrain_z = td["elevation"].astype(np.float64)
+        self.terrain_slope = td["slope_deg"].astype(np.float64)
+        self.terrain_bbox = [float(v) for v in td["bbox"]]
+
+        self.surrogate = None
+        sp = self.dir / "surrogate.joblib"
+        if sp.exists():
+            s = joblib.load(sp)
+            self.surrogate = {
+                "pipeline": s["pipeline"], "targets": list(s["targets"]),
+                "bounds": {k: (float(a), float(b)) for k, (a, b) in s["bounds"].items()},
+                "family": s.get("family", ""), "n_samples": s.get("n_samples"),
+                "metrics": s.get("metrics", {}),
+                "features": list(meta["storm_lab"]["features"]),
+                "param_specs": meta["storm_lab"]["param_specs"],
+            }
+            self.surrogate["mean_r2"] = float(np.mean(
+                [m["r2"] for m in self.surrogate["metrics"].values()
+                 if m.get("std", 0.0) > 1e-6] or [float("nan")]))
+        self.load_seconds = round(__import__("time").perf_counter() - t0, 2)
+
+    # ------------------------------------------------------------------ arrays
+    def _build_struct(self, edge_idx: np.ndarray) -> dict[str, Any]:
+        a = self.ea[edge_idx].astype(np.int64)
+        b = self.eb[edge_idx].astype(np.int64)
+        b2 = np.concatenate([b, a]); a2 = np.concatenate([a, b])
+        rows = np.concatenate([a, b]); cols = np.concatenate([b, a])
+        return {
+            "edge_idx": edge_idx, "rows": rows, "cols": cols,
+            "length": np.concatenate([self.length[edge_idx]] * 2),
+            "base": np.concatenate([self.base[edge_idx]] * 2),
+            "cls_code": np.concatenate([self.cls_code[edge_idx]] * 2),
+        }
+
+    def _edge_lookup(self, st: dict[str, Any]) -> dict[tuple[int, int], int]:
+        """(min node, max node) -> edge index for one graph structure."""
+        return {
+            (min(int(self.ea[e]), int(self.eb[e])), max(int(self.ea[e]), int(self.eb[e]))): int(e)
+            for e in st["edge_idx"]
+        }
+
+    def _matrix(self, st: dict[str, Any], data: np.ndarray) -> csr_matrix:
+        data = np.where(np.isfinite(data), data, np.inf)
+        return csr_matrix((data, (st["rows"], st["cols"])), shape=(self.n_nodes, self.n_nodes))
+
+    def _weights(self, st: dict[str, Any], clear: bool = False,
+                 cond: "Condition | None" = None, mode: str = "vehicle") -> np.ndarray:
+        if clear:
+            return self._matrix(st, st["base"])
+        if mode == "length":
+            return self._matrix(st, st["length"])
+        lut = np.array([cond.factor_for(c) for c in self.cls_names], dtype=float)
+        f = lut[st["cls_code"]]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            open_time = st["base"] / np.where(f > 0, f, 1.0)
+            foot = st["length"] / 1000.0 / self.over_snow_kph * 60.0
+        if mode == "vehicle":
+            data = np.where(f > 0, open_time, np.inf)
+        elif mode == "effective":
+            data = np.where(f > 0, open_time, foot)
+        elif mode == "foot":
+            data = foot
+        elif mode == "length":
+            data = st["length"]
+        else:  # pragma: no cover
+            raise ValueError(mode)
+        return self._matrix(st, data)
+
+    def _dijkstra(self, mat: csr_matrix, source: int,
+                  pred: bool = False) -> tuple[np.ndarray, np.ndarray | None]:
+        dist, preds = cs_dijkstra(mat, directed=False, indices=[int(source)],
+                                  return_predecessors=True)
+        return dist[0], (preds[0] if pred else None)
+
+    def _nearest(self, lon: float, lat: float, mask: np.ndarray) -> tuple[int, float]:
+        idx = np.flatnonzero(mask)
+        c = self.coords[idx]
+        d = ((c[:, 0] - lon) * math.cos(math.radians(lat))) ** 2 + (c[:, 1] - lat) ** 2
+        j = int(np.argmin(d))
+        node = int(idx[j])
+        snap = float(np.hypot(
+            (self.coords[node, 0] - lon) * 111_320.0 * math.cos(math.radians(lat)),
+            (self.coords[node, 1] - lat) * 110_540.0,
+        ))
+        return node, snap
+
+    # ----------------------------------------------------------- point terrain
+    def point_terrain(self, lon: float, lat: float) -> dict[str, Any]:
+        w, s, e, n = self.terrain_bbox
+        rows, cols = self.terrain_z.shape
+        fx = np.clip((lon - w) / max(e - w, 1e-12) * (cols - 1), 0, cols - 1)
+        fy = np.clip((n - lat) / max(n - s, 1e-12) * (rows - 1), 0, rows - 1)
+        x0, y0 = int(np.floor(fx)), int(np.floor(fy))
+        x1, y1 = min(x0 + 1, cols - 1), min(y0 + 1, rows - 1)
+        tx, ty = fx - x0, fy - y0
+        z = self.terrain_z
+        elev = (z[y0, x0] * (1 - tx) + z[y0, x1] * tx) * (1 - ty) + (z[y1, x0] * (1 - tx) + z[y1, x1] * tx) * ty
+        slope = float(self.terrain_slope[int(round(fy)), int(round(fx))])
+        return {"elevation_m": round(float(elev), 0), "slope_deg": round(slope, 1)}
+
+    # ------------------------------------------------------------- conditions
+    def condition(self, snow_cm: float, has_chains: bool, is_snowing: bool = True) -> "Condition":
+        return Condition.from_snow(snow_cm, has_chains, is_snowing, self)
+
+    # --------------------------------------------------------------- surrogate
+    def surrogate_predict(self, params: dict[str, Any] | None) -> dict[str, Any] | None:
+        if self.surrogate is None:
+            return None
+        vals = {}
+        for f in self.surrogate["features"]:
+            spec = self.surrogate["param_specs"][f]
+            v = (params or {}).get(f, spec["default"])
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                v = float(spec["default"])
+            vals[f] = float(np.clip(v, float(spec["min"]), float(spec["max"])))
+        x = np.array([[vals[f] for f in self.surrogate["features"]]], dtype=float)
+        out = self.surrogate["pipeline"].predict(x)[0]
+        pred = {}
+        for k, raw in zip(self.surrogate["targets"], out):
+            lo, hi = self.surrogate["bounds"].get(k, (-np.inf, np.inf))
+            pred[k] = float(np.clip(float(raw), lo, hi))
+        return {
+            "params": vals,
+            "prediction": {k: round(v, 2) for k, v in pred.items()},
+            "model": {
+                "family": self.surrogate["family"], "n_samples": self.surrogate["n_samples"],
+                "mean_heldout_r2": round(self.surrogate["mean_r2"], 3),
+                "basis": "surrogate fitted to full GEOFF runs for the cached 7-day forecast",
+            },
+            "note": "Valley-wide outlook from the Storm Lab surrogate; individual route times below use the road graph directly.",
+        }
+
+    # ------------------------------------------------------------------ route
+    def _reconstruct(self, preds: np.ndarray, source: int, target: int) -> list[int]:
+        path = [int(target)]
+        node = int(target)
+        guard = 0
+        while node != source:
+            node = int(preds[node])
+            if node < 0 or guard > self.n_nodes:  # unreachable
+                return []
+            path.append(node)
+            guard += 1
+        path.reverse()
+        return path
+
+    def _path_len(self, lut: dict[tuple[int, int], int], path: list[int]) -> dict[str, Any]:
+        """Length / bridge / class info for a node path in one graph structure."""
+        if len(path) < 2:
+            return {"length_m": 0.0, "bridges": 0, "classes": []}
+        length = 0.0; bridges = 0; classes = []
+        for a, b in zip(path[:-1], path[1:]):
+            e = lut.get((min(a, b), max(a, b)))
+            if e is None:
+                continue
+            length += float(self.length[e])
+            bridges += int(self.bridge[e])
+            classes.append(self.cls[e])
+        return {"length_m": length, "bridges": bridges, "classes": sorted(set(classes))}
+
+    def _hub_public(self, hub: dict[str, Any], extra: dict[str, Any] | None = None) -> dict[str, Any]:
+        d = {
+            "id": hub["id"], "name": hub["name"], "type": hub["type"],
+            "lat": round(float(hub["lat"]), 6), "lng": round(float(hub["lon"]), 6),
+            "coordinates": [round(float(hub["lat"]), 6), round(float(hub["lon"]), 6)],
+            "elevation_m": round(float(hub["elevation_m"]), 0) if np.isfinite(hub["elevation_m"]) else None,
+            "osm_id": hub["osm_id"], "operational_status": hub["operational_status"],
+        }
+        if extra:
+            d.update(extra)
+        return d
+
+    def simulate(self, lat: float, lng: float, snowfall_cm: float | None = None,
+                 has_chains: bool = False, storm_params: dict[str, Any] | None = None,
+                 is_snowing: bool | None = None) -> dict[str, Any]:
+        pad = 0.02
+        if not (self.w - pad <= lng <= self.e + pad and self.s - pad <= lat <= self.n + pad):
+            raise ValueError(
+                f"({lat:.4f}, {lng:.4f}) is outside the Gulmarg study area "
+                f"[{self.s}, {self.w}] to [{self.n}, {self.e}] (lat, lng)."
+            )
+        terr = self.point_terrain(lng, lat)
+        surro = self.surrogate_predict(storm_params)
+        if snowfall_cm is None:
+            if surro is None:
+                raise ValueError("snowfall_cm is required (no surrogate model is loaded)")
+            snowfall_cm = surro["prediction"]["loading_snow_cm"]
+            snow_basis = "surrogate prediction of fresh snow in the heaviest 24 h (Storm Lab baseline forecast)"
+        else:
+            snow_basis = "user-set lying snow depth (what-if scenario)"
+        snow_cm = float(max(0.0, snowfall_cm))
+        snowing = (snow_cm >= 1.0) if is_snowing is None else bool(is_snowing)
+        cond = self.condition(snow_cm, bool(has_chains), snowing)
+
+        # ---- where did the user click? -----------------------------------
+        # Off the drivable network (e.g. Apharwat / Kongdori bowl) the drivable
+        # node is the road head: the vehicle leg ends there and a foot approach
+        # continues over the core graph (which includes the high summer tracks).
+        drv_node, snap_drv = self._nearest(lng, lat, self.drivable_mask)
+        core_node, snap_core = self._nearest(lng, lat, self.core_mask)
+        off_road = snap_drv > float(self.meta["graph"]["drivable_snap_limit_m"])
+        target_node = drv_node
+
+        w_veh = self._weights(self._drv_struct, cond=cond, mode="vehicle")
+        w_eff = self._weights(self._drv_struct, cond=cond, mode="effective")
+        dist_veh, _ = self._dijkstra(w_veh, target_node)
+        dist_eff, pred_eff = self._dijkstra(w_eff, target_node, pred=True)
+        dist_clear = self._dijkstra(self._clear_veh, target_node)[0]
+
+        # ---- pick the assigned unit ---------------------------------------
+        best, best_t = None, float("inf")
+        for h in self.hubs:
+            hn = int(h["drivable_node"])
+            if not self.drivable_mask[hn]:
+                continue
+            t = float(dist_eff[hn])
+            if t < best_t:
+                best, best_t = h, t
+        if best is None or not math.isfinite(best_t):
+            raise ValueError("No mapped emergency hub can reach this point on the drivable network.")
+        hub = best
+        hub_node = int(hub["drivable_node"])
+        snow_eta = float(dist_eff[hub_node])
+        vehicle_eta = float(dist_veh[hub_node])
+        baseline_eta = float(dist_clear[hub_node])
+
+        # _reconstruct walks toward the Dijkstra source (the clicked point),
+        # so reverse it: the dispatch route runs hub -> clicked point.
+        hub_path = self._reconstruct(pred_eff, target_node, hub_node)[::-1]
+        hub_path_len = self._path_len(self._drv_lut, hub_path)
+        route_coords = [[round(float(self.coords[i, 1]), 6), round(float(self.coords[i, 0]), 6)] for i in hub_path]
+        # is any edge on the chosen path in a closed class? -> vehicle cannot drive it all
+        closed_on_path = any(cond.factor_for(c) <= 0 for c in hub_path_len["classes"])
+        eta_mode = "mixed_vehicle_and_foot" if closed_on_path else "vehicle"
+        foot_on_route_m = 0.0
+        if closed_on_path and len(hub_path) >= 2:
+            for a_, b_ in zip(hub_path[:-1], hub_path[1:]):
+                e = self._drv_lut.get((min(a_, b_), max(a_, b_)))
+                if e is not None and cond.factor_for(self.cls[e]) <= 0:
+                    foot_on_route_m += float(self.length[e])
+
+        drive_km = round(hub_path_len["length_m"] / 1000.0, 2)
+
+        off_info = None
+        if off_road:
+            # ---- off-road: road head -> foot approach (GEOFF trail network) ---
+            # Foot route over the full core graph (includes the high summer
+            # tracks), chosen by length rather than travel time.
+            core_path: list[int] = []
+            if core_node != drv_node:
+                w_len = self._weights(self._core_struct, mode="length")
+                d_len, pred_len = self._dijkstra(w_len, drv_node, pred=True)
+                if np.isfinite(d_len[core_node]):
+                    core_path = self._reconstruct(pred_len, drv_node, core_node)[::-1]
+            foot_path_m = 0.0
+            if len(core_path) >= 2:
+                for a_, b_ in zip(core_path[:-1], core_path[1:]):
+                    e = self._core_lut.get((min(a_, b_), max(a_, b_)))
+                    if e is not None:
+                        foot_path_m += float(self.length[e])
+            foot_total_m = foot_path_m + snap_core
+            foot_min = foot_total_m / 1000.0 / self.foot_kph * 60.0
+            snow_eta += foot_min
+            baseline_eta += foot_min
+            # route_coords: hub -> ... -> road head, then the foot trail, then the point
+            foot_coords = [[round(float(self.coords[i, 1]), 6), round(float(self.coords[i, 0]), 6)] for i in core_path]
+            if foot_coords and route_coords and foot_coords[0] == route_coords[-1]:
+                foot_coords = foot_coords[1:]
+            route_coords += foot_coords
+            if not route_coords or route_coords[-1] != [round(float(lat), 6), round(float(lng), 6)]:
+                route_coords += [[round(float(lat), 6), round(float(lng), 6)]]
+            e_along = [float(self.elev[i]) for i in ([drv_node] + core_path[1:]) if np.isfinite(self.elev[i])]
+            gain = float(sum(max(0.0, b - a) for a, b in zip(e_along[:-1], e_along[1:]))) if len(e_along) > 1 else 0.0
+            off_info = {
+                "reason": (
+                    f"The clicked point is {snap_drv / 1000.0:.2f} km from the nearest drivable road "
+                    f"(snap limit {float(self.meta['graph']['drivable_snap_limit_m']):.0f} m). High summer "
+                    "tracks here are excluded from the drivable network."
+                ),
+                "road_head": {
+                    "lat": round(float(self.coords[drv_node, 1]), 6),
+                    "lng": round(float(self.coords[drv_node, 0]), 6),
+                    "elevation_m": round(float(self.elev[drv_node]), 0) if np.isfinite(self.elev[drv_node]) else None,
+                },
+                "distance_from_drivable_road_m": round(float(snap_drv), 0),
+                "nearest_trail_distance_m": round(float(snap_core), 0),
+                "foot_approach_m": round(float(foot_total_m), 0),
+                "foot_approach_min": round(float(foot_min), 1),
+                "elevation_gain_on_approach_m": round(float(gain), 0),
+                "assumed_foot_speed_kph": self.foot_kph,
+                "rescue_mode": "foot_approach_from_road_head",
+                "assigned_unit_note": (
+                    "No Ski Patrol base is mapped in OpenStreetMap for this area, so no ski-patrol unit "
+                    "is assigned. The approach is modelled as a foot party leaving the nearest drivable "
+                    "road head at the assumed snow speed, not as a helicopter or ski lift."
+                ),
+                "caveat": (
+                    "The foot route follows mapped OpenStreetMap tracks and trails only. Ski runs, "
+                    "informal boot-packs and lift access are not in the graph, so the walking approach "
+                    "can be much longer than local knowledge would suggest. Planning estimate only."
+                ),
+                "vehicle_accessible": False,
+            }
+            drive_km = round(drive_km, 2)
+            hub_snap_m = round(float(hub.get("drivable_snap_m", 0.0)), 0)
+        else:
+            # end the route at the exact clicked point when it is off the road node
+            end_lat, end_lng = round(float(lat), 6), round(float(lng), 6)
+            if route_coords and (abs(route_coords[-1][0] - end_lat) > 1e-5 or abs(route_coords[-1][1] - end_lng) > 1e-5):
+                route_coords.append([end_lat, end_lng])
+            hub_snap_m = round(float(hub.get("drivable_snap_m", 0.0)), 0)
+
+        delay = float(snow_eta - baseline_eta)
+        mult = float(snow_eta / baseline_eta) if baseline_eta > 1e-9 else float("nan")
+        risk = _risk_level(snow_eta, eta_mode, baseline_eta)
+
+        # ---- advisory text ---------------------------------------------------
+        closed_labels = [CLASS_LABELS.get(c, c) for c in sorted(cond.closed)]
+        route_classes = hub_path_len["classes"]
+        route_closed = [CLASS_LABELS.get(c, c) for c in route_classes if cond.factor_for(c) <= 0]
+        warnings: list[str] = []
+        if closed_on_path:
+            warnings.append(
+                "Part of this route is on a road class shut at this snow depth ("
+                + ", ".join(route_closed) + "). Vehicle access is lost for "
+                f"{foot_on_route_m / 1000.0:.1f} km of the {drive_km:.1f} km route, modelled as on foot at "
+                f"{self.over_snow_kph:.0f} km/h.")
+        if not off_road and not closed_on_path:
+            open_on_route = [c for c in route_classes if cond.factor_for(c) > 0]
+            slows = ", ".join(f"{CLASS_LABELS.get(c, c)} {cond.factor_for(c):.2f}x" for c in open_on_route)
+            if slows:
+                warnings.append("Open but slowed by lying snow: " + slows + ".")
+        if cond.closed and not route_closed:
+            warnings.append("Road classes shut in this scenario: " + ", ".join(closed_labels) + ". Your route stays on open classes.")
+        if hub_path_len["bridges"] > 0 and not off_road:
+            warnings.append(f"Route crosses {hub_path_len['bridges']} mapped bridge(s); bridge condition is not monitored by this simulator.")
+        if off_road:
+            warnings.append(off_info["reason"])
+
+        advice = _advice(snow_cm, has_chains, cond, eta_mode, off_road, terr, closed_on_path, self)
+        if hub.get("osm_kind") == "police":
+            warnings.append("The fastest mapped responder is a police post, which is not a medical facility.")
+
+        payload = {
+            "request": {
+                "lat": round(float(lat), 6), "lng": round(float(lng), 6),
+                "snowfall_cm": round(snow_cm, 2), "has_chains": bool(has_chains),
+                "snowfall_basis": snow_basis,
+            },
+            "baseline_eta_min": round(baseline_eta, 1),
+            "snow_eta_min": round(snow_eta, 1),
+            "delay_min": round(delay, 1),
+            "delay_multiplier": round(mult, 2) if math.isfinite(mult) else None,
+            "eta_mode": eta_mode,
+            "snow_vehicle_eta_min": round(vehicle_eta, 1) if math.isfinite(vehicle_eta) and not off_road else None,
+            "vehicle_accessible": bool((not off_road) and (not closed_on_path)),
+            "nearest_hub": self._hub_public(hub, {
+                "road_distance_km": drive_km,
+                "snap_distance_m": hub_snap_m,
+                "assigned_as": "fastest mapped responder under these conditions" + (" (road head for foot approach)" if off_road else ""),
+            }),
+            "route_coords": route_coords,
+            "route_summary": {
+                "distance_km": round((drive_km + (float(off_info["foot_approach_m"]) / 1000.0 if off_info else 0.0)), 2),
+                "driven_km": drive_km,
+                "foot_km": round(foot_on_route_m / 1000.0, 2) if not off_road else round(float(off_info["foot_approach_m"]) / 1000.0, 2),
+                "snap_distance_m": round(float(snap_drv), 0),
+                "road_classes": route_classes,
+                "bridges_crossed": int(hub_path_len["bridges"]),
+            },
+            "citizen_impact": {
+                "risk_level": risk,
+                "road_status": (
+                    "off_road" if off_road else
+                    ("closed_to_vehicles" if closed_on_path else ("slowed" if snow_cm >= 1.0 else "clear"))
+                ),
+                "road_status_text": _status_text(off_road, closed_on_path, snow_cm, eta_mode),
+                "blockage_warnings": warnings,
+                "safety_advice": advice,
+                "elevation_m": terr["elevation_m"],
+                "slope_deg": terr["slope_deg"],
+            },
+            "off_road_rescue": bool(off_road),
+            "off_road_details": off_info,
+            "conditions": {
+                "snowfall_cm": round(snow_cm, 2),
+                "snowing": bool(snowing),
+                "regime": cond.name,
+                "closed_classes": sorted(cond.closed),
+                "speed_factors": {c: round(cond.factor_for(c), 2) for c in self.cls_names if c in cond.factors or c in cond.closed},
+                "chains": {
+                    "enabled": bool(has_chains),
+                    "applied": bool(cond.chains_reopened),
+                    "reopened_classes": list(cond.chains_reopened),
+                    "rule": (
+                        f"Simulated scenario lever (an assumption, not validated): on low-class roads "
+                        f"({', '.join(LOW_CLASSES)}) snow chains raise the closure threshold by "
+                        f"{int((CHAINS_CLOSURE_MULTIPLIER - 1) * 100)}% and give a {CHAINS_LOW_SPEED_FACTOR:.2f}x speed factor. "
+                        "Higher classes are unchanged because their closure represents ploughing."
+                    ),
+                },
+                "assumptions": [
+                    "Closure thresholds and speed factors are GEOFF planning assumptions, not published road-authority criteria.",
+                    "Travel times are free-flow: no traffic, turn restrictions, one-way streets or ploughing progress.",
+                    f"Movement over a closed road is on foot at {self.over_snow_kph:.0f} km/h (GEOFF's over-snow speed).",
+                ],
+            },
+            "valley_context": surro,
+            "model_quality": self.model_quality(),
+            "disclaimer": DISCLAIMER,
+        }
+        return payload
+
+    def model_quality(self) -> dict[str, Any]:
+        return {
+            "graph": self.meta["graph"],
+            "terrain": {
+                "source": self.meta["terrain"]["source"],
+                "shape": self.meta["terrain"]["shape"],
+                "slope_method": self.meta["terrain"]["slope_method"],
+            },
+            "forecast": self.meta.get("forecast"),
+            "storm_lab_surrogate": (self.meta.get("storm_lab") or {}).get("surrogate"),
+            "infrastructure": {
+                "source": self.meta["infrastructure"]["source"],
+                "retrieved_at_utc": self.meta["infrastructure"]["retrieved_at_utc"],
+                "note": self.meta["infrastructure"]["note"],
+            },
+            "generated_at_utc": self.meta["generated_at_utc"],
+        }
+
+    def hubs_public(self) -> list[dict[str, Any]]:
+        return [self._hub_public(h) for h in self.hubs]
+
+    def meta_public(self) -> dict[str, Any]:
+        return {
+            "area": self.area,
+            "graph": self.meta["graph"],
+            "terrain": self.meta["terrain"],
+            "forecast": self.meta.get("forecast"),
+            "hubs": self.hubs_public(),
+            "storm_lab": {
+                "param_specs": self.meta["storm_lab"]["param_specs"],
+                "targets": self.meta["storm_lab"]["targets"],
+                "surrogate": self.surrogate and {
+                    "family": self.surrogate["family"], "n_samples": self.surrogate["n_samples"],
+                    "mean_heldout_r2": round(self.surrogate["mean_r2"], 3),
+                    "metrics": self.surrogate["metrics"], "bounds": self.surrogate["bounds"],
+                },
+            },
+            "disclaimer": DISCLAIMER,
+        }
+
+
+def _risk_level(snow_eta_min: float, eta_mode: str, baseline_eta_min: float) -> str:
+    """Risk bands aligned with GEOFF's TTES bands (15, 30, 60, 120, 240 min)."""
+    if snow_eta_min > 120.0:
+        return "critical"
+    if snow_eta_min > 60.0 or eta_mode != "vehicle":
+        return "high"
+    if snow_eta_min > 30.0:
+        return "moderate"
+    return "low"
+
+
+def _status_text(off_road: bool, closed_on_path: bool, snow_cm: float, eta_mode: str) -> str:
+    if off_road:
+        return "Off the drivable road network: foot approach only."
+    if closed_on_path:
+        return "No continuous vehicle route: part of the route is on a road class closed at this snow depth."
+    if snow_cm < 1.0:
+        return "Road open; no snow effect applied."
+    return "Road open to vehicles but slowed by lying snow."
+
+
+def _advice(snow_cm: float, has_chains: bool, cond: "Condition", eta_mode: str, off_road: bool,
+            terr: dict[str, Any], closed_on_path: bool, eng: GulmargEngine) -> list[str]:
+    out: list[str] = []
+    if off_road:
+        out.append(
+            "You are outside the drivable road network. Do not attempt to drive to this point. "
+            "A foot/ski-patrol ground approach from the nearest road head is modelled; no Ski Patrol "
+            "base is mapped, so contact J&K Police / district control for an actual rescue.")
+        if terr["slope_deg"] >= 30.0:
+            out.append(
+                f"The terrain at this point slopes about {terr['slope_deg']:.0f}°. This simulator does not "
+                "assess avalanche probability; consult the official avalanche bulletin and local guides.")
+        out.append(f"Approach only with winter equipment and company; assumed snow travel speed {eng.foot_kph:.0f} km/h.")
+    if closed_on_path:
+        out.append(
+            "At this snow depth the vehicle cannot reach the point. Stay where you are if it is safe, keep warm, "
+            "and call for help rather than walking a long route in deep snow.")
+    if snow_cm >= 10.0 and not has_chains:
+        out.append("Carry and fit snow chains or 4x4 equipment before travel; do not drive on snow without them.")
+    if snow_cm >= 10.0 and has_chains and eta_mode != "vehicle":
+        if cond.closed:
+            out.append(
+                "Chains are selected, but they only offset closures on low-class roads up to 1.5x their "
+                "threshold. The closure on this route is on a class that ploughing governs or the depth "
+                "is beyond that window, so the foot leg remains.")
+        else:
+            out.append(
+                "Chains are selected and have reopened the low-class roads in the model, but this route "
+                "is off the drivable network, so a foot approach still applies.")
+    if eta_mode == "vehicle" and snow_cm >= 1.0:
+        out.append("Allow extra time, keep headlights on, and check road status with the district administration before setting out.")
+    if snow_cm < 1.0:
+        out.append("No snow effect is modelled at this depth. Standard mountain-road care applies.")
+    out.append("Simulation estimate only; in a real emergency call the local authorities.")
+    return out
+
+
+class Condition:
+    """GEOFF's RoadCondition.from_snow plus the labelled chains scenario lever."""
+
+    def __init__(self, name: str, factors: dict[str, float], closed: set[str], snow_depth_cm: float,
+                 basis: str, eng: GulmargEngine):
+        self.name = name; self.factors = factors; self.closed = closed
+        self.snow_depth_cm = snow_depth_cm; self.basis = basis; self.eng = eng
+        self.chains_reopened: list[str] = []
+
+    def factor_for(self, road_class: str) -> float:
+        cls = LINK_PARENT.get(road_class, road_class)
+        if cls in self.closed:
+            return 0.0
+        return float(self.factors.get(cls, 1.0))
+
+    def decision(self) -> dict[str, Any]:
+        return {"name": self.name, "closed": sorted(self.closed),
+                "factors": dict(self.factors), "snow_cm": self.snow_depth_cm}
+
+    @classmethod
+    def from_snow(cls, snow_depth_cm: float, has_chains: bool, is_snowing: bool,
+                  eng: GulmargEngine) -> "Condition":
+        # Base rule: GEOFF's RoadCondition.from_snow, reproduced exactly.
+        factors: dict[str, float] = {}
+        closed: set[str] = set()
+        for road_class, threshold in eng.closure_cm.items():
+            if snow_depth_cm >= threshold:
+                closed.add(road_class)
+                continue
+            ratio = snow_depth_cm / max(threshold, 1e-6)
+            if snow_depth_cm < 1.0:
+                f = eng.wfactors["clear"] if not is_snowing else 0.9
+            elif ratio < 0.3:
+                f = eng.wfactors["light_snow"]
+            elif ratio < 0.7:
+                f = eng.wfactors["heavy_snow"]
+            else:
+                f = eng.wfactors["ice"]
+            factors[road_class] = f
+        # Chains scenario lever: ONLY classes that the base rule closes, are
+        # not ploughed first (LOW_CLASSES), and are within the multiplier
+        # window are reopened, at the assumed CHAINS_LOW_SPEED_FACTOR. Roads
+        # that were already open keep their base factor, so enabling chains
+        # never makes a low-snow road look better than GEOFF's base rule.
+        reopened: list[str] = []
+        if has_chains:
+            for road_class in LOW_CLASSES:
+                threshold = eng.closure_cm.get(road_class)
+                if threshold is None or road_class not in closed:
+                    continue
+                if snow_depth_cm < threshold * CHAINS_CLOSURE_MULTIPLIER:
+                    closed.discard(road_class)
+                    factors[road_class] = CHAINS_LOW_SPEED_FACTOR
+                    reopened.append(road_class)
+        name = ("clear" if snow_depth_cm < 1 else
+                "light snow" if snow_depth_cm < 10 else
+                "heavy snow" if snow_depth_cm < 25 else "severe snow")
+        cond = cls(
+            name=name, factors=factors, closed=closed, snow_depth_cm=float(snow_depth_cm),
+            basis=(
+                f"{snow_depth_cm:.0f} cm lying snow. Closure thresholds are per road class and are "
+                "GEOFF planning assumptions, not published criteria from any road authority."
+                + (f" Snow chains lever reopened: {', '.join(sorted(reopened))} (assumed multipliers)."
+                   if reopened else
+                   (" Snow chains selected but no low-class road is in the window where they help." if has_chains else ""))
+            ),
+            eng=eng,
+        )
+        cond.chains_reopened = sorted(reopened)
+        return cond

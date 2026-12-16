@@ -1,0 +1,324 @@
+{
+ "generated_at_utc": "2026-12-16T05:56:23+00:00",
+ "area": {
+  "key": "gulmarg",
+  "name": "Gulmarg and the Baramulla–Tangmarg Corridor",
+  "admin": "Baramulla district, Jammu and Kashmir",
+  "bbox": [
+   74.22,
+   33.93,
+   74.54,
+   34.26
+  ],
+  "centre": [
+   74.3819,
+   34.0536
+  ],
+  "reference_elevation_m": 2650.0
+ },
+ "graph": {
+  "nodes": 54855,
+  "edges": 55248,
+  "core_nodes": 52465,
+  "drivable_nodes": 48902,
+  "drivable_edges": 49341,
+  "total_length_km": 1466.6,
+  "high_track_elevation_m": 2700.0,
+  "drivable_snap_limit_m": 1500.0,
+  "warnings": [
+   "The road graph has 52 disconnected components; the largest holds 96% of nodes. Fragments are usually ways whose junction lies just outside the study boundary. Journeys that would cross between components are reported as unreachable, which overstates isolation for those few places.",
+   "40405 edges are shorter than the DEM's 30 m post spacing, so their gradient cannot be resolved and is left undefined rather than estimated. Edge length and travel time are unaffected."
+  ]
+ },
+ "terrain": {
+  "shape": [
+   928,
+   900
+  ],
+  "bbox": [
+   74.22,
+   33.93,
+   74.54,
+   34.26
+  ],
+  "stats": {
+   "min_m": 1516.5,
+   "max_m": 4326.2,
+   "mean_m": 2407.6,
+   "relief_m": 2809.7,
+   "median_m": 2174.5
+  },
+  "source": "Copernicus DEM GLO-30 via Microsoft Planetary Computer",
+  "tiles": [
+   "Copernicus_DSM_COG_10_N33_00_E074_00_DEM",
+   "Copernicus_DSM_COG_10_N34_00_E074_00_DEM"
+  ],
+  "slope_method": "Horn (1981) finite differences via polaris.geospatial.raster_ops.terrain_derivatives(elevation, 30.0)"
+ },
+ "infrastructure": {
+  "source": "OpenStreetMap via Overpass",
+  "mirror_used": "https://overpass-api.de/api/interpreter ; supplemented by same-bbox read-only Overpass probe (superset query, healthcare=* / way police) merged 2026-12-16T05:34:00+00:00",
+  "retrieved_at_utc": "2026-12-16T05:25:45+00:00",
+  "counts": {
+   "settlement": 52,
+   "accommodation": 29,
+   "peak": 18,
+   "police": 4,
+   "mountain_pass": 10,
+   "hospital": 9,
+   "clinic": 36,
+   "doctors": 2,
+   "pharmacy": 1,
+   "road": 1578,
+   "river": 114,
+   "power": 6
+  },
+  "n_hubs": 49,
+  "note": "All mapped features are unverified OSM records. No fire station and no Ski Patrol base are mapped in this bbox."
+ },
+ "constants": {
+  "mountain_road_speeds_kph": {
+   "motorway": 60.0,
+   "trunk": 50.0,
+   "primary": 40.0,
+   "secondary": 35.0,
+   "tertiary": 28.0,
+   "unclassified": 20.0,
+   "residential": 18.0,
+   "track": 10.0,
+   "service": 15.0
+  },
+  "default_road_speed_kph": 22.0,
+  "winter_speed_factors": {
+   "clear": 1.0,
+   "wet": 0.85,
+   "light_snow": 0.65,
+   "heavy_snow": 0.4,
+   "ice": 0.3,
+   "closed": 0.0
+  },
+  "road_closure_snow_cm": {
+   "motorway": 45.0,
+   "trunk": 40.0,
+   "primary": 35.0,
+   "secondary": 25.0,
+   "tertiary": 20.0,
+   "unclassified": 15.0,
+   "residential": 15.0,
+   "track": 10.0,
+   "service": 12.0
+  },
+  "over_snow_speed_kph": 3.0,
+  "foot_speed_kph": 3.0,
+  "ttes_critical_min": 60.0,
+  "ttes_bands_min": [
+   15,
+   30,
+   60,
+   120,
+   240
+  ]
+ },
+ "forecast": {
+  "provider": "Open-Meteo (national NWP models), at Gulmarg town 2,650 m",
+  "label": "EXTERNAL FORECAST PRODUCT (cached)",
+  "fingerprint": "7ed4f21491c7b52e",
+  "is_stale": false,
+  "hours": 216,
+  "period": "2026-12-14T00:00 to 2026-12-22T23:00",
+  "requested_elevation_m": 2650.0
+ },
+ "storm_lab": {
+  "param_specs": {
+   "precip_multiplier": {
+    "label": "Precipitation",
+    "slider_label": "Precipitation multiplier",
+    "unit": "× forecast",
+    "min": 0.3,
+    "max": 3.0,
+    "step": 0.05,
+    "default": 1.0,
+    "help": "A multiplier on every precipitation variable in the forecast. ×1.00 is the forecast as issued; ×2.00 is twice the forecast precipitation; ×0.50 is half of it."
+   },
+   "temperature_offset_c": {
+    "label": "Temperature",
+    "slider_label": "Temperature shift",
+    "unit": "°C from forecast",
+    "min": -8.0,
+    "max": 8.0,
+    "step": 0.5,
+    "default": 0.0,
+    "help": "A shift applied to the whole air column in degrees Celsius. +3.0 °C means 3 °C warmer than the forecast; −7.0 °C means 7 °C colder. The freezing level moves with it at the lapse rate. This is what decides rain against snow."
+   },
+   "humidity_offset_pct": {
+    "label": "Humidity",
+    "slider_label": "Relative humidity shift",
+    "unit": "% from forecast",
+    "min": -15.0,
+    "max": 15.0,
+    "step": 1.0,
+    "default": 0.0,
+    "help": "A shift in relative humidity, in percentage points. +8 % means 8 points more humid than the forecast; −5 % means 5 points drier. Feeds the rain-versus-snow partition."
+   },
+   "duration_multiplier": {
+    "label": "Duration",
+    "slider_label": "Duration (share of forecast window)",
+    "unit": "× window",
+    "min": 0.5,
+    "max": 2.0,
+    "step": 0.05,
+    "default": 1.0,
+    "help": "How much of the forecast window the storm is allowed to use. ×1.00 is the whole window; ×0.50 keeps only the first half of it. The window cannot be stretched past the forecast, so any value above ×1.00 gives the same result as ×1.00."
+   },
+   "orographic_gradient_pct_per_km": {
+    "label": "Orographic gradient",
+    "slider_label": "Orographic gradient",
+    "unit": "% per km",
+    "min": 0.0,
+    "max": 60.0,
+    "step": 1.0,
+    "default": 0.0,
+    "help": "How much precipitation increases per kilometre of elevation, in percent. 0 %/km is GEOFF's baseline because it has no calibrated gradient here; 40 %/km makes rain and snow roughly 40 % heavier a kilometre higher up."
+   }
+  },
+  "features": [
+   "precip_multiplier",
+   "temperature_offset_c",
+   "humidity_offset_pct",
+   "duration_multiplier",
+   "orographic_gradient_pct_per_km"
+  ],
+  "targets": [
+   "loading_snow_cm",
+   "valley_snow_cm",
+   "valley_rain_mm",
+   "median_effective_min",
+   "p90_effective_min",
+   "n_over_2h",
+   "n_over_4h",
+   "n_losing_access"
+  ],
+  "surrogate": {
+   "family": "gradient boosting",
+   "n_samples": 131,
+   "fingerprint": "7ed4f21491c7b52e",
+   "metrics": {
+    "loading_snow_cm": {
+     "r2": 0.901,
+     "mae": 3.414,
+     "std": 22.373
+    },
+    "valley_snow_cm": {
+     "r2": 0.944,
+     "mae": 6.37,
+     "std": 38.802
+    },
+    "valley_rain_mm": {
+     "r2": 0.863,
+     "mae": 4.441,
+     "std": 29.703
+    },
+    "median_effective_min": {
+     "r2": 0.906,
+     "mae": 4.423,
+     "std": 21.09
+    },
+    "p90_effective_min": {
+     "r2": 0.85,
+     "mae": 14.429,
+     "std": 59.431
+    },
+    "n_over_2h": {
+     "r2": 0.844,
+     "mae": 0.814,
+     "std": 3.105
+    },
+    "n_over_4h": {
+     "r2": 0.0,
+     "mae": 0.0,
+     "std": 0.0
+    },
+    "n_losing_access": {
+     "r2": 0.861,
+     "mae": 4.874,
+     "std": 23.644
+    }
+   },
+   "bounds": {
+    "loading_snow_cm": [
+     0.10345052015526252,
+     114.4473631764635
+    ],
+    "valley_snow_cm": [
+     0.11000808824740166,
+     187.77193369184772
+    ],
+    "valley_rain_mm": [
+     0.00010902992593161409,
+     135.98164431395662
+    ],
+    "median_effective_min": [
+     7.393939924877957,
+     58.646496086429636
+    ],
+    "p90_effective_min": [
+     18.0391390001737,
+     168.04680256998094
+    ],
+    "n_over_2h": [
+     0.0,
+     7.0
+    ],
+    "n_over_4h": [
+     0.0,
+     0.0
+    ],
+    "n_losing_access": [
+     0.0,
+     52.0
+    ]
+   },
+   "trained_at_utc": "2026-12-16T05:44:04+00:00",
+   "baseline_exact_run": {
+    "loading_snow_cm": 18.55,
+    "valley_snow_cm": 33.524,
+    "valley_rain_mm": 6.095,
+    "median_effective_min": 25.095,
+    "p90_effective_min": 54.466,
+    "n_over_2h": 0.0,
+    "n_over_4h": 0.0,
+    "n_losing_access": 25.0
+   },
+   "baseline_prediction": {
+    "loading_snow_cm": 18.53,
+    "valley_snow_cm": 33.464,
+    "valley_rain_mm": 6.049,
+    "median_effective_min": 24.965,
+    "p90_effective_min": 54.949,
+    "n_over_2h": 0.005,
+    "n_over_4h": 0.0,
+    "n_losing_access": 25.098
+   }
+  }
+ },
+ "provenance": {
+  "terrain_steps": {
+   "limitations": [
+    "Copernicus DEM is a surface model, not bare earth. Forest canopy and buildings are included in the elevation, which in the forested lower Beas valley biases the surface upward by roughly tree height.",
+    "Steep Himalayan slopes are where interferometric DEMs are least reliable, because of radar layover and shadow in the source data.",
+    "The acquisition epoch is 2011-2015, so the terrain predates recent road construction, including sections of the Atal Tunnel approach.",
+    "Resampled from 31 m to about 39.6 m for tractability. Resampling reduces detail; it does not add any."
+   ],
+   "steps": []
+  },
+  "infrastructure_steps": {
+   "limitations": [
+    "OpenStreetMap is volunteer-contributed. In this valley the main highway is well mapped, but village link roads and mountain tracks are less complete, so accessibility results are optimistic where unmapped roads exist and pessimistic where mapped tracks are impassable in winter.",
+    "A mapped health facility is not a verified operating hospital. 9 hospitals and 36 clinics are mapped features, with no confirmation of beds, staffing, opening hours or winter operation.",
+    "Only 2 of 52 settlements carry a population tag; the rest are estimated from settlement class.",
+    "No OSM tag records winter maintenance priority, which is what actually determines whether a mountain road stays open. GEOFF's closure model therefore infers passability from road class and snow depth, which is an assumption and not an observation."
+   ],
+   "steps": []
+  }
+ }
+}

@@ -1,0 +1,9 @@
+# Runtime dependencies for the Gulmarg backend (Python 3.10+).
+# Pinned to the versions the artifacts were built and tested with.
+fastapi==0.136.3
+uvicorn[standard]==0.53.0
+pydantic==2.13.5
+numpy==2.2.6
+scipy==1.15.3
+scikit-learn==1.7.2
+joblib==1.6.0

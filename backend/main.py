@@ -1,0 +1,181 @@
+"""FastAPI backend for the Gulmarg Winter Emergency Response simulator.
+
+Deploy target: Hugging Face Spaces (Docker), port 7860.
+
+Endpoints
+---------
+GET  /health    liveness probe -> {"status": "ok"}
+GET  /meta      study area, graph stats, hub list, model quality, Storm Lab specs
+GET  /hubs      mapped health facilities and police posts (unverified OSM records)
+POST /simulate  one scenario for a clicked point
+
+The engine (``engine.py``) is self-contained: it reads the exported artifacts in
+``artifacts/`` and needs neither the parent POLARIS repository nor network
+access at request time. Everything it returns is a simulation; see the
+``disclaimer`` field of every response.
+"""
+from __future__ import annotations
+
+import logging
+import time
+from contextlib import asynccontextmanager
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
+from pydantic import BaseModel, ConfigDict, Field
+
+from engine import DISCLAIMER, GulmargEngine
+
+log = logging.getLogger("gulmarg.api")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+#: Filled once by the lifespan handler; read-only afterwards.
+STATE: dict[str, Any] = {}
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    t0 = time.perf_counter()
+    engine = GulmargEngine()
+    STATE["engine"] = engine
+    STATE["started_at"] = time.time()
+    log.info(
+        "GulmargEngine loaded in %.2fs: %d nodes, %d drivable, %d hubs, surrogate=%s",
+        time.perf_counter() - t0, engine.n_nodes, int(engine.drivable_mask.sum()),
+        len(engine.hubs), None if engine.surrogate is None else engine.surrogate["family"],
+    )
+    try:
+        yield
+    finally:
+        STATE.clear()
+
+
+app = FastAPI(
+    title="Gulmarg Winter Emergency Response API",
+    description=(
+        "Simulation API for the Gulmarg (Baramulla, Jammu & Kashmir) winter emergency "
+        "response demonstrator. Travel times, road status and off-road approaches are "
+        "model estimates, not operational advice or guaranteed response times."
+    ),
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+# The frontend is deployed separately (Vercel) and may also be opened from a
+# local dev server, so every origin is accepted. No cookies or credentials are
+# used, so a wildcard origin is safe here.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+
+class StormParams(BaseModel):
+    """Optional Storm Lab sliders. Each omitted field takes GEOFF's default."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    precip_multiplier: float | None = Field(
+        None, ge=0.3, le=3.0,
+        description="Multiplier on forecast precipitation (1.0 = forecast as issued).")
+    temperature_offset_c: float | None = Field(
+        None, ge=-8.0, le=8.0,
+        description="Shift of the whole air column in degC relative to the forecast.")
+    humidity_offset_pct: float | None = Field(
+        None, ge=-15.0, le=15.0,
+        description="Shift in relative humidity, percentage points.")
+    duration_multiplier: float | None = Field(
+        None, ge=0.5, le=2.0,
+        description="Share of the 7-day forecast window the storm may use.")
+    orographic_gradient_pct_per_km: float | None = Field(
+        None, ge=0.0, le=60.0,
+        description="Precipitation increase per km of elevation, percent (0 = GEOFF baseline).")
+
+
+class SimulateRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    lat: float = Field(..., ge=-90.0, le=90.0, description="Latitude (WGS84), e.g. 34.0484")
+    lng: float = Field(..., ge=-180.0, le=180.0, description="Longitude (WGS84), e.g. 74.3805")
+    snowfall_cm: float | None = Field(
+        None, ge=0.0, le=300.0,
+        description=(
+            "Lying snow depth in cm (the dashboard slider covers 0-100). "
+            "Omit it to use the Storm Lab surrogate's forecast fresh-snow prediction."
+        ))
+    has_chains: bool = Field(
+        False, description="4x4 with snow chains fitted: simulated scenario lever on low-class roads.")
+    is_snowing: bool | None = Field(
+        None,
+        description=(
+            "Whether snow is falling right now. Defaults to true when snowfall_cm >= 1. "
+            "Only matters below 1 cm, where GEOFF distinguishes clear from snowing-with-no-lying-snow."
+        ))
+    storm_params: StormParams | None = Field(
+        None, description="Optional Storm Lab slider overrides for the valley-wide outlook.")
+
+
+def _engine() -> GulmargEngine:
+    eng = STATE.get("engine")
+    if eng is None:  # pragma: no cover - only before startup completes
+        raise HTTPException(status_code=503, detail="Engine is still loading. Retry shortly.")
+    return eng
+
+
+@app.get("/", include_in_schema=False)
+def root() -> dict[str, Any]:
+    return {
+        "name": "Gulmarg Winter Emergency Response API",
+        "docs": "/docs",
+        "endpoints": ["/health", "/meta", "/hubs", "/simulate"],
+        "disclaimer": DISCLAIMER,
+    }
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/meta")
+def meta() -> dict[str, Any]:
+    """Study area, graph/model metadata and the mapped hub list for the map."""
+    out = _engine().meta_public()
+    out["load_seconds"] = _engine().load_seconds
+    out["disclaimer"] = DISCLAIMER
+    return out
+
+
+@app.get("/hubs")
+def hubs() -> dict[str, Any]:
+    eng = _engine()
+    return {
+        "hubs": eng.hubs_public(),
+        "note": (
+            "Mapped OpenStreetMap health facilities and police posts. Every record is "
+            "unverified: a marker means OSM records a feature there, not that it is open, "
+            "staffed or equipped. No fire station and no Ski Patrol base are mapped in this area."
+        ),
+    }
+
+
+@app.post("/simulate")
+def simulate(req: SimulateRequest) -> dict[str, Any]:
+    """Run one winter emergency scenario for a point in the Gulmarg study area."""
+    eng = _engine()
+    storm = req.storm_params.model_dump(exclude_none=True) if req.storm_params else None
+    try:
+        return eng.simulate(
+            lat=req.lat, lng=req.lng, snowfall_cm=req.snowfall_cm,
+            has_chains=req.has_chains, storm_params=storm or None,
+            is_snowing=req.is_snowing,
+        )
+    except ValueError as exc:
+        # Out-of-area clicks and unreachable points are client errors, not crashes.
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
