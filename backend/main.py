@@ -1,6 +1,8 @@
 """FastAPI backend for the Gulmarg Winter Emergency Response simulator.
 
-Deploy target: Hugging Face Spaces (Docker), port 7860.
+Deploy targets: Vercel Functions (project root ``backend/``, ASGI entrypoint
+``main:app``; see ``vercel.json`` and README) or Hugging Face Spaces (Docker,
+port 7860).
 
 Endpoints
 ---------

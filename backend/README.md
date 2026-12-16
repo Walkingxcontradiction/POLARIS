@@ -11,8 +11,10 @@ pinned: false
 # Gulmarg Winter Emergency Response — backend
 
 FastAPI service backing the Gulmarg (Baramulla, Jammu & Kashmir) winter emergency
-response demonstrator. Deploy on Hugging Face Spaces with the Docker SDK; the app
-listens on port **7860**.
+response demonstrator. It runs either as a **Vercel Function** (see
+[Deploy on Vercel](#deploy-on-vercel), live at
+<https://gulmarg-api.vercel.app>) or on **Hugging Face Spaces** with the Docker
+SDK (the app listens on port **7860**).
 
 ## Endpoints
 
@@ -78,3 +80,32 @@ uvicorn main:app --host 0.0.0.0 --port 7860
 
 The artifacts in `artifacts/` are pre-built; `build_artifacts.py` is not needed to
 run or deploy, only to regenerate them from the parent POLARIS repository.
+
+## Deploy on Vercel
+
+This folder is a self-contained Vercel project root. Vercel detects FastAPI from
+`requirements.txt`, loads the ASGI app exported as `app` in `main.py`, installs the
+pinned dependencies on Python 3.12 (`.python-version`), and bundles `artifacts/`
+with the function (Vercel includes all project files by default; the uncompressed
+bundle is well under the 500 MB limit). No rewrites or `api/` directory are
+needed — FastAPI matches every route itself.
+
+* `vercel.json` — raises `maxDuration` for `main.py` to 60 s (engine cold start is
+  a few seconds; an idle instance reloads `artifacts/` on the next request).
+* `.python-version` — pins Python 3.12 (Vercel's default) so the pinned scientific
+  wheels resolve.
+* `.vercelignore` — keeps caches and the CLI link folder out of the upload.
+
+```bash
+cd backend
+vercel link --yes --project gulmarg-api
+vercel deploy --prod --yes          # -> https://gulmarg-api.vercel.app
+```
+
+The engine reads `artifacts/` relative to `engine.py`
+(`Path(__file__).resolve().parent / "artifacts"`), so keep that folder next to the
+Python files in any deployment. CORS is `*`, so the separately hosted frontend
+(`frontend/` on Vercel, with `VITE_API_URL=https://gulmarg-api.vercel.app` set at
+build time) can call the API from any origin. A push to GitHub does not
+auto-redeploy unless the Vercel project is connected to the repository; otherwise
+redeploy with the CLI command above.
