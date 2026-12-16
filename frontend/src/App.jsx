@@ -17,6 +17,7 @@ import TopNav, { VIEWS } from "./TopNav.jsx";
 import ForecastView from "./views/ForecastView.jsx";
 import SnowLabView from "./views/SnowLabView.jsx";
 import DataView from "./views/DataView.jsx";
+import DataTabView from "./views/DataTabView.jsx";
 import RealSituationView from "./views/RealSituationView.jsx";
 import { API_URL, extractError } from "./api.js";
 import { hubColor, snowWord } from "./ui.js";
@@ -928,6 +929,20 @@ export default function App() {
             onRetryMeta={retryMeta}
             point={point}
             onApplyToMap={applyFromLab}
+          />
+        </main>
+      )}
+
+      {view === "datasets" && (
+        <main className="min-h-0 flex-1">
+          <DataTabView
+            meta={meta}
+            metaError={metaError}
+            onRetryMeta={retryMeta}
+            forecast={forecast}
+            forecastError={forecastError}
+            onRetryForecast={retryForecast}
+            grid={grid}
           />
         </main>
       )}

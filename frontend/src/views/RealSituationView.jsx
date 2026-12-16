@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { API_URL } from "../api.js";
+import { API_URL, extractError } from "../api.js";
 import SituationMap from "../SituationMap.jsx";
 import { RISK_LABEL, etaModeLine, fmtEta } from "../ui.js";
 
@@ -174,6 +174,168 @@ function PlaceCard({ place, index, active, onShowOnMap }) {
   );
 }
 
+/** Result for a point the user clicked on the map: the same road model run at
+ *  the forecast's own lying snow depth, with the simulated route drawn on the map. */
+function CustomPointPanel({ point, status, result, error, lying, onRetry, onClear }) {
+  const impact = result?.citizen_impact || {};
+  const hub = result?.nearest_hub || {};
+  const eta = fmtEta(result?.snow_eta_min);
+  const base = fmtEta(result?.baseline_eta_min);
+  const rs = result?.route_summary || {};
+  const warnings = Array.isArray(impact.blockage_warnings) ? impact.blockage_warnings : [];
+  const advice = Array.isArray(impact.safety_advice)
+    ? impact.safety_advice.filter((a) => !/simulation estimate only/i.test(String(a)))
+    : [];
+  const km = (v) => (v == null || !Number.isFinite(Number(v)) ? null : num(v, 2));
+  // Use vehicle_km (actually driven), not driven_km (the whole road leg, driven or walked).
+  const routeBits = [
+    rs.distance_km != null ? `${km(rs.distance_km)} km route` : null,
+    Number(rs.vehicle_km) > 0 ? `drive ${km(rs.vehicle_km)} km` : null,
+    Number(rs.walk_closed_km) > 0 ? `walk ${km(rs.walk_closed_km)} km` : null,
+    Number(rs.approach_km) > 0 ? `foot approach ${km(rs.approach_km)} km` : null,
+    Number(rs.bridges_crossed) > 0
+      ? `${rs.bridges_crossed} bridge${Number(rs.bridges_crossed) === 1 ? "" : "s"} crossed`
+      : null,
+  ].filter(Boolean);
+
+  return (
+    <div
+      className="border-b border-ink/15 bg-paper-light px-4 py-4 sm:px-7 sm:py-5"
+      aria-live="polite"
+      aria-label="Simulated response time for your clicked point"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div>
+          <p className="kicker text-signal">Your clicked point · simulated response time</p>
+          <p className="mt-1 font-mono text-[10px] uppercase leading-relaxed tracking-[0.08em] text-ink-soft">
+            {point.lat.toFixed(5)}, {point.lng.toFixed(5)} · at the forecast&apos;s {cm(lying)} lying
+            snow · chains off
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {result && <RiskTag risk={impact.risk_level} />}
+          <button
+            type="button"
+            onClick={onClear}
+            className="border border-ink/30 px-2.5 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
+          >
+            Clear point ✕
+          </button>
+        </div>
+      </div>
+
+      {status === "loading" && !result && (
+        <div className="mt-3">
+          <p className="text-[12px] leading-snug text-ink-soft">
+            Running the road model from the nearest mapped responder to your point at {cm(lying)} of
+            lying snow…
+          </p>
+          <div className="mt-2 h-[2px] w-full overflow-hidden bg-ink/10" aria-hidden="true">
+            <div className="load-bar" />
+          </div>
+        </div>
+      )}
+
+      {status === "error" && !result && (
+        <div className="mt-3 border-l-2 border-signal bg-signal-soft/50 px-3 py-2.5">
+          <p className="text-[12px] leading-snug text-signal-dark">
+            Could not simulate this point: {error}
+          </p>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-2 border border-ink bg-ink px-2.5 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {result && (
+        <>
+          <div className="mt-3 grid gap-x-7 gap-y-4 border-t border-ink/15 pt-3 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.25fr)_minmax(0,1fr)]">
+            <div>
+              <p className="kicker text-[8.5px]">Response time</p>
+              <div className="mt-1 flex flex-wrap items-end gap-x-2.5 gap-y-1">
+                <span className="font-display text-[54px] font-semibold leading-[0.82] tracking-[-0.03em] text-ink">
+                  {eta.value}
+                </span>
+                <span className="mb-1 font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-ink-mute">
+                  min
+                </span>
+              </div>
+              {eta.sub && <p className="mt-1 font-mono text-[10px] text-ink-mute">{eta.sub}</p>}
+              <p className="mt-2 font-mono text-[9.5px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+                clear {base.value} min · ×{num(result.delay_multiplier, 2)} delay
+                <br />
+                {status === "loading" ? "updating…" : `delay +${num(result.delay_min, 1)} min`}
+              </p>
+              {routeBits.length > 0 && (
+                <p className="mt-2 font-mono text-[9px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+                  {routeBits.join(" · ")}
+                </p>
+              )}
+            </div>
+
+            <div className="min-w-0">
+              <p className="kicker text-[8.5px]">Nearest mapped responder</p>
+              <p className="mt-1.5 text-[13px] leading-snug text-ink">
+                <span className="font-semibold">{hub.name || "—"}</span>
+                {hub.type ? ` · ${hub.type}` : ""}
+              </p>
+              {hub.type === "Police" && (
+                <p className="mt-1 text-[10.5px] leading-snug text-ink-mute">
+                  Police post — the fastest mapped responder here, but not a medical facility.
+                </p>
+              )}
+              <p className="mt-1.5 text-[11.5px] leading-snug text-ink-soft">
+                {impact.road_status_text}
+              </p>
+              <p className="mt-1.5 text-[10.5px] leading-snug text-ink-mute">
+                {etaModeLine(result)}
+              </p>
+            </div>
+
+            <div className="min-w-0">
+              {warnings.length > 0 && (
+                <>
+                  <p className="kicker text-[8.5px]">Blockage warnings</p>
+                  <ul className="mt-1.5 space-y-1.5">
+                    {warnings.map((w, i) => (
+                      <li key={i} className="flex gap-2 text-[11px] leading-snug text-ink-soft">
+                        <span className="mt-[6px] h-[5px] w-[5px] shrink-0 bg-signal" aria-hidden="true" />
+                        <span>{w}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {advice.length > 0 && (
+                <>
+                  <p className="kicker mt-2.5 text-[8.5px]">Safety advice</p>
+                  <ul className="mt-1.5 space-y-1.5">
+                    {advice.map((a, i) => (
+                      <li key={i} className="flex gap-2 text-[11px] leading-snug text-ink-soft">
+                        <span className="mt-[6px] h-[5px] w-[5px] shrink-0 bg-ochre" aria-hidden="true" />
+                        <span>{a}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          </div>
+          <p className="mt-3 border-t border-ink/10 pt-2 font-mono text-[9px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+            Simulation only: free-flow estimate from mapped roads at the forecast&apos;s own {cm(lying)}{" "}
+            lying snow, no traffic, ploughing progress or driver behaviour. Not a live dispatch time —
+            in an emergency call the local authorities.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 function ValleyCard({ label, value, unit, sub, dark }) {
   return (
     <div
@@ -264,7 +426,27 @@ export default function RealSituationView({ onApplyToMap, onOpenLab, grid }) {
   // Bumped on every explicit pick so the map flies to the place (or back out).
   const [focusSeq, setFocusSeq] = useState(0);
   const mapSectionRef = useRef(null);
+  // A point the user clicked on the map (null = show the four places).
+  const [customPoint, setCustomPoint] = useState(null);
+  const [customResult, setCustomResult] = useState(null);
+  // "idle" | "loading" | "done" | "error"
+  const [customStatus, setCustomStatus] = useState("idle");
+  const [customError, setCustomError] = useState(null);
+  const customSeqRef = useRef(0);
+  const customAbortRef = useRef(null);
+  // Abort an in-flight click simulation if the view unmounts.
+  useEffect(() => () => customAbortRef.current?.abort(), []);
+
+  const clearCustom = () => {
+    customAbortRef.current?.abort();
+    customSeqRef.current += 1;
+    setCustomPoint(null);
+    setCustomResult(null);
+    setCustomStatus("idle");
+    setCustomError(null);
+  };
   const choosePlace = (id) => {
+    clearCustom();
     setActiveId(id);
     setFocusSeq((s) => s + 1);
   };
@@ -343,6 +525,55 @@ export default function RealSituationView({ onApplyToMap, onOpenLab, grid }) {
   const mapPlaces = places.filter((p) => !p.error);
   const activePlace = activeId == null ? null : mapPlaces.find((p) => p.id === activeId) || null;
 
+  // Run the road model for a clicked map point at the forecast's own snow depth
+  // (the same depth as the four places above, chains off). A newer click aborts
+  // an older request so the pin and result always belong to the last click.
+  const runCustomPoint = async (pt) => {
+    customAbortRef.current?.abort();
+    const controller = new AbortController();
+    customAbortRef.current = controller;
+    const mySeq = ++customSeqRef.current;
+    setActiveId(null);
+    setCustomPoint(pt);
+    setCustomResult(null);
+    setCustomStatus("loading");
+    setCustomError(null);
+    try {
+      const res = await fetch(`${API_URL}/simulate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lat: pt.lat,
+          lng: pt.lng,
+          snowfall_cm: Number.isFinite(lying) ? lying : 0,
+          is_snowing: snowing,
+        }),
+        signal: controller.signal,
+      });
+      let json = null;
+      try {
+        json = await res.json();
+      } catch {
+        /* non-JSON error body */
+      }
+      if (!res.ok) throw new Error(extractError(json, res.status));
+      if (mySeq !== customSeqRef.current) return;
+      setCustomResult(json);
+      setCustomStatus("done");
+    } catch (e) {
+      if (e.name === "AbortError") return;
+      if (mySeq !== customSeqRef.current) return;
+      setCustomStatus("error");
+      setCustomError(e.message || "Request failed. Is the backend running?");
+    }
+  };
+  const handleMapClick = (lat, lng) => {
+    runCustomPoint({ lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) });
+  };
+  const retryCustom = () => {
+    if (customPoint) runCustomPoint(customPoint);
+  };
+
   // A card below the map asks to see its route: highlight it and bring the map
   // back into view inside this view's scroll container.
   const showOnMap = (id) => {
@@ -397,11 +628,15 @@ export default function RealSituationView({ onApplyToMap, onOpenLab, grid }) {
       {/* ---------------- map ---------------- */}
       <section ref={mapSectionRef} className="sheet overflow-hidden">
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2.5 px-4 pb-3 pt-4 sm:px-7 sm:pb-3.5 sm:pt-5">
-          <div>
+          <div className="min-w-0">
             <p className="kicker text-signal">On the map · the forecast as issued</p>
             <h3 className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink">
               The forecast&apos;s own snow, place by place
             </h3>
+            <p className="mt-1.5 max-w-[62ch] text-[11.5px] leading-snug text-ink-soft">
+              Click anywhere on the map to simulate the emergency response time to that point, at the
+              same {cm(lying)} of lying snow.
+            </p>
           </div>
           <div
             className="flex flex-wrap items-center gap-1"
@@ -411,8 +646,8 @@ export default function RealSituationView({ onApplyToMap, onOpenLab, grid }) {
             <button
               type="button"
               onClick={() => choosePlace(null)}
-              aria-pressed={activeId == null}
-              className={chipClass(activeId == null)}
+              aria-pressed={activeId == null && !customPoint}
+              className={chipClass(activeId == null && !customPoint)}
             >
               All four
             </button>
@@ -440,12 +675,34 @@ export default function RealSituationView({ onApplyToMap, onOpenLab, grid }) {
             activeId={activeId}
             focusSeq={focusSeq}
             onPick={choosePlace}
+            customPoint={customPoint}
+            customResult={customResult}
+            onMapClick={handleMapClick}
           />
         </div>
 
+        {customPoint && (
+          <CustomPointPanel
+            point={customPoint}
+            status={customStatus}
+            result={customResult}
+            error={customError}
+            lying={lying}
+            onRetry={retryCustom}
+            onClear={() => choosePlace(null)}
+          />
+        )}
+
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-7">
           <p className="max-w-[62ch] text-[11.5px] leading-snug text-ink-soft">
-            {activePlace ? (
+            {customPoint ? (
+              <>
+                <span className="font-semibold text-ink">Your clicked point</span> is pinned on the
+                map and run through the road model at the forecast&apos;s own {cm(lying)} of lying
+                snow. Click another point to move it, or pick a place above to go back to the four
+                reference routes.
+              </>
+            ) : activePlace ? (
               <>
                 <span className="font-semibold text-ink">{activePlace.name}</span> —{" "}
                 {activePlace.nearest_hub?.name} → pin at {cm(lying)} lying snow:{" "}
@@ -459,7 +716,7 @@ export default function RealSituationView({ onApplyToMap, onOpenLab, grid }) {
               <>
                 All four routes are drawn from each place&apos;s nearest mapped responder at the
                 forecast&apos;s own {cm(lying)} of lying snow. Pick a place above, on the map, or a
-                card below to highlight its route.
+                card below to highlight its route — or click anywhere on the map to test a point.
               </>
             )}
           </p>

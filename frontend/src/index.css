@@ -183,6 +183,43 @@ body,
   opacity: 0.72;
 }
 
+/* The point the user clicked on the Real situation map: a signal-red target. */
+.sit-pick {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  background: #cf432b;
+  border: 3px solid #f3efe4;
+  box-shadow: 0 0 0 1px #16191c, 0 0 0 6px rgba(207, 67, 43, 0.3), 0 8px 16px -6px rgba(0, 0, 0, 0.9);
+  animation: pick-in 0.24s cubic-bezier(0.2, 1.35, 0.4, 1) both;
+}
+.sit-pick::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #f3efe4;
+}
+@keyframes pick-in {
+  from {
+    transform: scale(0.55);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+/* Crosshair cursor over the clickable Real situation map. */
+.leaflet-container.map-pick.leaflet-grab {
+  cursor: crosshair;
+}
+.leaflet-container.map-pick.leaflet-dragging {
+  cursor: grabbing;
+}
+
 /* ---------- Snow overlay ---------- */
 .snow-frost {
   position: absolute;
@@ -311,6 +348,7 @@ input[type="range"].depth-slider:focus-visible::-webkit-slider-thumb {
   .pin-mark,
   .hub-ring,
   .snow-stamp,
+  .sit-pick,
   .load-bar {
     animation: none !important;
   }

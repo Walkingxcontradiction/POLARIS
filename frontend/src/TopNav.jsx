@@ -5,7 +5,8 @@ export const VIEWS = [
   { id: "situation", n: "02", label: "Real situation" },
   { id: "forecast", n: "03", label: "Forecast" },
   { id: "lab", n: "04", label: "Snow Lab" },
-  { id: "data", n: "05", label: "Data & sources" },
+  { id: "datasets", n: "05", label: "Data" },
+  { id: "data", n: "06", label: "Sources & limits" },
 ];
 
 export default function TopNav({ view, onNavigate }) {

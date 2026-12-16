@@ -1,4 +1,4 @@
-/** Data & sources view: what the simulator is built on, and its limits. */
+/** Sources & limits view: what the simulator is built on, and its limits. */
 
 /** Assumed travel speed on foot, over snow or on a shut road (km/h). */
 const FOOT_KPH = 3;
@@ -89,7 +89,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
     return (
       <Frame>
         <section className="sheet p-5">
-          <p className="kicker">Data &amp; sources</p>
+          <p className="kicker">Sources &amp; limits</p>
           <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">Loading the dataset metadata…</p>
           <div className="mt-3 h-[2px] w-full overflow-hidden bg-ink/10" aria-hidden="true">
             <div className="load-bar" />
@@ -119,7 +119,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
     <Frame>
       {/* ---------------- header ---------------- */}
       <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
-        <p className="kicker text-signal">05 — Data &amp; sources</p>
+        <p className="kicker text-signal">06 — Sources &amp; limits</p>
         <h2 className="mt-2 font-display text-[32px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[42px]">
           What this is built on
         </h2>

@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MapContainer, TileLayer, ImageOverlay, CircleMarker, Marker, Tooltip, useMap } from "react-leaflet";
+import {
+  MapContainer,
+  TileLayer,
+  ImageOverlay,
+  CircleMarker,
+  Marker,
+  Tooltip,
+  useMap,
+  useMapEvents,
+} from "react-leaflet";
 import L from "leaflet";
 import SnowLayer from "./SnowLayer.jsx";
 import { gridBounds, snowOverlayUrl } from "./snowMask.js";
@@ -10,7 +19,9 @@ import { hubColor } from "./ui.js";
  * drawn the same way as the Overview map (satellite base, gated snow
  * accumulation above the forecast snowline, clipped falling flakes), with the
  * route from each reference place's nearest mapped responder drawn from that
- * place's forecast-depth simulation. Read-only: the forecast is not a slider.
+ * place's forecast-depth simulation. Clicking the map picks a one-off point
+ * and draws the simulated route to it at the same forecast snow depth; the
+ * forecast itself is not a slider.
  */
 
 const CENTRE = [34.0484, 74.3805];
@@ -61,6 +72,14 @@ const ROAD_HEAD_ICON = L.divIcon({
   iconAnchor: [6, 6],
 });
 
+/** Signal-red target pin for the point the user clicked. */
+const PICK_ICON = L.divIcon({
+  className: "",
+  html: '<div class="sit-pick"></div>',
+  iconSize: [26, 26],
+  iconAnchor: [13, 13],
+});
+
 const placeIcon = (n, active, dimmed) =>
   L.divIcon({
     className: "",
@@ -88,17 +107,24 @@ function buildLegs(place) {
 }
 
 /** Imperative per-leg polylines (same approach as the Overview's RouteLayer). */
-function SituationRoutes({ places, activeId }) {
+function SituationRoutes({ places, activeId, customResult }) {
   const map = useMap();
-  const drawn = useMemo(
-    () =>
-      places.map((p) => ({
+  const hasCustom = Boolean(customResult);
+  const drawn = useMemo(() => {
+    const list = places.map((p) => {
+      const active = !hasCustom && p.id === activeId;
+      return {
         id: p.id,
-        active: p.id === activeId,
+        active,
+        opacity: hasCustom ? 0.24 : activeId == null || active ? 1 : 0.38,
         legs: buildLegs(p),
-      })),
-    [places, activeId]
-  );
+      };
+    });
+    if (hasCustom) {
+      list.push({ id: "__custom__", active: true, opacity: 1, legs: buildLegs(customResult) });
+    }
+    return list;
+  }, [places, activeId, customResult, hasCustom]);
 
   useEffect(() => {
     if (!map || drawn.length === 0) return undefined;
@@ -111,7 +137,7 @@ function SituationRoutes({ places, activeId }) {
         const line = L.polyline(leg.positions, {
           pane: "overlayPane",
           ...style,
-          opacity: activeId == null || d.active ? 1 : 0.38,
+          opacity: d.opacity,
         });
         line.addTo(map);
         lines.push(line);
@@ -120,13 +146,14 @@ function SituationRoutes({ places, activeId }) {
     return () => {
       for (const line of lines) line.remove();
     };
-  }, [map, drawn, activeId]);
+  }, [map, drawn]);
 
   return null;
 }
 
-/** Fit all four routes on first load; fly to the chosen place (or back out) after. */
-function MapFocus({ places, activeId, focusSeq }) {
+/** Fit all four routes on first load; fly to the chosen place (or back out) after.
+ *  A clicked point leaves the map where the user clicked, so it is not moved. */
+function MapFocus({ places, activeId, focusSeq, customPoint }) {
   const map = useMap();
   const bounds = useMemo(() => {
     const pts = [];
@@ -138,7 +165,7 @@ function MapFocus({ places, activeId, focusSeq }) {
   }, [places]);
 
   useEffect(() => {
-    if (!map || !bounds) return;
+    if (!map || !bounds || customPoint) return;
     if (!focusSeq) {
       map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
       return;
@@ -148,8 +175,26 @@ function MapFocus({ places, activeId, focusSeq }) {
     else map.flyToBounds(bounds, { padding: [40, 40], maxZoom: 14, duration: 0.8 });
     // Only when the selection changes, not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, bounds, activeId, focusSeq]);
+  }, [map, bounds, activeId, focusSeq, customPoint]);
   return null;
+}
+
+/** Report clicks on the map itself (markers and hubs do not bubble up). */
+function MapClick({ onPick }) {
+  useMapEvents({
+    click(e) {
+      if (e?.latlng) onPick?.(e.latlng.lat, e.latlng.lng);
+    },
+  });
+  return null;
+}
+
+function MapPickHint() {
+  return (
+    <div className="pointer-events-none absolute left-3 top-3 z-[840] border border-ink/20 bg-paper/95 px-2.5 py-1.5 font-mono text-[8px] font-medium uppercase leading-none tracking-[0.1em] text-ink-soft shadow-sheet backdrop-blur-sm">
+      Click or tap map <span aria-hidden="true">→</span> response time
+    </div>
+  );
 }
 
 function MapZoom({ map }) {
@@ -208,17 +253,30 @@ function MapLegend({ snowlineM, lying }) {
   );
 }
 
-/** Distinct nearest responders across the places, in order of first use. */
-function responders(places) {
+/** Distinct nearest responders across the places, in order of first use,
+ *  plus the clicked point's responder when it is not already listed. */
+function responders(places, extraHub) {
   const seen = new Map();
-  for (const p of places) {
-    const h = p.nearest_hub;
-    if (h && h.name && !seen.has(h.name)) seen.set(h.name, h);
-  }
+  const add = (h) => {
+    if (h && h.name && Number.isFinite(h.lat) && Number.isFinite(h.lng) && !seen.has(h.name)) {
+      seen.set(h.name, h);
+    }
+  };
+  for (const p of places) add(p.nearest_hub);
+  add(extraHub);
   return [...seen.values()];
 }
 
-export default function SituationMap({ situation, grid, activeId, focusSeq, onPick }) {
+export default function SituationMap({
+  situation,
+  grid,
+  activeId,
+  focusSeq,
+  onPick,
+  customPoint = null,
+  customResult = null,
+  onMapClick,
+}) {
   const [map, setMap] = useState(null);
   const places = useMemo(
     () => (Array.isArray(situation?.places) ? situation.places.filter((p) => !p.error) : []),
@@ -252,8 +310,9 @@ export default function SituationMap({ situation, grid, activeId, focusSeq, onPi
     () => (snowPossible ? snowOverlayUrl(grid, snowlineM) : null),
     [grid, snowlineM, snowPossible]
   );
-  const hubs = useMemo(() => responders(places), [places]);
+  const hubs = useMemo(() => responders(places, customResult?.nearest_hub), [places, customResult]);
   const active = activeId == null ? null : places.find((p) => p.id === activeId) || null;
+  const highlightedHub = customPoint ? customResult?.nearest_hub?.name : active?.nearest_hub?.name;
 
   return (
     <>
@@ -268,7 +327,7 @@ export default function SituationMap({ situation, grid, activeId, focusSeq, onPi
           maxBoundsViscosity={0.85}
           zoomControl={false}
           attributionControl={false}
-          className="map-sat h-full w-full"
+          className="map-sat map-pick h-full w-full"
         >
           <TileLayer url={SATELLITE_TILES} maxZoom={18} maxNativeZoom={18} detectRetina={false} />
           {overlayUrl && (
@@ -289,14 +348,21 @@ export default function SituationMap({ situation, grid, activeId, focusSeq, onPi
             opacity={0.92}
             detectRetina={false}
           />
-          <SituationRoutes places={places} activeId={activeId} />
-          <MapFocus places={places} activeId={activeId} focusSeq={focusSeq} />
+          <SituationRoutes places={places} activeId={activeId} customResult={customResult} />
+          <MapFocus
+            places={places}
+            activeId={activeId}
+            focusSeq={focusSeq}
+            customPoint={customPoint}
+          />
+          <MapClick onPick={onMapClick} />
 
           {hubs.map((h) => (
             <CircleMarker
               key={h.name}
               center={[h.lat, h.lng]}
-              radius={h.name === active?.nearest_hub?.name ? 6.5 : 5}
+              radius={h.name === highlightedHub ? 6.5 : 5}
+              bubblingMouseEvents={false}
               pathOptions={{
                 color: "#16191c",
                 weight: 1.5,
@@ -310,7 +376,7 @@ export default function SituationMap({ situation, grid, activeId, focusSeq, onPi
             </CircleMarker>
           ))}
 
-          {active?.road_head && (
+          {active?.road_head && !customPoint && (
             <Marker
               position={[active.road_head.lat, active.road_head.lng]}
               icon={ROAD_HEAD_ICON}
@@ -320,12 +386,12 @@ export default function SituationMap({ situation, grid, activeId, focusSeq, onPi
           )}
 
           {places.map((p, i) => {
-            const on = p.id === activeId;
+            const on = !customPoint && p.id === activeId;
             return (
               <Marker
                 key={p.id}
                 position={[p.lat, p.lng]}
-                icon={placeIcon(i + 1, on, activeId != null && !on)}
+                icon={placeIcon(i + 1, on, Boolean(customPoint) || (activeId != null && !on))}
                 zIndexOffset={on ? 900 : 700}
                 eventHandlers={{ click: () => onPick?.(p.id) }}
               >
@@ -342,8 +408,31 @@ export default function SituationMap({ situation, grid, activeId, focusSeq, onPi
               </Marker>
             );
           })}
+
+          {customPoint && (
+            <Marker
+              /* Remount per point / result so the permanent tooltip text refreshes. */
+              key={`${customPoint.lat},${customPoint.lng},${customResult ? "done" : "wait"}`}
+              position={[customPoint.lat, customPoint.lng]}
+              icon={PICK_ICON}
+              zIndexOffset={1000}
+            >
+              <Tooltip direction="top" offset={[0, -16]} opacity={1} permanent className="hub-tooltip">
+                <span className="font-mono text-[10px]">
+                  {customResult
+                    ? `Your point · ${
+                        customResult.off_road_rescue
+                          ? "off-road foot approach"
+                          : `${Number(customResult.snow_eta_min).toFixed(1)} min`
+                      }`
+                    : "Your point · running the model…"}
+                </span>
+              </Tooltip>
+            </Marker>
+          )}
         </MapContainer>
       </div>
+      <MapPickHint />
       <SnowLayer
         snowfall={lying}
         snowlineM={snowlineM}
