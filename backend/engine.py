@@ -37,6 +37,10 @@ ARTIFACTS = Path(__file__).resolve().parent / "artifacts"
 #: Scenario lever for snow chains on low-class roads (assumption, see module docstring).
 CHAINS_CLOSURE_MULTIPLIER = 1.5
 CHAINS_LOW_SPEED_FACTOR = 0.45
+#: Pins closer than this to a mapped road are treated as "at the road" (no
+#: separate walking leg); farther than this the final hop is walked at the
+#: over-snow foot speed. GEOFF's graph has no driveways or building entrances.
+APPROACH_WALK_MIN_M = 40.0
 LOW_CLASSES = ("tertiary", "unclassified", "residential", "track", "service")
 LINK_PARENT = {
     "motorway_link": "motorway", "trunk_link": "trunk", "primary_link": "primary",
@@ -126,6 +130,10 @@ class GulmargEngine:
         self._drv_lut = self._edge_lookup(self._drv_struct)
         self._core_lut = self._edge_lookup(self._core_struct)
         self._clear_veh = self._weights(self._drv_struct, clear=True)
+        # Endpoints of every drivable edge, for the point-to-road distance
+        # (used to tell "pin beside the road" from "pin up the hillside").
+        self._drv_a = self.coords[self.ea[self.drv_e]]
+        self._drv_b = self.coords[self.eb[self.drv_e]]
 
         tp = self.dir / "terrain.npz"
         td = np.load(tp, allow_pickle=False)
@@ -221,6 +229,28 @@ class GulmargEngine:
             (self.coords[node, 1] - lat) * 110_540.0,
         ))
         return node, snap
+
+    def _node_coord(self, node: int) -> list[float]:
+        """[lat, lng] of a graph node, rounded for the API."""
+        return [round(float(self.coords[node, 1]), 6), round(float(self.coords[node, 0]), 6)]
+
+    def _node_coords(self, path: list[int]) -> list[list[float]]:
+        return [self._node_coord(n) for n in path]
+
+    def _road_gap_m(self, lon: float, lat: float) -> float:
+        """Distance in metres from a point to the nearest drivable road
+        *segment* (not just the nearest node), so a pin on the roadside is
+        never mistaken for open country while a drivable road passes beside it."""
+        kx = 111_320.0 * math.cos(math.radians(lat))
+        ky = 110_540.0
+        ax = (self._drv_a[:, 0] - lon) * kx
+        ay = (self._drv_a[:, 1] - lat) * ky
+        dx = (self._drv_b[:, 0] - self._drv_a[:, 0]) * kx
+        dy = (self._drv_b[:, 1] - self._drv_a[:, 1]) * ky
+        l2 = dx * dx + dy * dy
+        t = np.clip(-(ax * dx + ay * dy) / np.where(l2 > 1e-9, l2, 1.0), 0.0, 1.0)
+        d = np.hypot(ax + t * dx, ay + t * dy)
+        return float(np.min(d))
 
     # ----------------------------------------------------------- point terrain
     def point_terrain(self, lon: float, lat: float) -> dict[str, Any]:
@@ -338,7 +368,10 @@ class GulmargEngine:
         # continues over the core graph (which includes the high summer tracks).
         drv_node, snap_drv = self._nearest(lng, lat, self.drivable_mask)
         core_node, snap_core = self._nearest(lng, lat, self.core_mask)
-        off_road = snap_drv > float(self.meta["graph"]["drivable_snap_limit_m"])
+        # Measured to the nearest drivable road *segment*, not just the nearest
+        # node, so a pin beside a road is never treated as open country.
+        gap_m = self._road_gap_m(lng, lat)
+        off_road = gap_m > float(self.meta["graph"]["drivable_snap_limit_m"])
         target_node = drv_node
 
         w_veh = self._weights(self._drv_struct, cond=cond, mode="vehicle")
@@ -368,19 +401,47 @@ class GulmargEngine:
         # so reverse it: the dispatch route runs hub -> clicked point.
         hub_path = self._reconstruct(pred_eff, target_node, hub_node)[::-1]
         hub_path_len = self._path_len(self._drv_lut, hub_path)
-        route_coords = [[round(float(self.coords[i, 1]), 6), round(float(self.coords[i, 0]), 6)] for i in hub_path]
-        # is any edge on the chosen path in a closed class? -> vehicle cannot drive it all
-        closed_on_path = any(cond.factor_for(c) <= 0 for c in hub_path_len["classes"])
-        eta_mode = "mixed_vehicle_and_foot" if closed_on_path else "vehicle"
+        route_coords = self._node_coords(hub_path)
+
+        # Per-edge classification along the routed road path: open classes are
+        # driven, closed classes are walked. This lets the map draw the drive
+        # and the walking leg separately instead of styling the whole route as
+        # a footpath.
+        hub_path_legs: list[str] = []
+        vehicle_on_route_m = 0.0
         foot_on_route_m = 0.0
-        if closed_on_path and len(hub_path) >= 2:
-            for a_, b_ in zip(hub_path[:-1], hub_path[1:]):
-                e = self._drv_lut.get((min(a_, b_), max(a_, b_)))
-                if e is not None and cond.factor_for(self.cls[e]) <= 0:
+        for a_, b_ in zip(hub_path[:-1], hub_path[1:]):
+            e = self._drv_lut.get((min(a_, b_), max(a_, b_)))
+            closed_edge = e is not None and cond.factor_for(self.cls[e]) <= 0
+            hub_path_legs.append("foot" if closed_edge else "vehicle")
+            if e is not None:
+                if closed_edge:
                     foot_on_route_m += float(self.length[e])
+                else:
+                    vehicle_on_route_m += float(self.length[e])
+        route_legs = list(hub_path_legs)
+        closed_on_path = "foot" in hub_path_legs
+        eta_mode = "mixed_vehicle_and_foot" if closed_on_path else "vehicle"
 
         drive_km = round(hub_path_len["length_m"] / 1000.0, 2)
+        end_lat, end_lng = round(float(lat), 6), round(float(lng), 6)
 
+        def _append_pin() -> None:
+            """Final hop from the mapped network to the pin itself."""
+            if not route_coords:
+                route_coords.append([end_lat, end_lng])
+                return
+            last = route_coords[-1]
+            if abs(last[0] - end_lat) > 1e-5 or abs(last[1] - end_lng) > 1e-5:
+                route_legs.append("approach")
+                route_coords.append([end_lat, end_lng])
+
+        # The last metres from the mapped road to the pin. GEOFF's road graph
+        # has no driveways, forecourts or building entrances, so when the pin
+        # is more than a few metres off the carriageway the hop is walked at
+        # the over-snow foot speed instead of being drawn as a free beeline.
+        approach_m = 0.0 if off_road or gap_m <= APPROACH_WALK_MIN_M else float(gap_m)
+        foot_total_m = 0.0
         off_info = None
         if off_road:
             # ---- off-road: road head -> foot approach (GEOFF trail network) ---
@@ -403,26 +464,27 @@ class GulmargEngine:
             snow_eta += foot_min
             baseline_eta += foot_min
             # route_coords: hub -> ... -> road head, then the foot trail, then the point
-            foot_coords = [[round(float(self.coords[i, 1]), 6), round(float(self.coords[i, 0]), 6)] for i in core_path]
-            if foot_coords and route_coords and foot_coords[0] == route_coords[-1]:
-                foot_coords = foot_coords[1:]
-            route_coords += foot_coords
-            if not route_coords or route_coords[-1] != [round(float(lat), 6), round(float(lng), 6)]:
-                route_coords += [[round(float(lat), 6), round(float(lng), 6)]]
+            for node in core_path:
+                c = self._node_coord(node)
+                if route_coords and route_coords[-1] == c:
+                    continue
+                route_legs.append("foot")
+                route_coords.append(c)
+            _append_pin()
             e_along = [float(self.elev[i]) for i in ([drv_node] + core_path[1:]) if np.isfinite(self.elev[i])]
             gain = float(sum(max(0.0, b - a) for a, b in zip(e_along[:-1], e_along[1:]))) if len(e_along) > 1 else 0.0
             off_info = {
                 "reason": (
-                    f"The clicked point is {snap_drv / 1000.0:.2f} km from the nearest drivable road "
-                    f"(snap limit {float(self.meta['graph']['drivable_snap_limit_m']):.0f} m). High summer "
-                    "tracks here are excluded from the drivable network."
+                    f"The clicked point is {gap_m / 1000.0:.2f} km from the nearest drivable road "
+                    f"(foot-approach limit {float(self.meta['graph']['drivable_snap_limit_m']):.0f} m). "
+                    "High summer tracks here are excluded from the drivable network."
                 ),
                 "road_head": {
                     "lat": round(float(self.coords[drv_node, 1]), 6),
                     "lng": round(float(self.coords[drv_node, 0]), 6),
                     "elevation_m": round(float(self.elev[drv_node]), 0) if np.isfinite(self.elev[drv_node]) else None,
                 },
-                "distance_from_drivable_road_m": round(float(snap_drv), 0),
+                "distance_from_drivable_road_m": round(float(gap_m), 0),
                 "nearest_trail_distance_m": round(float(snap_core), 0),
                 "foot_approach_m": round(float(foot_total_m), 0),
                 "foot_approach_min": round(float(foot_min), 1),
@@ -444,11 +506,14 @@ class GulmargEngine:
             drive_km = round(drive_km, 2)
             hub_snap_m = round(float(hub.get("drivable_snap_m", 0.0)), 0)
         else:
-            # end the route at the exact clicked point when it is off the road node
-            end_lat, end_lng = round(float(lat), 6), round(float(lng), 6)
-            if route_coords and (abs(route_coords[-1][0] - end_lat) > 1e-5 or abs(route_coords[-1][1] - end_lng) > 1e-5):
-                route_coords.append([end_lat, end_lng])
+            if approach_m > 0.0:
+                walk_min = approach_m / 1000.0 / self.foot_kph * 60.0
+                snow_eta += walk_min
+                baseline_eta += walk_min
+            _append_pin()
             hub_snap_m = round(float(hub.get("drivable_snap_m", 0.0)), 0)
+        approach_km = round((snap_core if off_road else approach_m) / 1000.0, 2)
+        foot_km_total = round((foot_on_route_m + (foot_total_m if off_road else approach_m)) / 1000.0, 2)
 
         delay = float(snow_eta - baseline_eta)
         mult = float(snow_eta / baseline_eta) if baseline_eta > 1e-9 else float("nan")
@@ -466,7 +531,7 @@ class GulmargEngine:
                 f"{foot_on_route_m / 1000.0:.1f} km of the {drive_km:.1f} km route, modelled as on foot at "
                 f"{self.over_snow_kph:.0f} km/h.")
         if not off_road and not closed_on_path:
-            open_on_route = [c for c in route_classes if cond.factor_for(c) > 0]
+            open_on_route = [c for c in route_classes if cond.factor_for(c) > 0 and cond.factor_for(c) < 0.999]
             slows = ", ".join(f"{CLASS_LABELS.get(c, c)} {cond.factor_for(c):.2f}x" for c in open_on_route)
             if slows:
                 warnings.append("Open but slowed by lying snow: " + slows + ".")
@@ -480,10 +545,15 @@ class GulmargEngine:
             )
         if hub_path_len["bridges"] > 0 and not off_road:
             warnings.append(f"Route crosses {hub_path_len['bridges']} mapped bridge(s); bridge condition is not monitored by this simulator.")
+        if approach_m > 40.0 and not off_road:
+            warnings.append(
+                f"The pin is {approach_m:.0f} m from the nearest mapped road, so the last stretch is walked "
+                f"at {self.foot_kph:.0f} km/h. The route to the road is driven as normal."
+            )
         if off_road:
             warnings.append(off_info["reason"])
 
-        advice = _advice(snow_cm, has_chains, cond, eta_mode, off_road, terr, closed_on_path, self)
+        advice = _advice(snow_cm, has_chains, cond, eta_mode, off_road, terr, closed_on_path, self, approach_m)
         if hub.get("osm_kind") == "police":
             warnings.append("The fastest mapped responder is a police post, which is not a medical facility.")
 
@@ -506,11 +576,19 @@ class GulmargEngine:
                 "assigned_as": "fastest mapped responder under these conditions" + (" (road head for foot approach)" if off_road else ""),
             }),
             "route_coords": route_coords,
+            # One entry per route_coords segment: "vehicle" (driven on an open
+            # road class), "foot" (closed road class or off-road trail walked)
+            # or "approach" (final walk from the mapped network to the pin).
+            "route_legs": route_legs,
             "route_summary": {
-                "distance_km": round((drive_km + (float(off_info["foot_approach_m"]) / 1000.0 if off_info else 0.0)), 2),
+                "distance_km": round(drive_km + (foot_total_m if off_road else approach_m) / 1000.0, 2),
                 "driven_km": drive_km,
-                "foot_km": round(foot_on_route_m / 1000.0, 2) if not off_road else round(float(off_info["foot_approach_m"]) / 1000.0, 2),
+                "vehicle_km": round(vehicle_on_route_m / 1000.0, 2),
+                "walk_closed_km": round(foot_on_route_m / 1000.0, 2),
+                "approach_km": approach_km,
+                "foot_km": foot_km_total,
                 "snap_distance_m": round(float(snap_drv), 0),
+                "off_road_distance_m": round(float(gap_m), 0),
                 "road_classes": route_classes,
                 "bridges_crossed": int(hub_path_len["bridges"]),
             },
@@ -520,7 +598,7 @@ class GulmargEngine:
                     "off_road" if off_road else
                     ("closed_to_vehicles" if closed_on_path else ("slowed" if snow_cm >= 1.0 else "clear"))
                 ),
-                "road_status_text": _status_text(off_road, closed_on_path, snow_cm, eta_mode),
+                "road_status_text": _status_text(off_road, closed_on_path, snow_cm, eta_mode, approach_m),
                 "blockage_warnings": warnings,
                 "safety_advice": advice,
                 "elevation_m": terr["elevation_m"],
@@ -782,24 +860,37 @@ def _risk_level(snow_eta_min: float, eta_mode: str, baseline_eta_min: float,
     return "low"
 
 
-def _status_text(off_road: bool, closed_on_path: bool, snow_cm: float, eta_mode: str) -> str:
+def _status_text(off_road: bool, closed_on_path: bool, snow_cm: float, eta_mode: str,
+                 approach_m: float = 0.0) -> str:
     if off_road:
-        return "Off the drivable road network: foot approach only."
+        return "Pin is off the drivable road network: drive to the road head, then approach on foot."
     if closed_on_path:
-        return "No continuous vehicle route: part of the route is on a road class closed at this snow depth."
+        return (
+            "Pin is beside the road, but part of the route is on a road class closed at this snow depth: "
+            "no continuous vehicle route."
+        )
     if snow_cm < 1.0:
+        if approach_m > 40.0:
+            return f"Road open; no snow effect applied. The last {approach_m:.0f} m from the road to the pin is walked."
         return "Road open; no snow effect applied."
+    if approach_m > 40.0:
+        return (
+            "Road open to vehicles and slowed by lying snow; "
+            f"the last {approach_m:.0f} m from the road to the pin is walked."
+        )
     return "Road open to vehicles but slowed by lying snow."
 
 
 def _advice(snow_cm: float, has_chains: bool, cond: "Condition", eta_mode: str, off_road: bool,
-            terr: dict[str, Any], closed_on_path: bool, eng: GulmargEngine) -> list[str]:
+            terr: dict[str, Any], closed_on_path: bool, eng: GulmargEngine,
+            approach_m: float = 0.0) -> list[str]:
     out: list[str] = []
     if off_road:
         out.append(
-            "You are outside the drivable road network. Do not attempt to drive to this point. "
-            "A foot/ski-patrol ground approach from the nearest road head is modelled; no Ski Patrol "
-            "base is mapped, so contact J&K Police / district control for an actual rescue.")
+            "This pin is outside the drivable road network (more than "
+            f"{float(eng.meta['graph']['drivable_snap_limit_m']):.0f} m from the nearest mapped road). "
+            "Do not attempt to drive to it. A foot/ski-patrol ground approach from the nearest road head is "
+            "modelled; no Ski Patrol base is mapped, so contact J&K Police / district control for an actual rescue.")
         if terr["slope_deg"] >= 30.0:
             out.append(
                 f"The terrain at this point slopes about {terr['slope_deg']:.0f}°. This simulator does not "
@@ -807,8 +898,14 @@ def _advice(snow_cm: float, has_chains: bool, cond: "Condition", eta_mode: str, 
         out.append(f"Approach only with winter equipment and company; assumed snow travel speed {eng.foot_kph:.0f} km/h.")
     if closed_on_path:
         out.append(
-            "At this snow depth the vehicle cannot reach the point. Stay where you are if it is safe, keep warm, "
+            "At this snow depth the vehicle cannot drive the whole route to this point: part of the mapped road "
+            "is modelled as shut, so that stretch is on foot. Stay where you are if it is safe, keep warm, "
             "and call for help rather than walking a long route in deep snow.")
+    if approach_m > 40.0 and not off_road:
+        out.append(
+            f"The pin is about {approach_m:.0f} m from the nearest mapped road (driveways and building "
+            f"entrances are not in OpenStreetMap here), so the last stretch is modelled on foot at "
+            f"{eng.foot_kph:.0f} km/h. This is a short approach from the road, not an off-road location.")
     if snow_cm >= 10.0 and not has_chains:
         out.append("Carry and fit snow chains or 4x4 equipment before travel; do not drive on snow without them.")
     if snow_cm >= 10.0 and has_chains and eta_mode != "vehicle":

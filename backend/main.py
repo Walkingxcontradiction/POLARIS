@@ -9,7 +9,10 @@ Endpoints
 GET  /health    liveness probe -> {"status": "ok"}
 GET  /meta      study area, graph stats, hub list, model quality, Storm Lab specs
 GET  /hubs      mapped health facilities and police posts (unverified OSM records)
+GET  /forecast  cached Open-Meteo forecast snapshot and snowline (external product)
+GET  /terrain-grid  downsampled elevation grid for the elevation-gated snow overlay
 POST /simulate  one scenario for a clicked point
+POST /outlook   valley-wide outlook from the Storm Lab gradient-boosting surrogate
 
 The engine (``engine.py``) is self-contained: it reads the exported artifacts in
 ``artifacts/`` and needs neither the parent POLARIS repository nor network
@@ -123,6 +126,15 @@ class SimulateRequest(BaseModel):
         None, description="Optional Storm Lab slider overrides for the valley-wide outlook.")
 
 
+class OutlookRequest(BaseModel):
+    """Optional Storm Lab sliders for the valley-wide surrogate outlook."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    storm_params: StormParams | None = Field(
+        None, description="Storm Lab slider settings; omitted fields take GEOFF's defaults.")
+
+
 def _engine() -> GulmargEngine:
     eng = STATE.get("engine")
     if eng is None:  # pragma: no cover - only before startup completes
@@ -135,7 +147,7 @@ def root() -> dict[str, Any]:
     return {
         "name": "Gulmarg Winter Emergency Response API",
         "docs": "/docs",
-        "endpoints": ["/health", "/meta", "/hubs", "/simulate", "/forecast", "/terrain-grid"],
+        "endpoints": ["/health", "/meta", "/hubs", "/simulate", "/outlook", "/forecast", "/terrain-grid"],
         "disclaimer": DISCLAIMER,
     }
 
@@ -178,6 +190,23 @@ def hubs() -> dict[str, Any]:
             "staffed or equipped. No fire station and no Ski Patrol base are mapped in this area."
         ),
     }
+
+
+@app.post("/outlook")
+def outlook(req: OutlookRequest | None = None) -> dict[str, Any]:
+    """Valley-wide outlook from the fitted gradient-boosting surrogate.
+
+    Given the five Storm Lab slider settings it returns the surrogate's
+    predicted fresh snow, valley snow/rain totals, median and 90th-percentile
+    travel times across the 132 mapped settlements, and how many settlements
+    lose vehicle access. A surrogate of full GEOFF runs for the cached
+    forecast: not a weather forecast and not observed data."""
+    eng = _engine()
+    storm = req.storm_params.model_dump(exclude_none=True) if req and req.storm_params else None
+    out = eng.surrogate_predict(storm or None)
+    if out is None:
+        return {"available": False, "reason": "No surrogate model artifact is loaded."}
+    return {"available": True, **out, "disclaimer": DISCLAIMER}
 
 
 @app.post("/simulate")
