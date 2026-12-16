@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   MapContainer,
   TileLayer,
-  Polyline,
+  ImageOverlay,
   CircleMarker,
   Marker,
   Tooltip,
@@ -13,9 +13,13 @@ import {
 import L from "leaflet";
 import SnowLayer from "./SnowLayer.jsx";
 import Telemetry from "./Telemetry.jsx";
+import TopNav, { VIEWS } from "./TopNav.jsx";
+import ForecastView from "./views/ForecastView.jsx";
+import SnowLabView from "./views/SnowLabView.jsx";
+import DataView from "./views/DataView.jsx";
+import { API_URL, extractError } from "./api.js";
 import { hubColor, snowWord } from "./ui.js";
-
-const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:7860").replace(/\/+$/, "");
+import { gridBounds, snowOverlayUrl } from "./snowMask.js";
 
 /** Map opens centred on Gulmarg town. */
 const MAP_CENTRE = [34.0484, 74.3805];
@@ -25,8 +29,11 @@ const MAX_BOUNDS = [
   [34.27, 74.55],
 ];
 
-/** One plain street-map base. No imagery, no layer switcher; tinted dark in CSS. */
-const BASE_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+/** Keyless satellite base map and the transparent road-name overlay on top of it. */
+const SATELLITE_TILES =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+const ROAD_OVERLAY_TILES =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}";
 
 const PRESETS = [
   { id: "market", name: "Gulmarg Market", lat: 34.04897, lng: 74.39212, note: "Town centre · ~2,650 m" },
@@ -37,16 +44,41 @@ const PRESETS = [
 
 const QUICK_DEPTHS = [0, 10, 25, 50, 100];
 
-function extractError(data, status) {
-  const detail = data?.detail;
-  if (typeof detail === "string") return detail;
-  if (Array.isArray(detail)) {
-    return detail
-      .map((d) => `${(d.loc || []).slice(1).join(".") || "request"}: ${d.msg}`)
-      .join("; ");
-  }
-  return `Request failed (HTTP ${status})`;
-}
+/** Per-leg route styles: driven on open road, walked, or the final approach to the pin. */
+const LEG_STYLE = {
+  vehicle: {
+    color: "#8fd0e6",
+    weight: 5,
+    dashArray: "10 7",
+    lineCap: "round",
+    lineJoin: "round",
+    className: "route-glow",
+    interactive: false,
+  },
+  foot: {
+    color: "#e6b34a",
+    weight: 5,
+    dashArray: "1 9",
+    lineCap: "round",
+    lineJoin: "round",
+    className: "route-foot",
+    interactive: false,
+  },
+  approach: {
+    color: "#f0c46b",
+    weight: 3.5,
+    dashArray: "1 7",
+    lineCap: "round",
+    lineJoin: "round",
+    className: "route-approach",
+    interactive: false,
+  },
+};
+const LEG_LABEL = {
+  vehicle: "Driven on open road",
+  foot: "Walked (shut road class or off-road trail)",
+  approach: "Walked approach to the pin",
+};
 
 const PIN_ICON = L.divIcon({
   className: "",
@@ -66,6 +98,13 @@ const ROAD_HEAD_ICON = L.divIcon({
   iconSize: [11, 11],
   iconAnchor: [6, 6],
 });
+
+const VIEW_IDS = VIEWS.map((v) => v.id);
+
+function readView() {
+  const h = window.location.hash.replace(/^#/, "").toLowerCase();
+  return VIEW_IDS.includes(h) ? h : "overview";
+}
 
 function MapFly({ target, seq }) {
   const map = useMap();
@@ -173,207 +212,143 @@ function HubLayer({ hubs, assigned, onSimulate }) {
   );
 }
 
-function RouteLayer({ result }) {
-  // react-leaflet sets pathOptions after the path element exists, so Leaflet's
-  // className option is not applied on updates. Add the animation class to the
-  // SVG element directly whenever the route or its mode changes.
-  const lineRef = useRef(null);
+/** Split route_coords into consecutive legs of the same kind (vehicle / foot / approach). */
+function buildLegs(result) {
   const coords = result?.route_coords || [];
-  const onFoot = Boolean(result) && (result.eta_mode !== "vehicle" || result.off_road_rescue);
-  const first = coords[0];
-  const signature = `${coords.length}|${onFoot}|${first ? first.join(",") : ""}`;
-  useEffect(() => {
-    const el = lineRef.current?.getElement?.();
-    if (!el) return;
-    el.classList.remove("route-glow", "route-foot");
-    el.classList.add(onFoot ? "route-foot" : "route-glow");
-  }, [signature, onFoot]);
-  if (!result || coords.length < 2) return null;
-  const options = onFoot
-    ? {
-        color: "#e6b34a",
-        weight: 5,
-        dashArray: "1 9",
-        lineCap: "round",
-        lineJoin: "round",
-      }
-    : {
-        color: "#8fd0e6",
-        weight: 5,
-        dashArray: "10 7",
-        lineCap: "round",
-        lineJoin: "round",
-      };
+  if (coords.length < 2) return [];
+  const kinds = Array.isArray(result?.route_legs) ? result.route_legs : [];
+  const fallback = result.off_road_rescue || result.eta_mode !== "vehicle" ? "foot" : "vehicle";
+  const legs = [];
+  for (let i = 0; i < coords.length - 1; i++) {
+    const kind = LEG_STYLE[kinds[i]] ? kinds[i] : fallback;
+    const a = coords[i];
+    const b = coords[i + 1];
+    const last = legs[legs.length - 1];
+    if (last && last.kind === kind) last.positions.push(b);
+    else legs.push({ kind, positions: [a, b] });
+  }
+  return legs;
+}
+
+/**
+ * Per-leg route lines. Drawn imperatively with L.polyline because Leaflet only
+ * applies a path's `className` when the layer is created (react-leaflet passes
+ * styles through setStyle, which ignores it), and the leg animation depends on
+ * that class. Each leg is its own polyline in the overlay pane, above the snow
+ * overlay and the road-name layer; CSS disables pointer events so clicks still
+ * pick a point on the map.
+ */
+function RouteLayer({ result }) {
+  const map = useMap();
+  const legs = useMemo(() => buildLegs(result), [result]);
   const head =
-    result.off_road_rescue && result.off_road_details && result.off_road_details.road_head
+    result?.off_road_rescue && result.off_road_details && result.off_road_details.road_head
       ? result.off_road_details.road_head
       : null;
+
+  useEffect(() => {
+    if (!map || legs.length === 0) return undefined;
+    const lines = legs.map((leg) => {
+      const style = LEG_STYLE[leg.kind];
+      const line = L.polyline(leg.positions, {
+        pane: "overlayPane",
+        interactive: false,
+        ...style,
+      });
+      line.addTo(map);
+      return line;
+    });
+    return () => {
+      for (const line of lines) line.remove();
+    };
+  }, [map, legs]);
+
+  if (!head) return null;
   return (
-    <>
-      <Polyline ref={lineRef} positions={coords} pathOptions={options} />
-      {head && (
-        <Marker position={[head.lat, head.lng]} icon={ROAD_HEAD_ICON} interactive={false} zIndexOffset={550}>
-          <Tooltip direction="top" offset={[0, -8]} className="hub-tooltip" opacity={1}>
-            Road head · {Math.round(head.elevation_m || 0)} m · foot approach starts here
-          </Tooltip>
-        </Marker>
-      )}
-    </>
+    <Marker position={[head.lat, head.lng]} icon={ROAD_HEAD_ICON} interactive={false} zIndexOffset={550}>
+      <Tooltip direction="top" offset={[0, -8]} className="hub-tooltip" opacity={1}>
+        Road head · {Math.round(head.elevation_m || 0)} m · foot approach starts here
+      </Tooltip>
+    </Marker>
   );
 }
 
-export default function App() {
-  const [metaError, setMetaError] = useState(null);
-  const [metaSeq, setMetaSeq] = useState(0);
-  const [hubs, setHubs] = useState([]);
+function MapLegend({ snowlineM, snowPossible, result }) {
+  const snowText =
+    snowPossible === true && snowlineM != null
+      ? `Snow layer only above the ${Math.round(snowlineM).toLocaleString("en-GB")} m forecast snowline`
+      : snowPossible === false
+        ? "No snow forecast at any elevation right now — snow layer hidden"
+        : "Forecast snowline loading…";
+  return (
+    <div className="pointer-events-none absolute bottom-3 left-3 z-[840] max-w-[264px] border border-ink/20 bg-paper/95 px-2.5 py-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-soft shadow-sheet backdrop-blur-sm sm:max-w-[300px] lg:bottom-[70px] lg:left-1/2 lg:-translate-x-1/2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block w-5 border-t-[3px] border-dashed border-glacier" aria-hidden="true" />
+          Drive
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block w-5 border-t-[3px] border-dotted border-ochre" aria-hidden="true" />
+          Walk
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block w-4 border-t-2 border-dotted border-ochre/70" aria-hidden="true" />
+          Approach
+        </span>
+        {result && <span className="ml-auto hidden text-ink-mute sm:inline">Route · hub → pin</span>}
+      </div>
+      <div className="mt-1.5 flex items-start gap-1.5 border-t border-ink/10 pt-1.5 text-[9px] normal-case tracking-[0.02em]">
+        <span
+          className="mt-[3px] inline-block h-2 w-2 shrink-0 bg-glacier-soft ring-1 ring-glacier/40"
+          aria-hidden="true"
+        />
+        <span>{snowText}</span>
+      </div>
+    </div>
+  );
+}
+
+/* ====================================================================== */
+/*  OVERVIEW                                                              */
+/* ====================================================================== */
+
+function Overview({
+  point,
+  snowfall,
+  setSnowfall,
+  pickPoint,
+  selectPreset,
+  result,
+  loading,
+  error,
+  retry,
+  lastUpdated,
+  hubs,
+  metaError,
+  retryMeta,
+  forecast,
+  forecastError,
+  grid,
+  flySeq,
+}) {
   const [map, setMap] = useState(null);
 
-  const [point, setPoint] = useState({
-    lat: PRESETS[0].lat,
-    lng: PRESETS[0].lng,
-    label: PRESETS[0].name,
-    presetId: PRESETS[0].id,
-  });
-  const [snowfall, setSnowfall] = useState(25);
-  const [flySeq, setFlySeq] = useState(0);
-
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [lastUpdated, setLastUpdated] = useState(null);
-  const [retrySeq, setRetrySeq] = useState(0);
-  // Point selections run immediately; slider changes are debounced 300 ms.
-  const immediateRef = useRef(true);
-
-  // ---- load the mapped hubs; keep retrying while the backend wakes up ------
-  const metaAttemptsRef = useRef(0);
-  useEffect(() => {
-    let cancelled = false;
-    let retryTimer = null;
-    (async () => {
-      try {
-        const res = await fetch(`${API_URL}/meta`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (cancelled) return;
-        metaAttemptsRef.current = 0;
-        setHubs(Array.isArray(data.hubs) ? data.hubs : []);
-        setMetaError(null);
-      } catch (e) {
-        if (cancelled) return;
-        // A cold serverless function refuses the first requests; keep trying
-        // for about a minute before giving up.
-        if (metaAttemptsRef.current < 20) {
-          metaAttemptsRef.current += 1;
-          setMetaError(
-            `Waiting for the backend at ${API_URL} to respond (${e.message || "network error"}). Retrying automatically…`
-          );
-          retryTimer = window.setTimeout(() => setMetaSeq((s) => s + 1), 3000);
-        } else {
-          setMetaError(
-            `Could not load the mapped hubs from ${API_URL} (${e.message || "network error"}). Check that the backend is running and VITE_API_URL is correct.`
-          );
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-      if (retryTimer) window.clearTimeout(retryTimer);
-    };
-  }, [metaSeq]);
-
-  // ---- run the simulation, debounced 300 ms after the last slider change --
-  const netFailuresRef = useRef(0);
-  const reqSeqRef = useRef(0);
-  useEffect(() => {
-    const delay = immediateRef.current ? 0 : 300;
-    immediateRef.current = false;
-    const controller = new AbortController();
-    let retryTimer = null;
-    const mySeq = ++reqSeqRef.current;
-    const timer = window.setTimeout(async () => {
-      setLoading(true);
-      setError(null);
-      const body = {
-        lat: point.lat,
-        lng: point.lng,
-        snowfall_cm: Number(snowfall),
-      };
-      try {
-        const res = await fetch(`${API_URL}/simulate`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          signal: controller.signal,
-        });
-        let data = null;
-        try {
-          data = await res.json();
-        } catch {
-          /* non-JSON error body */
-        }
-        if (!res.ok) throw new Error(extractError(data, res.status));
-        // Ignore a response that belongs to a superseded request.
-        if (mySeq !== reqSeqRef.current) return;
-        netFailuresRef.current = 0;
-        setResult(data);
-        setLastUpdated(new Date());
-        setLoading(false);
-      } catch (e) {
-        if (e.name === "AbortError") return;
-        if (mySeq !== reqSeqRef.current) return;
-        // fetch() throws TypeError when the server cannot be reached at all
-        // (still starting, or a cold serverless function waking up). Retry
-        // automatically for about a minute before showing a manual Retry button.
-        if (e instanceof TypeError && netFailuresRef.current < 20) {
-          netFailuresRef.current += 1;
-          setError(
-            `Backend not reachable at ${API_URL} (${e.message || "network error"}). Retrying automatically…`
-          );
-          setLoading(true);
-          retryTimer = window.setTimeout(() => {
-            immediateRef.current = true;
-            setRetrySeq((s) => s + 1);
-          }, 2500);
-          return;
-        }
-        setError(e.message || "Request failed. Is the backend running?");
-        setLoading(false);
-      }
-    }, delay);
-    return () => {
-      window.clearTimeout(timer);
-      if (retryTimer) window.clearTimeout(retryTimer);
-      controller.abort();
-    };
-  }, [point, snowfall, retrySeq]);
-
-  const pickPoint = useCallback((lat, lng) => {
-    immediateRef.current = true;
-    setPoint({
-      lat: Number(lat.toFixed(6)),
-      lng: Number(lng.toFixed(6)),
-      label: "Custom point",
-      presetId: null,
-    });
+  // Create dedicated panes before any tile layer mounts so snow sits above the
+  // imagery, road names stay readable, and the route draws above both.
+  const handleMapRef = useCallback((m) => {
+    if (!m) return;
+    if (!m.getPane("snowground")) {
+      const p = m.createPane("snowground");
+      p.style.zIndex = "350";
+      p.style.pointerEvents = "none";
+    }
+    if (!m.getPane("refroads")) {
+      const p = m.createPane("refroads");
+      p.style.zIndex = "390";
+      p.style.pointerEvents = "none";
+    }
+    setMap(m);
   }, []);
-
-  const selectPreset = (p) => {
-    immediateRef.current = true;
-    setPoint({ lat: p.lat, lng: p.lng, label: p.name, presetId: p.id });
-    setFlySeq((s) => s + 1);
-  };
-
-  const retry = () => {
-    netFailuresRef.current = 0;
-    immediateRef.current = true;
-    setRetrySeq((s) => s + 1);
-  };
-
-  const retryMeta = () => {
-    metaAttemptsRef.current = 0;
-    setMetaSeq((s) => s + 1);
-  };
 
   const shownResult = error ? null : result;
   const assignedHub = shownResult?.nearest_hub || null;
@@ -381,15 +356,26 @@ export default function App() {
   // ---- snow-on-map visuals --------------------------------------------------
   const t = Math.max(0, Math.min(1, snowfall / 100));
   const extreme = snowfall >= 100;
-  const mapFilter = `saturate(${(0.7 - t * 0.38).toFixed(2)}) brightness(${(1 + t * 0.03).toFixed(2)}) contrast(${(1 - t * 0.07).toFixed(2)}) sepia(${(0.1 + t * 0.12).toFixed(2)}) hue-rotate(${Math.round(172 + t * 16)}deg)`;
+  const snowlineM = forecast?.available ? forecast.snowline_m : null;
+  const snowPossible = forecast?.available ? Boolean(forecast.snow_possible) : null;
+  // Esri's winter imagery over the bowl is dark; lift it slightly in clear
+  // conditions so the satellite base reads, and let snow mute it back down.
+  const mapFilter = `saturate(${(1.08 - t * 0.46).toFixed(2)}) brightness(${(1.2 - t * 0.21).toFixed(2)}) contrast(${(1.03 - t * 0.06).toFixed(2)})`;
+  const groundOpacity = t <= 0 ? 0 : Math.min(0.92, 0.08 + t * 0.72 + (extreme ? 0.12 : 0));
+
+  // Accumulation only where the terrain is above the forecast snowline.
+  const overlayUrl = useMemo(
+    () => (snowPossible === true ? snowOverlayUrl(grid, snowlineM) : null),
+    [grid, snowlineM, snowPossible]
+  );
 
   return (
-    <div className="relative min-h-full w-full overflow-x-hidden bg-[#0e1113] font-sans text-ink lg:h-full lg:overflow-hidden">
+    <main className="relative min-h-0 flex-1">
       {/* ============================== MAP ============================== */}
       <div className="relative z-0 h-[48svh] min-h-[320px] w-full overflow-hidden bg-[#0e1216] lg:absolute lg:inset-0 lg:h-full lg:min-h-0">
         <div className="h-full w-full transition-[filter] duration-500" style={{ filter: mapFilter }}>
           <MapContainer
-            ref={setMap}
+            ref={handleMapRef}
             center={MAP_CENTRE}
             zoom={14}
             minZoom={11}
@@ -398,9 +384,27 @@ export default function App() {
             maxBoundsViscosity={0.85}
             zoomControl={false}
             attributionControl={false}
-            className="map-tinted h-full w-full"
+            className="map-sat h-full w-full"
           >
-            <TileLayer url={BASE_TILES} maxZoom={19} detectRetina={false} />
+            <TileLayer url={SATELLITE_TILES} maxZoom={18} maxNativeZoom={18} detectRetina={false} />
+            {overlayUrl && (
+              <ImageOverlay
+                url={overlayUrl}
+                bounds={gridBounds(grid)}
+                opacity={groundOpacity}
+                pane="snowground"
+                interactive={false}
+                zIndex={10}
+              />
+            )}
+            <TileLayer
+              pane="refroads"
+              url={ROAD_OVERLAY_TILES}
+              maxZoom={18}
+              maxNativeZoom={18}
+              opacity={0.92}
+              detectRetina={false}
+            />
             <ClickCatcher onPick={pickPoint} />
             <MapFly target={point} seq={flySeq} />
             <HubLayer hubs={hubs} assigned={assignedHub} onSimulate={pickPoint} />
@@ -414,14 +418,21 @@ export default function App() {
             </Marker>
           </MapContainer>
         </div>
-        <SnowLayer snowfall={snowfall} />
+        <SnowLayer
+          snowfall={snowfall}
+          snowlineM={snowlineM}
+          grid={grid}
+          snowPossible={snowPossible}
+          map={map}
+        />
+        <MapLegend snowlineM={snowlineM} snowPossible={snowPossible} result={shownResult} />
         <MapControls map={map} point={point} />
       </div>
 
       {/* ============================== COLUMNS ============================== */}
       <div className="relative z-[1000] mx-auto flex w-full max-w-[1700px] flex-col gap-3 p-3 sm:gap-3.5 sm:p-4 lg:pointer-events-none lg:absolute lg:inset-0 lg:max-w-none lg:flex-row lg:items-start lg:justify-between lg:gap-5 lg:p-4">
         {/* ---------- LEFT · CONTROLS ---------- */}
-        <aside className="thin-scroll pointer-events-auto flex w-full flex-col gap-3 sm:gap-3.5 lg:max-h-[calc(100vh-32px)] lg:w-[328px] lg:shrink-0 lg:overflow-y-auto lg:pb-1 lg:pr-1">
+        <aside className="thin-scroll pointer-events-auto flex w-full flex-col gap-3 sm:gap-3.5 lg:max-h-[calc(100%-0px)] lg:w-[328px] lg:shrink-0 lg:overflow-y-auto lg:pb-1 lg:pr-1">
           <header className="sheet px-4 py-4 sm:px-5 sm:py-5">
             <p className="font-mono text-[8.5px] font-medium uppercase tracking-[0.2em] text-signal">
               Gulmarg · Baramulla · Jammu &amp; Kashmir
@@ -558,20 +569,26 @@ export default function App() {
             </button>
             {extreme ? (
               <p className="mt-3 border-l-2 border-signal bg-signal-soft/70 px-3 py-2 text-[11px] leading-snug text-signal-dark">
-                Extreme depth: the blizzard and whiteout are now on the map, and the model treats
-                every road class as overwhelmed.
+                Extreme depth: the model treats every road class as overwhelmed. The blizzard on the
+                map is on the ground above the forecast snowline only.
               </p>
             ) : (
               <p className="mt-3 text-[10.5px] leading-relaxed text-ink-mute">
                 Lying snow on the ground — the number the road-closure and response model reacts to.
-                Drag to 100 cm to see the whiteout.
+                The snowfall animation only covers ground above the forecast snowline, so it stays
+                off the valley floor when the snowline is high.
+              </p>
+            )}
+            {forecastError && (
+              <p className="mt-2 border-l-2 border-ochre bg-paper-dark/60 px-2.5 py-1.5 text-[10px] leading-snug text-ink-soft">
+                {forecastError}
               </p>
             )}
           </section>
         </aside>
 
         {/* ---------- RIGHT · TELEMETRY ---------- */}
-        <aside className="thin-scroll pointer-events-auto flex w-full flex-col gap-3 sm:gap-3.5 lg:max-h-[calc(100vh-32px)] lg:w-[398px] lg:shrink-0 lg:overflow-y-auto lg:pb-1 lg:pl-1">
+        <aside className="thin-scroll pointer-events-auto flex w-full flex-col gap-3 sm:gap-3.5 lg:max-h-[calc(100%-0px)] lg:w-[398px] lg:shrink-0 lg:overflow-y-auto lg:pb-1 lg:pl-1">
           {metaError && (
             <div className="pointer-events-auto border border-signal bg-paper px-4 py-3 text-[11.5px] leading-snug text-ink shadow-sheet">
               <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-signal">
@@ -617,11 +634,302 @@ export default function App() {
             </div>
           )}
 
-          {shownResult && (
-            <Telemetry result={shownResult} loading={loading} lastUpdated={lastUpdated} />
-          )}
+          {shownResult && <Telemetry result={shownResult} loading={loading} lastUpdated={lastUpdated} />}
         </aside>
       </div>
+    </main>
+  );
+}
+
+/* ====================================================================== */
+/*  APP                                                                   */
+/* ====================================================================== */
+
+export default function App() {
+  const [view, setView] = useState(readView);
+
+  // ---- view navigation (hash keeps deep links and the back button working) --
+  useEffect(() => {
+    const onHash = () => setView(readView());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  const navigate = useCallback((next) => {
+    const id = VIEW_IDS.includes(next) ? next : "overview";
+    setView(id);
+    const hash = id === "overview" ? "" : `#${id}`;
+    if (window.location.hash !== hash) {
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash}`);
+    }
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  // ---- backend metadata (hubs, graph, storm lab specs) ----------------------
+  const [meta, setMeta] = useState(null);
+  const [metaError, setMetaError] = useState(null);
+  const [metaSeq, setMetaSeq] = useState(0);
+  const [point, setPoint] = useState({
+    lat: PRESETS[0].lat,
+    lng: PRESETS[0].lng,
+    label: PRESETS[0].name,
+    presetId: PRESETS[0].id,
+  });
+  const [snowfall, setSnowfall] = useState(25);
+  const [flySeq, setFlySeq] = useState(0);
+
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [retrySeq, setRetrySeq] = useState(0);
+  // Point selections run immediately; slider changes are debounced 300 ms.
+  const immediateRef = useRef(true);
+
+  // ---- cached forecast + terrain grid (snowline gating & forecast view) -----
+  const [forecast, setForecast] = useState(null);
+  const [grid, setGrid] = useState(null);
+  const [forecastError, setForecastError] = useState(null);
+  const [forecastSeq, setForecastSeq] = useState(0);
+  const forecastAttemptsRef = useRef(0);
+
+  // ---- load metadata; keep retrying while the backend wakes up --------------
+  const metaAttemptsRef = useRef(0);
+  useEffect(() => {
+    let cancelled = false;
+    let retryTimer = null;
+    (async () => {
+      try {
+        const res = await fetch(`${API_URL}/meta`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (cancelled) return;
+        metaAttemptsRef.current = 0;
+        setMeta(data);
+        setMetaError(null);
+      } catch (e) {
+        if (cancelled) return;
+        // A cold serverless function refuses the first requests; keep trying
+        // for about a minute before giving up.
+        if (metaAttemptsRef.current < 20) {
+          metaAttemptsRef.current += 1;
+          setMetaError(
+            `Waiting for the backend at ${API_URL} to respond (${e.message || "network error"}). Retrying automatically…`
+          );
+          retryTimer = window.setTimeout(() => setMetaSeq((s) => s + 1), 3000);
+        } else {
+          setMetaError(
+            `Could not load the mapped hubs from ${API_URL} (${e.message || "network error"}). Check that the backend is running and VITE_API_URL is correct.`
+          );
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (retryTimer) window.clearTimeout(retryTimer);
+    };
+  }, [metaSeq]);
+
+  // ---- load the cached forecast and elevation grid --------------------------
+  useEffect(() => {
+    let cancelled = false;
+    let retryTimer = null;
+    (async () => {
+      try {
+        const [fRes, gRes] = await Promise.all([
+          fetch(`${API_URL}/forecast`),
+          fetch(`${API_URL}/terrain-grid`),
+        ]);
+        if (!fRes.ok) throw new Error(`forecast HTTP ${fRes.status}`);
+        if (!gRes.ok) throw new Error(`terrain grid HTTP ${gRes.status}`);
+        const [f, g] = await Promise.all([fRes.json(), gRes.json()]);
+        if (cancelled) return;
+        forecastAttemptsRef.current = 0;
+        setForecast(f);
+        setGrid(g);
+        setForecastError(null);
+      } catch (e) {
+        if (cancelled) return;
+        if (forecastAttemptsRef.current < 20) {
+          forecastAttemptsRef.current += 1;
+          setForecastError(
+            `Waiting for the forecast snapshot from ${API_URL} (${e.message || "network error"}). Retrying automatically…`
+          );
+          retryTimer = window.setTimeout(() => setForecastSeq((s) => s + 1), 3000);
+        } else {
+          setForecastError(
+            `Could not load the forecast snapshot from ${API_URL} (${e.message || "network error"}). The snow layer stays hidden until it loads.`
+          );
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (retryTimer) window.clearTimeout(retryTimer);
+    };
+  }, [forecastSeq]);
+
+  const retryForecast = useCallback(() => {
+    forecastAttemptsRef.current = 0;
+    setForecastSeq((s) => s + 1);
+  }, []);
+
+  // ---- run the simulation, debounced 300 ms after the last slider change ---
+  const netFailuresRef = useRef(0);
+  const reqSeqRef = useRef(0);
+  useEffect(() => {
+    const delay = immediateRef.current ? 0 : 300;
+    immediateRef.current = false;
+    const controller = new AbortController();
+    let retryTimer = null;
+    const mySeq = ++reqSeqRef.current;
+    const timer = window.setTimeout(async () => {
+      setLoading(true);
+      setError(null);
+      const body = {
+        lat: point.lat,
+        lng: point.lng,
+        snowfall_cm: Number(snowfall),
+      };
+      try {
+        const res = await fetch(`${API_URL}/simulate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        });
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {
+          /* non-JSON error body */
+        }
+        if (!res.ok) throw new Error(extractError(data, res.status));
+        // Ignore a response that belongs to a superseded request.
+        if (mySeq !== reqSeqRef.current) return;
+        netFailuresRef.current = 0;
+        setResult(data);
+        setLastUpdated(new Date());
+        setLoading(false);
+      } catch (e) {
+        if (e.name === "AbortError") return;
+        if (mySeq !== reqSeqRef.current) return;
+        // fetch() throws TypeError when the server cannot be reached at all
+        // (still starting, or a cold serverless function waking up). Retry
+        // automatically for about a minute before showing a manual Retry button.
+        if (e instanceof TypeError && netFailuresRef.current < 20) {
+          netFailuresRef.current += 1;
+          setError(
+            `Backend not reachable at ${API_URL} (${e.message || "network error"}). Retrying automatically…`
+          );
+          setLoading(true);
+          retryTimer = window.setTimeout(() => {
+            immediateRef.current = true;
+            setRetrySeq((s) => s + 1);
+          }, 2500);
+          return;
+        }
+        setError(e.message || "Request failed. Is the backend running?");
+        setLoading(false);
+      }
+    }, delay);
+    return () => {
+      window.clearTimeout(timer);
+      if (retryTimer) window.clearTimeout(retryTimer);
+      controller.abort();
+    };
+  }, [point, snowfall, retrySeq]);
+
+  const pickPoint = useCallback((lat, lng) => {
+    immediateRef.current = true;
+    setPoint({
+      lat: Number(lat.toFixed(6)),
+      lng: Number(lng.toFixed(6)),
+      label: "Custom point",
+      presetId: null,
+    });
+  }, []);
+
+  const selectPreset = useCallback((p) => {
+    immediateRef.current = true;
+    setPoint({ lat: p.lat, lng: p.lng, label: p.name, presetId: p.id });
+    setFlySeq((s) => s + 1);
+  }, []);
+
+  const retry = useCallback(() => {
+    netFailuresRef.current = 0;
+    immediateRef.current = true;
+    setRetrySeq((s) => s + 1);
+  }, []);
+
+  const retryMeta = useCallback(() => {
+    metaAttemptsRef.current = 0;
+    setMetaSeq((s) => s + 1);
+  }, []);
+
+  // Snow Lab -> Overview: the surrogate's predicted fresh snow becomes the
+  // lying-snow slider value (the slider tops out at 100 cm).
+  const applyFromLab = useCallback(
+    (cm) => {
+      const v = Math.max(0, Math.min(100, Math.round(Number(cm) || 0)));
+      immediateRef.current = false;
+      setSnowfall(v);
+      navigate("overview");
+    },
+    [navigate]
+  );
+
+  const hubs = useMemo(() => (Array.isArray(meta?.hubs) ? meta.hubs : []), [meta]);
+
+  return (
+    <div className="relative flex min-h-full w-full flex-col overflow-x-hidden bg-[#0e1113] font-sans text-ink lg:h-full lg:overflow-hidden">
+      <TopNav view={view} onNavigate={navigate} />
+
+      {view === "overview" && (
+        <Overview
+          point={point}
+          snowfall={snowfall}
+          setSnowfall={setSnowfall}
+          pickPoint={pickPoint}
+          selectPreset={selectPreset}
+          result={result}
+          loading={loading}
+          error={error}
+          retry={retry}
+          lastUpdated={lastUpdated}
+          hubs={hubs}
+          metaError={metaError}
+          retryMeta={retryMeta}
+          forecast={forecast}
+          forecastError={forecastError}
+          grid={grid}
+          flySeq={flySeq}
+        />
+      )}
+
+      {view === "forecast" && (
+        <main className="min-h-0 flex-1">
+          <ForecastView forecast={forecast} error={forecastError} onRetry={retryForecast} />
+        </main>
+      )}
+
+      {view === "lab" && (
+        <main className="min-h-0 flex-1">
+          <SnowLabView
+            meta={meta}
+            metaError={metaError}
+            onRetryMeta={retryMeta}
+            point={point}
+            onApplyToMap={applyFromLab}
+          />
+        </main>
+      )}
+
+      {view === "data" && (
+        <main className="min-h-0 flex-1">
+          <DataView meta={meta} metaError={metaError} onRetryMeta={retryMeta} forecast={forecast} />
+        </main>
+      )}
     </div>
   );
 }

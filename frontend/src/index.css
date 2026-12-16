@@ -32,13 +32,16 @@ body,
   font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   outline: none;
 }
-/* OpenStreetMap's standard tiles turned into a muted, ink-dark base so the
-   map reads as one designed surface rather than a default bright tile layer. */
-.map-tinted .leaflet-tile-pane {
-  filter: grayscale(1) invert(1) brightness(0.82) contrast(0.9) sepia(0.22) hue-rotate(168deg) saturate(1.15);
-}
-.map-tinted .leaflet-tile-loaded {
+/* Satellite base map: Esri World Imagery tiles fading in as they load. The
+   snow overlay and falling flakes are drawn on top as separate layers. */
+.map-sat .leaflet-tile-loaded {
   transition: opacity 0.35s ease;
+}
+/* Base imagery tiles are opaque JPEGs: hide Leaflet's grey placeholder while
+   they load. Scoped to the tile pane only — the transparent road-name PNG
+   tiles sit in their own pane above the imagery and must stay transparent. */
+.map-sat .leaflet-tile-pane .leaflet-tile {
+  background: #0e1216;
 }
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
@@ -85,6 +88,12 @@ body,
 }
 
 /* ---------- Dispatch route ---------- */
+.route-glow,
+.route-foot,
+.route-approach {
+  /* Decorative lines: let clicks and drags fall through to the map. */
+  pointer-events: none;
+}
 .route-glow {
   filter: drop-shadow(0 0 5px rgba(124, 196, 221, 0.75));
   animation: route-dash 1.1s linear infinite;
@@ -92,6 +101,9 @@ body,
 .route-foot {
   filter: drop-shadow(0 0 4px rgba(230, 179, 74, 0.7));
   animation: route-dash-foot 1.7s linear infinite;
+}
+.route-approach {
+  filter: drop-shadow(0 0 3px rgba(240, 196, 107, 0.65));
 }
 @keyframes route-dash {
   to {
@@ -145,18 +157,12 @@ body,
 }
 
 /* ---------- Snow overlay ---------- */
-.snow-veil {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(120% 92% at 50% 40%, rgba(216, 232, 242, 0.5) 0%, rgba(198, 221, 235, 0.95) 100%);
-  transition: opacity 0.45s ease;
-}
 .snow-frost {
   position: absolute;
   inset: 0;
   background:
-    repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.07) 0 2px, rgba(255, 255, 255, 0) 2px 11px),
-    radial-gradient(115% 96% at 50% 46%, rgba(255, 255, 255, 0) 34%, rgba(228, 239, 246, 0.58) 72%, rgba(246, 250, 252, 0.96) 100%);
+    repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.04) 0 2px, rgba(255, 255, 255, 0) 2px 12px),
+    radial-gradient(115% 96% at 50% 46%, rgba(255, 255, 255, 0) 34%, rgba(228, 239, 246, 0.5) 72%, rgba(246, 250, 252, 0.88) 100%);
   transition: opacity 0.5s ease;
 }
 .snow-stamp {
@@ -274,9 +280,11 @@ input[type="range"].depth-slider:focus-visible::-webkit-slider-thumb {
 @media (prefers-reduced-motion: reduce) {
   .route-glow,
   .route-foot,
+  .route-approach,
   .pin-mark,
   .hub-ring,
-  .snow-stamp {
+  .snow-stamp,
+  .load-bar {
     animation: none !important;
   }
 }

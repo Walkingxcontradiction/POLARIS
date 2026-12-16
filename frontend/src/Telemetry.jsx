@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { RISK_LABEL, etaModeLine, fmtEta, hubColor, titleCase } from "./ui";
+import { RISK_LABEL, etaModeLine, fmtDistance, fmtEta, hubColor, titleCase } from "./ui";
 
 const TABS = [
   { id: "clear", n: "01", label: "Clear weather" },
@@ -8,6 +8,22 @@ const TABS = [
 ];
 
 const cmLabel = (v) => `${Number.isInteger(Number(v)) ? Number(v) : Number(v).toFixed(1)} cm`;
+
+/** Short, accurate label for the road status of the clicked pin. */
+function statusLabel(status) {
+  switch (status) {
+    case "off_road":
+      return "Off the road network";
+    case "closed_to_vehicles":
+      return "Road class shut";
+    case "slowed":
+      return "Slowed by snow";
+    case "clear":
+      return "Clear";
+    default:
+      return titleCase(status);
+  }
+}
 
 function RiskTag({ risk }) {
   const styles =
@@ -59,6 +75,12 @@ function ClearTab({ result }) {
       <p className="mt-3 max-w-[38ch] text-[13px] leading-relaxed text-ink-soft">
         Response time on open roads with no snow effect — the baseline before the storm.
       </p>
+      {rs.approach_km > 0 && (
+        <p className="mt-1.5 text-[11px] leading-snug text-ink-mute">
+          Includes a {fmtDistance(rs.off_road_distance_m)} walked approach from the mapped road to the
+          pin.
+        </p>
+      )}
       <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-ink/15 pt-3">
         <div>
           <dt className="kicker text-[8.5px]">Unit</dt>
@@ -87,9 +109,13 @@ function StormTab({ result, risk }) {
   const snow = fmtEta(result.snow_eta_min);
   const ci = result.citizen_impact || {};
   const cond = result.conditions || {};
+  const rs = result.route_summary || {};
   const mult = result.delay_multiplier;
   const delay = result.delay_min;
-  const vehicleLegs = result.snow_vehicle_eta_min != null && result.eta_mode !== "vehicle";
+  const veh = Number(rs.vehicle_km) || 0;
+  const walkClosed = Number(rs.walk_closed_km) || 0;
+  const approachKm = Number(rs.approach_km) || 0;
+  const hasBreakdown = veh > 0 || walkClosed > 0 || approachKm > 0;
   return (
     <div>
       <div className="flex items-start justify-between gap-3">
@@ -107,11 +133,20 @@ function StormTab({ result, risk }) {
           Regime <span className="text-ink">{cond.regime}</span>
         </span>
         <span>
-          Status <span className="text-ink">{titleCase(ci.road_status)}</span>
+          Status <span className="text-ink">{statusLabel(ci.road_status)}</span>
         </span>
-        {vehicleLegs && (
+        {hasBreakdown && (
           <span>
-            Vehicle legs <span className="text-ink">{Number(result.snow_vehicle_eta_min).toFixed(1)} min</span>
+            Legs{" "}
+            <span className="text-ink">
+              {[
+                veh > 0 ? `${veh.toFixed(1)} km driven` : null,
+                walkClosed > 0 ? `${walkClosed.toFixed(1)} km walked` : null,
+                approachKm > 0 ? `${Math.round(Number(rs.off_road_distance_m) || approachKm * 1000)} m approach` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
           </span>
         )}
       </div>
@@ -152,9 +187,13 @@ function StormTab({ result, risk }) {
 function DispatchTab({ result }) {
   const hub = result.nearest_hub;
   const off = result.off_road_details;
+  const rs = result.route_summary || {};
   if (!hub) return null;
   const color = hubColor(hub.type);
   const extreme = Number(result.request.snowfall_cm) >= 100;
+  const veh = Number(rs.vehicle_km) || 0;
+  const walkClosed = Number(rs.walk_closed_km) || 0;
+  const approachM = Number(rs.approach_km) > 0 ? Number(rs.off_road_distance_m) || Number(rs.approach_km) * 1000 : 0;
   return (
     <div>
       <p className="kicker">Emergency service · who responds</p>
@@ -197,6 +236,39 @@ function DispatchTab({ result }) {
           The fastest mapped responder here is a police post. It is not a medical facility and is
           not modelled as providing medical care.
         </p>
+      )}
+
+      {(veh > 0 || walkClosed > 0 || approachM > 0 || !result.off_road_rescue) && (
+        <div className="mt-4 border-t border-ink/15 pt-3">
+          <h3 className="kicker">How the route runs</h3>
+          <dl className="mt-2 grid grid-cols-3 gap-x-4 gap-y-2">
+            <div>
+              <dt className="kicker text-[8.5px]">Driven</dt>
+              <dd className="mt-0.5 font-mono text-[12px] text-ink">{veh > 0 ? `${veh.toFixed(1)} km` : "—"}</dd>
+            </div>
+            <div>
+              <dt className="kicker text-[8.5px]">Walked on shut road</dt>
+              <dd className="mt-0.5 font-mono text-[12px] text-ink">
+                {walkClosed > 0 ? `${walkClosed.toFixed(1)} km` : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="kicker text-[8.5px]">{result.off_road_rescue ? "Foot approach" : "Approach from road"}</dt>
+              <dd className="mt-0.5 font-mono text-[12px] text-ink">
+                {approachM > 0 ? fmtDistance(approachM) : "—"}
+              </dd>
+            </div>
+          </dl>
+          {!result.off_road_rescue && (
+            <p className="mt-2.5 text-[11.5px] leading-snug text-ink-soft">
+              {approachM > 0
+                ? `The pin is beside the mapped road and is not off-road.${walkClosed > 0 && veh === 0 ? " At this depth the mapped road itself is modelled as closed, so that stretch is walked too." : ""} Because it is ${fmtDistance(approachM)} from the road line — driveways and building entrances are not in OpenStreetMap — that last hop is walked at 3 km/h and counted in the ETA.`
+                : walkClosed > 0 && veh === 0
+                  ? "The pin sits on the mapped road; at this depth that road is modelled as closed, so the route is walked."
+                  : "The pin sits on the mapped road, so no approach walk is added."}
+            </p>
+          )}
+        </div>
       )}
 
       {result.off_road_rescue && off && (
@@ -308,8 +380,9 @@ export default function Telemetry({ result, loading, lastUpdated }) {
       </div>
       <div className="border-t border-ink/15 px-4 py-2.5 text-[10px] leading-snug text-ink-mute sm:px-5">
         {result.disclaimer}
-        <p className="mt-1 font-mono text-[8.5px] uppercase tracking-[0.12em] text-ink-mute/80">
-          Map data © OpenStreetMap contributors · ODbL
+        <p className="mt-1 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.1em] text-ink-mute/80">
+          Imagery © Esri, Maxar, Earthstar Geographics · Roads © Esri, HERE, Garmin · Map data ©
+          OpenStreetMap contributors (ODbL)
         </p>
       </div>
     </section>

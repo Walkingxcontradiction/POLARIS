@@ -1,0 +1,568 @@
+import { useEffect, useMemo, useState } from "react";
+import { postJson } from "../api.js";
+import { RISK_LABEL, etaModeLine } from "../ui.js";
+
+/** Targets the surrogate predicts that are worth showing, in display order. */
+const TARGETS = [
+  { key: "loading_snow_cm", label: "Fresh snow, heaviest 24 h", unit: "cm", primary: true },
+  { key: "valley_snow_cm", label: "Snow at the valley floor", unit: "cm · period total" },
+  { key: "valley_rain_mm", label: "Rain at the valley floor", unit: "mm" },
+  { key: "median_effective_min", label: "Median journey to care", unit: "min" },
+  { key: "p90_effective_min", label: "Slowest tenth, journey to care", unit: "min" },
+  { key: "n_over_2h", label: "Settlements over 2 h from care", unit: "of 132", count: true },
+  { key: "n_losing_access", label: "Settlements losing vehicle access", unit: "of 132", count: true },
+];
+
+/** Short, key-specific number formatting for the five levers. */
+function fmtValue(key, v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "—";
+  const signed = (d) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(d)}`;
+  switch (key) {
+    case "precip_multiplier":
+      return `${n.toFixed(2)}×`;
+    case "temperature_offset_c":
+      return `${signed(1)} °C`;
+    case "humidity_offset_pct":
+      return `${signed(0)} %`;
+    case "duration_multiplier":
+      return `${n.toFixed(2)}×`;
+    case "orographic_gradient_pct_per_km":
+      return `${n.toFixed(0)} %`;
+    default:
+      return String(n);
+  }
+}
+
+function unitNote(key) {
+  switch (key) {
+    case "precip_multiplier":
+      return "forecast precipitation";
+    case "temperature_offset_c":
+      return "from forecast";
+    case "humidity_offset_pct":
+      return "from forecast";
+    case "duration_multiplier":
+      return "of forecast window";
+    case "orographic_gradient_pct_per_km":
+      return "per km of elevation";
+    default:
+      return "";
+  }
+}
+
+function Lever({ name, spec, value, onChange }) {
+  const id = `lever-${name}`;
+  const min = Number(spec.min);
+  const max = Number(spec.max);
+  const step = Number(spec.step) || 1;
+  const dec = step < 1 ? (String(step).split(".")[1] || "").length : 0;
+  const pct = Math.max(0, Math.min(100, ((Number(value) - min) / (max - min)) * 100));
+  const changed = Math.abs(Number(value) - Number(spec.default)) > 1e-9;
+  return (
+    <div className="border-t border-ink/12 pt-3.5 first:border-t-0 first:pt-0">
+      <div className="flex items-baseline justify-between gap-3">
+        <label htmlFor={id} className="flex items-center gap-1.5 text-[12.5px] font-semibold leading-tight text-ink">
+          {changed && <span className="inline-block h-1.5 w-1.5 rounded-full bg-signal" aria-hidden="true" />}
+          {spec.label}
+        </label>
+        <span className="shrink-0 whitespace-nowrap font-mono text-[11px] font-medium text-ink">
+          {fmtValue(name, value)}
+          <span className="ml-1 text-[9px] font-normal uppercase tracking-[0.08em] text-ink-mute">
+            {unitNote(name)}
+          </span>
+        </span>
+      </div>
+      <input
+        id={id}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="depth-slider mt-1.5"
+        style={{ "--pct": `${pct}%`, "--fill": changed ? "#1f6a85" : "#16191c" }}
+        aria-label={`${spec.label} (${spec.unit})`}
+        aria-valuetext={`${fmtValue(name, value)} ${unitNote(name)}`}
+      />
+      <div className="mt-0.5 flex justify-between font-mono text-[8.5px] text-ink-mute" aria-hidden="true">
+        <span>{fmtValue(name, min)}</span>
+        <span>forecast as issued: {fmtValue(name, spec.default)}</span>
+        <span>{fmtValue(name, max)}</span>
+      </div>
+      <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-mute">{spec.help}</p>
+      <span className="sr-only">{`step ${step.toFixed(dec)}`}</span>
+    </div>
+  );
+}
+
+function OutcomeCard({ target, value, r2 }) {
+  const shown =
+    value == null || !Number.isFinite(Number(value))
+      ? "—"
+      : target.count
+        ? `${Math.round(Number(value))}`
+        : Number(value).toFixed(target.primary ? 1 : 1);
+  return (
+    <div className="flex min-h-[92px] flex-col justify-between border border-ink/15 bg-paper-light/70 px-3 py-2.5">
+      <p className="font-mono text-[8.5px] font-medium uppercase leading-snug tracking-[0.13em] text-ink-mute">
+        {target.label}
+      </p>
+      <div className="mt-2 flex items-baseline gap-1.5">
+        <span className="font-display text-[30px] font-semibold leading-none tracking-[-0.02em] text-ink">
+          {shown}
+        </span>
+        <span className="font-mono text-[9px] font-medium uppercase tracking-[0.1em] text-ink-mute">{target.unit}</span>
+      </div>
+      <p className="mt-1.5 font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute/80">
+        {r2 != null ? `held-out R² ${Number(r2).toFixed(2)}` : ""}
+        {target.count ? " · rounded" : ""}
+      </p>
+    </div>
+  );
+}
+
+function Frame({ children }) {
+  return (
+    <div className="thin-scroll h-full overflow-y-auto bg-[#0e1113]">
+      <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-3 px-3 py-4 sm:gap-4 sm:px-5 sm:py-6">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApplyToMap }) {
+  const lab = meta?.storm_lab || null;
+  const specs = lab?.param_specs || {};
+  const features = useMemo(() => (lab ? lab.features || Object.keys(specs) : []), [lab, specs]);
+  const defaults = useMemo(() => {
+    const d = {};
+    for (const k of features) d[k] = Number(specs[k]?.default ?? 0);
+    return d;
+  }, [features, specs]);
+
+  const [params, setParams] = useState(null);
+  const active = useMemo(() => {
+    const out = {};
+    for (const k of features) out[k] = Number(params?.[k] ?? defaults[k] ?? 0);
+    return out;
+  }, [params, features, defaults]);
+  const paramKey = features.map((k) => active[k]).join("|");
+  const isBaseline = features.every((k) => Math.abs(active[k] - defaults[k]) < 1e-9);
+
+  // ---- valley-wide outlook from the surrogate -----------------------------
+  const [outlook, setOutlook] = useState(null);
+  const [outlookState, setOutlookState] = useState({ loading: false, error: null });
+  const [outlookSeq, setOutlookSeq] = useState(0);
+  // ---- one point's route with the surrogate's predicted lying snow --------
+  const [route, setRoute] = useState(null);
+  const [routeState, setRouteState] = useState({ loading: false, error: null });
+  const [routeSeq, setRouteSeq] = useState(0);
+
+  useEffect(() => {
+    if (!lab) return undefined;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setOutlookState((s) => ({ ...s, loading: true, error: null }));
+      try {
+        const data = await postJson("/outlook", { storm_params: active }, controller.signal);
+        if (!data || data.available === false) {
+          throw new Error(data?.reason || "The surrogate model is not loaded on the backend.");
+        }
+        setOutlook(data);
+        setOutlookState({ loading: false, error: null });
+      } catch (e) {
+        if (e.name === "AbortError") return;
+        setOutlookState({ loading: false, error: e.message || "Outlook request failed" });
+      }
+    }, 300);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+    // paramKey captures every slider value; `active` itself is a new object each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lab, paramKey, outlookSeq]);
+
+  useEffect(() => {
+    if (!lab) return undefined;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setRouteState((s) => ({ ...s, loading: true, error: null }));
+      try {
+        // No snowfall_cm: the backend uses the surrogate's fresh-snow prediction
+        // as the lying snow for this point.
+        const data = await postJson(
+          "/simulate",
+          { lat: point.lat, lng: point.lng, storm_params: active },
+          controller.signal
+        );
+        setRoute(data);
+        setRouteState({ loading: false, error: null });
+      } catch (e) {
+        if (e.name === "AbortError") return;
+        setRouteState({ loading: false, error: e.message || "Route request failed" });
+      }
+    }, 300);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lab, point.lat, point.lng, paramKey, routeSeq]);
+
+  if (metaError) {
+    return (
+      <Frame>
+        <section className="sheet p-5">
+          <p className="kicker text-signal">Snow Lab unavailable</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">{metaError}</p>
+          <button
+            type="button"
+            onClick={onRetryMeta}
+            className="mt-3 border border-ink bg-ink px-3 py-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
+          >
+            Retry
+          </button>
+        </section>
+      </Frame>
+    );
+  }
+  if (!lab) {
+    return (
+      <Frame>
+        <section className="sheet p-5">
+          <p className="kicker">Snow Lab</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
+            Waiting for the model metadata from the backend…
+          </p>
+          <div className="mt-3 h-[2px] w-full overflow-hidden bg-ink/10" aria-hidden="true">
+            <div className="load-bar" />
+          </div>
+        </section>
+      </Frame>
+    );
+  }
+
+  const model = outlook?.model || lab.surrogate || {};
+  const metrics = lab.surrogate?.metrics || {};
+  const pred = outlook?.prediction || null;
+  const meanR2 = model.mean_heldout_r2 != null ? Number(model.mean_heldout_r2) : null;
+  const busy = outlookState.loading || routeState.loading;
+  const applyCm = pred ? Math.max(0, Math.min(100, Math.round(pred.loading_snow_cm))) : null;
+
+  return (
+    <Frame>
+      {/* ---------------- header ---------------- */}
+      <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="kicker text-signal">03 — Snow Lab · AI surrogate</p>
+            <h2 className="mt-2 font-display text-[32px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[42px]">
+              Change the storm, not the map
+            </h2>
+          </div>
+          <span className="mt-1 border border-ink/25 px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-glacier-dark">
+            Model in the loop
+          </span>
+        </div>
+        <p className="mt-3 max-w-[76ch] text-[13px] leading-relaxed text-ink-soft">
+          Five levers shift the cached forecast — more precipitation, a warmer column, a longer
+          window. A fitted <strong className="font-semibold text-ink">{model.family || "gradient boosting"}</strong>{" "}
+          surrogate, trained on {model.n_samples ?? "—"} full road-network runs of GEOFF, turns them
+          into a valley-wide outlook in milliseconds. Its predicted fresh snow also becomes the lying
+          snow the road graph reacts to, here and on the Overview map.
+        </p>
+      </section>
+
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:items-start">
+        {/* ---------------- levers ---------------- */}
+        <section className="sheet px-4 py-5 sm:px-6">
+          <div className="flex items-baseline justify-between gap-3">
+            <div>
+              <p className="kicker">Storm levers</p>
+              <h3 className="mt-1 font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+                Set the storm
+              </h3>
+            </div>
+            <span
+              className={`border px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] ${
+                isBaseline ? "border-moss text-moss" : "border-glacier text-glacier-dark"
+              }`}
+            >
+              {isBaseline ? "Forecast as issued" : "Modified"}
+            </span>
+          </div>
+          <p className="mt-2 text-[11.5px] leading-relaxed text-ink-soft">
+            Sliders are relative to the cached forecast (changed levers are dotted red). Values
+            outside the trained box are not evaluated — each slider stops at the range the surrogate
+            was fitted on.
+          </p>
+          <div className="mt-4 flex flex-col gap-3.5">
+            {features.map((k) => (
+              <Lever
+                key={k}
+                name={k}
+                spec={specs[k]}
+                value={active[k]}
+                onChange={(v) => setParams({ ...active, [k]: v })}
+              />
+            ))}
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-ink/15 pt-3">
+            <button
+              type="button"
+              onClick={() => setParams(null)}
+              disabled={isBaseline}
+              className="border border-ink bg-ink px-3 py-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal disabled:cursor-not-allowed disabled:border-ink/20 disabled:bg-transparent disabled:text-ink-mute"
+            >
+              Reset to forecast as issued
+            </button>
+            <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-ink-mute">
+              {isBaseline ? "No lever moved" : `${features.filter((k) => Math.abs(active[k] - defaults[k]) > 1e-9).length} of ${features.length} levers moved`}
+            </span>
+          </div>
+        </section>
+
+        {/* ---------------- surrogate output ---------------- */}
+        <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
+          <section className="sheet relative overflow-hidden px-4 py-5 sm:px-6">
+            {outlookState.loading && (
+              <div className="absolute inset-x-0 top-0 z-10 h-[2px] overflow-hidden bg-ink/10" aria-hidden="true">
+                <div className="load-bar" />
+              </div>
+            )}
+            <div className="flex items-baseline justify-between gap-3">
+              <div>
+                <p className="kicker">What the surrogate predicts</p>
+                <h3 className="mt-1 font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+                  Valley-wide outlook
+                </h3>
+              </div>
+              <span className="flex items-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.12em] text-ink-mute">
+                <span className={`inline-block h-1.5 w-1.5 rounded-full ${busy ? "animate-pulse bg-ochre" : "bg-moss"}`} aria-hidden="true" />
+                {busy ? "Evaluating" : "Up to date"}
+              </span>
+            </div>
+
+            {/* pipeline strip: makes the AI's role explicit */}
+            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border border-ink/15 bg-paper-dark/50 px-3 py-2 font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute">
+              <span>5 levers</span>
+              <span aria-hidden="true">→</span>
+              <span>{model.family || "gradient boosting"} surrogate</span>
+              <span aria-hidden="true">→</span>
+              <span className="font-semibold text-ink">
+                {pred ? `${Number(pred.loading_snow_cm).toFixed(1)} cm fresh snow` : "…"}
+              </span>
+              <span aria-hidden="true">→</span>
+              <span>lying snow on the road graph</span>
+            </div>
+
+            {outlookState.error && !outlook && (
+              <div className="mt-4 border-l-2 border-signal bg-signal-soft/60 px-3 py-2 text-[11.5px] leading-snug text-signal-dark">
+                <p>Could not reach the surrogate: {outlookState.error}</p>
+                <button
+                  type="button"
+                  onClick={() => setOutlookSeq((s) => s + 1)}
+                  className="mt-2 border border-ink bg-ink px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {pred && (
+              <>
+                {/* primary output */}
+                <div className="mt-4 border border-ink bg-ink px-4 py-4 text-paper">
+                  <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+                    <div>
+                      <p className="font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-paper/55">
+                        Fresh snow in the heaviest 24 h
+                      </p>
+                      <div className="mt-2 flex items-end gap-2">
+                        <span className="font-display text-[66px] font-semibold leading-[0.8] tracking-[-0.035em]">
+                          {Number(pred.loading_snow_cm).toFixed(1)}
+                        </span>
+                        <span className="mb-1.5 font-mono text-[12px] font-medium uppercase tracking-[0.2em] text-paper/60">
+                          cm
+                        </span>
+                      </div>
+                    </div>
+                    <div className="max-w-[24ch] text-right">
+                      <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[0.1em] text-paper/60">
+                        {outlook.model?.family || model.family} surrogate · {outlook.model?.n_samples ?? model.n_samples} runs
+                        {meanR2 != null ? ` · mean held-out R² ${meanR2.toFixed(3)}` : ""}
+                      </p>
+                      {metrics.loading_snow_cm && (
+                        <p className="mt-1 font-mono text-[8.5px] uppercase tracking-[0.1em] text-paper/45">
+                          this target: R² {Number(metrics.loading_snow_cm.r2).toFixed(2)} · MAE {Number(metrics.loading_snow_cm.mae).toFixed(1)} cm
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-paper/15 pt-3">
+                    <p className="max-w-[44ch] text-[10.5px] leading-snug text-paper/70">
+                      This predicted depth is used as the lying snow on the road graph — for the
+                      route check below and for the Overview map.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => onApplyToMap(pred.loading_snow_cm)}
+                      className="border border-paper/80 bg-paper px-3 py-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-ink transition hover:border-signal hover:bg-signal hover:text-paper"
+                    >
+                      Show {applyCm} cm on the Overview map →
+                    </button>
+                  </div>
+                </div>
+
+                {/* other outputs */}
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {TARGETS.filter((t) => !t.primary).map((t) => (
+                    <OutcomeCard
+                      key={t.key}
+                      target={t}
+                      value={pred[t.key]}
+                      r2={metrics[t.key]?.r2}
+                    />
+                  ))}
+                </div>
+                <p className="mt-3 text-[10.5px] leading-relaxed text-ink-mute">
+                  Counts are predictions for the 132 mapped settlements and are rounded to whole
+                  settlements; they can be fractional before rounding. The surrogate&apos;s ninth
+                  target — settlements more than 4 h from care — is zero in every training run and is
+                  not shown. Predictions are clipped to the range seen in training.
+                </p>
+              </>
+            )}
+          </section>
+
+          {/* ---------------- route check ---------------- */}
+          <section className="sheet px-4 py-5 sm:px-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <p className="kicker">Route check · the surrogate&apos;s snow on the road graph</p>
+                <h3 className="mt-1 font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+                  {point.label}
+                </h3>
+              </div>
+              <span className="font-mono text-[10px] text-ink-mute">
+                {point.lat.toFixed(4)}, {point.lng.toFixed(4)}
+              </span>
+            </div>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
+              The point chosen on the Overview map, run through <code className="font-mono text-[11px]">/simulate</code>{" "}
+              with no depth slider: the lying snow is the surrogate&apos;s fresh-snow prediction for
+              the levers above, and the route itself comes from the road graph.
+            </p>
+
+            {routeState.error && !route && (
+              <div className="mt-3 border-l-2 border-signal bg-signal-soft/60 px-3 py-2 text-[11.5px] leading-snug text-signal-dark">
+                <p>Could not run the route check: {routeState.error}</p>
+                <button
+                  type="button"
+                  onClick={() => setRouteSeq((s) => s + 1)}
+                  className="mt-2 border border-ink bg-ink px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {route && (
+              <div className={`mt-4 border-t border-ink/15 pt-3 transition-opacity ${routeState.loading ? "opacity-60" : ""}`}>
+                <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+                  <div className="flex items-end gap-2.5">
+                    <span className="font-display text-[52px] font-semibold leading-[0.82] tracking-[-0.03em] text-ink">
+                      {Number(route.snow_eta_min).toFixed(1)}
+                    </span>
+                    <span className="mb-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-ink-mute">
+                      min
+                    </span>
+                  </div>
+                  <p className="font-mono text-[10px] uppercase leading-relaxed tracking-[0.08em] text-ink-soft">
+                    clear {Number(route.baseline_eta_min).toFixed(1)} min
+                    {route.delay_multiplier != null ? ` · ×${Number(route.delay_multiplier).toFixed(2)} delay` : ""}
+                    <br />
+                    lying snow from surrogate{" "}
+                    <span className="text-ink">{Number(route.request.snowfall_cm).toFixed(1)} cm</span>
+                  </p>
+                </div>
+                <p className="mt-2.5 text-[12px] leading-snug text-ink">
+                  <span className="font-semibold">{route.nearest_hub?.name || "—"}</span>
+                  {route.nearest_hub?.type ? ` · ${route.nearest_hub.type}` : ""} ·{" "}
+                  {RISK_LABEL[route.citizen_impact?.risk_level] || route.citizen_impact?.risk_level} risk
+                </p>
+                <p className="mt-1 text-[11.5px] leading-snug text-ink-soft">{route.citizen_impact?.road_status_text}</p>
+                <p className="mt-2 border-l-2 border-glacier bg-glacier-soft/40 px-3 py-2 text-[11.5px] leading-snug text-ink-soft">
+                  {etaModeLine(route)}
+                </p>
+                <p className="mt-2 font-mono text-[9px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+                  {route.request?.snowfall_basis}
+                </p>
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+
+      {/* ---------------- what the AI is / isn't ---------------- */}
+      <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
+        <p className="kicker">Read this before quoting a number</p>
+        <h3 className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+          What the AI here is — and is not
+        </h3>
+        <div className="mt-4 grid gap-x-8 gap-y-3.5 border-t border-ink/15 pt-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">A regression surrogate</h4>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
+              A {model.family || "gradient boosting"} model fitted to {model.n_samples ?? "—"} full
+              GEOFF road-network runs. Five slider settings go in; eight valley-wide quantities come
+              out. Mean held-out R² {meanR2 != null ? meanR2.toFixed(3) : "—"}: it reproduces the
+              runs it was fitted to, not the real world.
+            </p>
+          </div>
+          <div>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Not a weather model</h4>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
+              It does not forecast. Its inputs are the cached 7-day Open-Meteo forecast as modified
+              by your lever settings, and it only knows the range of settings it was trained on.
+            </p>
+          </div>
+          <div>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Valley-wide ≠ this pin</h4>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
+              The outlook is over 132 mapped settlements. A single point&apos;s route time always comes
+              from the road graph directly, using the surrogate&apos;s predicted fresh snow only as the
+              lying-snow depth.
+            </p>
+          </div>
+          <div>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">What moves the numbers</h4>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
+              Precipitation and temperature dominate. Raising temperature turns valley snow into rain
+              and cuts the fresh snow; doubling precipitation roughly doubles the snow loading and
+              pushes journey times out sharply.
+            </p>
+          </div>
+          <div>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Where the weights live</h4>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
+              The fitted model ships with the backend artifact and is evaluated on every request;
+              nothing is pre-recorded. Its test-set scores for every target are in Data &amp; sources.
+            </p>
+          </div>
+          <div>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Simulation only</h4>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
+              Every output is a planning estimate from assumed speeds and closure thresholds, not
+              operational advice or a guaranteed response time.
+            </p>
+          </div>
+        </div>
+      </section>
+    </Frame>
+  );
+}

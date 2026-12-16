@@ -34,10 +34,70 @@ export function titleCase(s) {
   return str ? str[0].toUpperCase() + str.slice(1) : "";
 }
 
+/** Whole metres or kilometres, whichever reads better. */
+export function fmtDistance(m) {
+  const v = Number(m);
+  if (!Number.isFinite(v)) return "—";
+  if (v < 1000) return `${Math.round(v)} m`;
+  return `${(v / 1000).toFixed(v >= 10000 ? 1 : 2)} km`;
+}
+
+/** Whole kilometres with a sensible number of decimals. */
+export function fmtKm(km) {
+  const v = Number(km);
+  if (!Number.isFinite(v)) return "—";
+  return `${v.toFixed(v < 0.1 ? 2 : 1)} km`;
+}
+
+/**
+ * One plain sentence explaining how the route is split between driving and
+ * walking. Built from the per-leg route summary so a pin beside a road is
+ * never described as off-road.
+ */
 export function etaModeLine(result) {
   if (!result) return "";
-  if (result.off_road_rescue) return "Off-road: vehicle to the road head, then on foot.";
-  if (result.eta_mode === "mixed_vehicle_and_foot")
-    return "Mixed: vehicle where roads are open, on foot where they are closed.";
-  return "Vehicle on open roads.";
+  const rs = result.route_summary || {};
+  const num = (v) => Number(v) || 0;
+  const driven = num(rs.driven_km);
+  const veh = num(rs.vehicle_km);
+  const walkClosed = num(rs.walk_closed_km);
+  const approach = num(rs.approach_km);
+  const offRoad = Boolean(result.off_road_rescue);
+  const offRoadM = num(rs.off_road_distance_m);
+  const bits = [];
+
+  if (offRoad) {
+    bits.push(
+      `Off the mapped road network — the pin is ${fmtDistance(offRoadM)} from the nearest drivable road.`
+    );
+    const toHead = [];
+    if (veh > 0) toHead.push(`drive ${fmtKm(veh)}`);
+    if (walkClosed > 0) {
+      toHead.push(
+        veh > 0
+          ? `walk ${fmtKm(walkClosed)} where the road class is shut`
+          : `walk ${fmtKm(walkClosed)} along the shut road`
+      );
+    }
+    if (toHead.length) bits.push(`${toHead.join(", then ")} to the road head.`);
+    if (approach > 0) bits.push(`Then a ${fmtKm(approach)} foot approach from the road head.`);
+    return bits.join(" ");
+  }
+
+  bits.push("Beside the road — not off-road.");
+  if (walkClosed > 0) {
+    if (veh > 0) {
+      bits.push(`Drive ${fmtKm(veh)}, then walk ${fmtKm(walkClosed)} where the road class is shut at this depth.`);
+    } else {
+      bits.push(`At this depth the ${fmtKm(driven)} of road is shut, so it is walked.`);
+    }
+  } else if (driven > 0) {
+    bits.push(`Drive ${fmtKm(driven)} on open road.`);
+  }
+  if (approach > 0) {
+    bits.push(
+      `Last ${fmtDistance(offRoadM)} from the road to the pin is walked (driveways and entrances are not in OSM).`
+    );
+  }
+  return bits.join(" ");
 }

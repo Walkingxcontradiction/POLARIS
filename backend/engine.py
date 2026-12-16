@@ -525,11 +525,18 @@ class GulmargEngine:
         route_closed = [CLASS_LABELS.get(c, c) for c in route_classes if cond.factor_for(c) <= 0]
         warnings: list[str] = []
         if closed_on_path:
-            warnings.append(
-                "Part of this route is on a road class shut at this snow depth ("
-                + ", ".join(route_closed) + "). Vehicle access is lost for "
-                f"{foot_on_route_m / 1000.0:.1f} km of the {drive_km:.1f} km route, modelled as on foot at "
-                f"{self.over_snow_kph:.0f} km/h.")
+            if off_road:
+                warnings.append(
+                    "The road toward the road head is on a road class shut at this snow depth ("
+                    + ", ".join(route_closed) + "), so that stretch is walked: "
+                    f"{foot_on_route_m / 1000.0:.1f} km at {self.over_snow_kph:.0f} km/h, before the foot "
+                    "approach from the road head.")
+            else:
+                warnings.append(
+                    "Part of this route is on a road class shut at this snow depth ("
+                    + ", ".join(route_closed) + "). Vehicle access is lost for "
+                    f"{foot_on_route_m / 1000.0:.1f} km of the {drive_km:.1f} km route, modelled as on foot at "
+                    f"{self.over_snow_kph:.0f} km/h.")
         if not off_road and not closed_on_path:
             open_on_route = [c for c in route_classes if cond.factor_for(c) > 0 and cond.factor_for(c) < 0.999]
             slows = ", ".join(f"{CLASS_LABELS.get(c, c)} {cond.factor_for(c):.2f}x" for c in open_on_route)
@@ -546,9 +553,16 @@ class GulmargEngine:
         if hub_path_len["bridges"] > 0 and not off_road:
             warnings.append(f"Route crosses {hub_path_len['bridges']} mapped bridge(s); bridge condition is not monitored by this simulator.")
         if approach_m > 40.0 and not off_road:
+            # Only claim the road stretch is driven when the road classes on
+            # the route are actually open at this snow depth.
+            tail = (
+                ""
+                if closed_on_path
+                else " The route up to the road is driven as normal."
+            )
             warnings.append(
                 f"The pin is {approach_m:.0f} m from the nearest mapped road, so the last stretch is walked "
-                f"at {self.foot_kph:.0f} km/h. The route to the road is driven as normal."
+                f"at {self.foot_kph:.0f} km/h.{tail}"
             )
         if off_road:
             warnings.append(off_info["reason"])
@@ -598,7 +612,10 @@ class GulmargEngine:
                     "off_road" if off_road else
                     ("closed_to_vehicles" if closed_on_path else ("slowed" if snow_cm >= 1.0 else "clear"))
                 ),
-                "road_status_text": _status_text(off_road, closed_on_path, snow_cm, eta_mode, approach_m),
+                "road_status_text": _status_text(
+                    off_road, closed_on_path, snow_cm, eta_mode, approach_m,
+                    whole_route_closed=bool(hub_path_legs) and foot_on_route_m >= 0.995 * float(hub_path_len["length_m"]),
+                ),
                 "blockage_warnings": warnings,
                 "safety_advice": advice,
                 "elevation_m": terr["elevation_m"],
@@ -861,10 +878,20 @@ def _risk_level(snow_eta_min: float, eta_mode: str, baseline_eta_min: float,
 
 
 def _status_text(off_road: bool, closed_on_path: bool, snow_cm: float, eta_mode: str,
-                 approach_m: float = 0.0) -> str:
+                 approach_m: float = 0.0, whole_route_closed: bool = False) -> str:
     if off_road:
+        if closed_on_path:
+            return (
+                "Pin is off the drivable road network, and the road toward the road head is closed at this "
+                "snow depth: that stretch is walked, then a foot approach continues from the road head."
+            )
         return "Pin is off the drivable road network: drive to the road head, then approach on foot."
     if closed_on_path:
+        if whole_route_closed:
+            return (
+                "Pin is beside the road, but at this snow depth the whole road route to it is on a road "
+                "class closed to vehicles: no vehicle route, so it is walked."
+            )
         return (
             "Pin is beside the road, but part of the route is on a road class closed at this snow depth: "
             "no continuous vehicle route."
