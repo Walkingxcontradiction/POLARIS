@@ -90,6 +90,22 @@ def test_every_place_is_simulated_at_the_forecast_depth(engine, situation):
         assert p["baseline_eta_min"] == expected["baseline_eta_min"]
         assert p["eta_mode"] == expected["eta_mode"]
         assert p["route_summary"] == expected["route_summary"]
+        # Map geometry: the same per-leg route the Overview draws for this pin.
+        assert p["route_coords"] == expected["route_coords"]
+        assert p["route_legs"] == expected["route_legs"]
+        assert len(p["route_coords"]) >= 2
+        assert len(p["route_coords"]) == len(p["route_legs"]) + 1
+        assert set(p["route_legs"]) <= {"vehicle", "foot", "approach"}
+        first = p["route_coords"][0]
+        assert -90 <= first[0] <= 90 and -180 <= first[1] <= 180
+
+
+def test_only_the_off_road_place_has_a_road_head(situation):
+    heads = {p["id"]: p["road_head"] for p in situation["places"]}
+    assert heads["apharwat"] is not None
+    assert {"lat", "lng", "elevation_m"} <= set(heads["apharwat"])
+    for pid in ("market", "gondola", "tangmarg"):
+        assert heads[pid] is None
 
 
 def test_off_road_place_is_the_only_one_reported_off_road(situation):

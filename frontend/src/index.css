@@ -156,6 +156,33 @@ body,
   box-shadow: 0 0 0 1px rgba(243, 239, 228, 0.8);
 }
 
+/* Numbered reference-place pins on the Real situation map. */
+.sit-pin {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  background: #f3efe4;
+  color: #16191c;
+  border: 2px solid #16191c;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: 0 0 0 1px rgba(243, 239, 228, 0.85), 0 6px 14px -6px rgba(0, 0, 0, 0.9);
+  transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+.sit-pin.is-active {
+  background: #cf432b;
+  color: #f3efe4;
+  border-color: #f3efe4;
+  box-shadow: 0 0 0 1px #16191c, 0 0 0 5px rgba(207, 67, 43, 0.32), 0 8px 16px -6px rgba(0, 0, 0, 0.9);
+}
+.sit-pin.is-dimmed {
+  opacity: 0.72;
+}
+
 /* ---------- Snow overlay ---------- */
 .snow-frost {
   position: absolute;

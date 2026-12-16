@@ -888,7 +888,12 @@ class GulmargEngine:
                 "vehicle_accessible": res["vehicle_accessible"],
                 "nearest_hub": res["nearest_hub"],
                 "off_road_rescue": res["off_road_rescue"],
+                "road_head": (res.get("off_road_details") or {}).get("road_head"),
                 "route_summary": res["route_summary"],
+                # Geometry for the map on the Real situation tab: the same
+                # per-leg route the Overview draws for this pin at this depth.
+                "route_coords": res["route_coords"],
+                "route_legs": res["route_legs"],
                 "citizen_impact": {
                     k: res["citizen_impact"][k]
                     for k in ("risk_level", "road_status", "road_status_text", "elevation_m")

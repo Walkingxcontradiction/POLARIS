@@ -910,7 +910,7 @@ export default function App() {
 
       {view === "situation" && (
         <main className="min-h-0 flex-1">
-          <RealSituationView onApplyToMap={applyFromLab} onOpenLab={() => navigate("lab")} />
+          <RealSituationView onApplyToMap={applyFromLab} onOpenLab={() => navigate("lab")} grid={grid} />
         </main>
       )}
 

@@ -1,6 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { API_URL } from "../api.js";
+import SituationMap from "../SituationMap.jsx";
 import { RISK_LABEL, etaModeLine, fmtEta } from "../ui.js";
+
+/** Short labels for the map's place chips. */
+const SHORT_NAME = {
+  market: "Market",
+  gondola: "Gondola",
+  tangmarg: "Hairpins",
+  apharwat: "Apharwat",
+};
+
+/** One chip in the map's place selector. */
+const chipClass = (on) =>
+  `flex shrink-0 items-baseline gap-1.5 border px-2 py-1.5 font-mono text-[9px] font-medium uppercase tracking-[0.12em] transition ${
+    on ? "border-ink bg-ink text-paper" : "border-ink/25 text-ink-soft hover:border-ink hover:text-ink"
+  }`;
 
 /** Real situation view: the cached forecast exactly as issued, run through
  * the road model with no what-if levers. */
@@ -79,7 +94,7 @@ function RiskTag({ risk }) {
   );
 }
 
-function PlaceCard({ place }) {
+function PlaceCard({ place, index, active, onShowOnMap }) {
   const impact = place.citizen_impact || {};
   if (place.error) {
     return (
@@ -94,13 +109,27 @@ function PlaceCard({ place }) {
   const hub = place.nearest_hub || {};
   const offRoad = Boolean(place.off_road_rescue);
   return (
-    <article className="flex flex-col border border-ink/15 bg-paper-light/70 px-4 py-4">
+    <article
+      className={`flex flex-col border bg-paper-light/70 px-4 py-4 transition-colors ${
+        active ? "border-signal" : "border-ink/15"
+      }`}
+    >
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h4 className="font-display text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">
-            {place.name}
-          </h4>
-          <p className="mt-0.5 font-mono text-[8.5px] uppercase tracking-[0.12em] text-ink-mute">{place.note}</p>
+        <div className="flex min-w-0 items-start gap-2.5">
+          <span
+            className={`mt-0.5 grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border font-mono text-[10px] font-semibold leading-none ${
+              active ? "border-paper bg-signal text-paper" : "border-ink bg-paper text-ink"
+            }`}
+            aria-hidden="true"
+          >
+            {index}
+          </span>
+          <div className="min-w-0">
+            <h4 className="font-display text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+              {place.name}
+            </h4>
+            <p className="mt-0.5 font-mono text-[8.5px] uppercase tracking-[0.12em] text-ink-mute">{place.note}</p>
+          </div>
         </div>
         <RiskTag risk={impact.risk_level} />
       </div>
@@ -133,6 +162,14 @@ function PlaceCard({ place }) {
       )}
       <p className="mt-1 text-[11px] leading-snug text-ink-soft">{impact.road_status_text}</p>
       <p className="mt-1.5 text-[10.5px] leading-snug text-ink-mute">{etaModeLine(place)}</p>
+      <button
+        type="button"
+        onClick={() => onShowOnMap?.(place.id)}
+        className="mt-3.5 inline-flex items-center gap-1.5 self-start border border-ink/30 px-2.5 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
+      >
+        {active ? "Showing on the map" : "Show route on the map"}
+        <span aria-hidden="true">↑</span>
+      </button>
     </article>
   );
 }
@@ -217,11 +254,20 @@ function LoadingOrError({ error, onRetry }) {
   );
 }
 
-export default function RealSituationView({ onApplyToMap, onOpenLab }) {
+export default function RealSituationView({ onApplyToMap, onOpenLab, grid }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [seq, setSeq] = useState(0);
   const attemptsRef = useRef(0);
+  // Which place's route is highlighted on the map (null = all four equal).
+  const [activeId, setActiveId] = useState(null);
+  // Bumped on every explicit pick so the map flies to the place (or back out).
+  const [focusSeq, setFocusSeq] = useState(0);
+  const mapSectionRef = useRef(null);
+  const choosePlace = (id) => {
+    setActiveId(id);
+    setFocusSeq((s) => s + 1);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -294,6 +340,19 @@ export default function RealSituationView({ onApplyToMap, onOpenLab }) {
   const joinLabels = (arr) => arr.map((c) => c.label).join(", ");
   const factorPct = open.length ? Math.round(Number(open[0].factor) * 100) : null;
   const refElev = Math.round(Number(f.reference_elevation_m) || 2650);
+  const mapPlaces = places.filter((p) => !p.error);
+  const activePlace = activeId == null ? null : mapPlaces.find((p) => p.id === activeId) || null;
+
+  // A card below the map asks to see its route: highlight it and bring the map
+  // back into view inside this view's scroll container.
+  const showOnMap = (id) => {
+    choosePlace(id);
+    const node = mapSectionRef.current;
+    const scroller = node?.closest(".thin-scroll");
+    if (!node || !scroller) return;
+    const top = node.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 10;
+    scroller.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  };
 
   return (
     <Frame>
@@ -332,6 +391,82 @@ export default function RealSituationView({ onApplyToMap, onOpenLab }) {
             </span>
           )}
           {f.is_stale && <span className="text-signal">Snapshot is stale for today&apos;s date</span>}
+        </div>
+      </section>
+
+      {/* ---------------- map ---------------- */}
+      <section ref={mapSectionRef} className="sheet overflow-hidden">
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2.5 px-4 pb-3 pt-4 sm:px-7 sm:pb-3.5 sm:pt-5">
+          <div>
+            <p className="kicker text-signal">On the map · the forecast as issued</p>
+            <h3 className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+              The forecast&apos;s own snow, place by place
+            </h3>
+          </div>
+          <div
+            className="flex flex-wrap items-center gap-1"
+            role="group"
+            aria-label="Highlight a place's route on the map"
+          >
+            <button
+              type="button"
+              onClick={() => choosePlace(null)}
+              aria-pressed={activeId == null}
+              className={chipClass(activeId == null)}
+            >
+              All four
+            </button>
+            {mapPlaces.map((p, i) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => choosePlace(p.id)}
+                aria-pressed={activeId === p.id}
+                className={chipClass(activeId === p.id)}
+              >
+                <span className={activeId === p.id ? "text-signal-soft" : "text-ink-mute"} aria-hidden="true">
+                  {i + 1}
+                </span>
+                {SHORT_NAME[p.id] || p.name}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="relative h-[440px] w-full overflow-hidden border-y border-ink/15 bg-[#0e1216] sm:h-[560px]">
+          <SituationMap
+            situation={data}
+            grid={grid}
+            activeId={activeId}
+            focusSeq={focusSeq}
+            onPick={choosePlace}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-7">
+          <p className="max-w-[62ch] text-[11.5px] leading-snug text-ink-soft">
+            {activePlace ? (
+              <>
+                <span className="font-semibold text-ink">{activePlace.name}</span> —{" "}
+                {activePlace.nearest_hub?.name} → pin at {cm(lying)} lying snow:{" "}
+                <span className="font-semibold text-ink">
+                  {fmtEta(activePlace.snow_eta_min).value} min
+                </span>{" "}
+                (clear {fmtEta(activePlace.baseline_eta_min).value} min).{" "}
+                {activePlace.citizen_impact?.road_status_text}
+              </>
+            ) : (
+              <>
+                All four routes are drawn from each place&apos;s nearest mapped responder at the
+                forecast&apos;s own {cm(lying)} of lying snow. Pick a place above, on the map, or a
+                card below to highlight its route.
+              </>
+            )}
+          </p>
+          <p className="max-w-[46ch] font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+            Imagery © Esri, Maxar, Earthstar Geographics · Roads © Esri, HERE, Garmin, OSM
+            contributors
+          </p>
         </div>
       </section>
 
@@ -430,8 +565,14 @@ export default function RealSituationView({ onApplyToMap, onOpenLab }) {
           from the same route on the road graph.
         </p>
         <div className="mt-4 grid gap-2.5 border-t border-ink/15 pt-4 sm:grid-cols-2">
-          {places.map((p) => (
-            <PlaceCard key={p.id || p.name} place={p} />
+          {places.map((p, i) => (
+            <PlaceCard
+              key={p.id || p.name}
+              place={p}
+              index={i + 1}
+              active={p.id != null && p.id === activeId}
+              onShowOnMap={showOnMap}
+            />
           ))}
         </div>
         <p className="mt-3 text-[10.5px] leading-relaxed text-ink-mute">
