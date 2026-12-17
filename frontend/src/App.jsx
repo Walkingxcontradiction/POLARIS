@@ -366,6 +366,7 @@ function Overview({
   pinned,
   onPin,
   onUnpin,
+  onOpenLab,
 }) {
   const [map, setMap] = useState(null);
 
@@ -680,6 +681,55 @@ function Overview({
               onUnpin={onUnpin}
             />
           )}
+
+          {/* ---------- where the AI is, and is not ---------- */}
+          <section className="sheet pointer-events-auto p-4 sm:p-5" data-ai-role>
+            <p className="kicker text-glacier-dark">Where the AI is — and isn&apos;t</p>
+            <h2 className="mt-1 font-display text-[20px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+              Snow Lab is the only place the AI runs
+            </h2>
+            <ul className="mt-2.5 flex flex-col gap-2">
+              <li className="flex items-start gap-2">
+                <span className="mt-px w-[46px] shrink-0 border border-glacier bg-glacier-soft px-1 py-0.5 text-center font-mono text-[7.5px] font-semibold uppercase leading-none tracking-[0.1em] text-glacier-dark">
+                  AI
+                </span>
+                <span className="text-[11.5px] leading-snug text-ink-soft">
+                  <strong className="font-semibold text-ink">Snow Lab (04)</strong> — five storm levers go
+                  in; fresh snow and a valley-wide outlook come out. A gradient-boosting surrogate fitted
+                  to full GEOFF road-network runs — not a neural network, and not a weather forecast.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-px w-[46px] shrink-0 border border-ink/25 px-1 py-0.5 text-center font-mono text-[7.5px] font-semibold uppercase leading-none tracking-[0.1em] text-ink-mute">
+                  No AI
+                </span>
+                <span className="text-[11.5px] leading-snug text-ink-soft">
+                  <strong className="font-semibold text-ink">This map (01)</strong> — you set the lying
+                  snow; the road graph works out the response time and route.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-px w-[46px] shrink-0 border border-ink/25 px-1 py-0.5 text-center font-mono text-[7.5px] font-semibold uppercase leading-none tracking-[0.1em] text-ink-mute">
+                  No AI
+                </span>
+                <span className="text-[11.5px] leading-snug text-ink-soft">
+                  <strong className="font-semibold text-ink">Forecast (03)</strong> — the cached
+                  Open-Meteo forecast, shown as issued.
+                </span>
+              </li>
+            </ul>
+            <p className="mt-2.5 border-t border-ink/12 pt-2 text-[10px] leading-snug text-ink-mute">
+              The only thing that can cross from the AI to this map is the snow depth it predicts —
+              send it over with &ldquo;Show … on the Overview map&rdquo; in Snow Lab.
+            </p>
+            <button
+              type="button"
+              onClick={onOpenLab}
+              className="mt-2.5 border border-ink bg-ink px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
+            >
+              Open Snow Lab →
+            </button>
+          </section>
         </aside>
       </div>
     </main>
@@ -1286,6 +1336,7 @@ export default function App() {
           pinned={pinned}
           onPin={pinScenario}
           onUnpin={unpinScenario}
+          onOpenLab={() => navigate("lab")}
         />
       )}
 

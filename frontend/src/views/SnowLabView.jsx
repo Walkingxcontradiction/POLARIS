@@ -239,21 +239,24 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
       <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="kicker text-signal">04 — Snow Lab · AI surrogate</p>
+            <p className="kicker text-signal">04 — Snow Lab · where the AI runs</p>
             <h2 className="mt-2 font-display text-[32px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[42px]">
               Change the storm, not the map
             </h2>
           </div>
           <span className="mt-1 border border-ink/25 px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-glacier-dark">
-            Model in the loop
+            AI surrogate
           </span>
         </div>
-        <p className="mt-3 max-w-[76ch] text-[13px] leading-relaxed text-ink-soft">
-          Five levers shift the cached forecast — more precipitation, a warmer column, a longer
-          window. A fitted <strong className="font-semibold text-ink">{model.family || "gradient boosting"}</strong>{" "}
-          surrogate, trained on {model.n_samples ?? "—"} full road-network runs of GEOFF, turns them
-          into a valley-wide outlook in milliseconds. Its predicted fresh snow also becomes the lying
-          snow the road graph reacts to, here and on the Overview map.
+        <p className="mt-3 max-w-[78ch] text-[13px] leading-relaxed text-ink-soft">
+          This is where the AI is used. Five levers shift the cached forecast — more precipitation, a
+          warmer column, a longer window. A fitted{" "}
+          <strong className="font-semibold text-ink">{model.family || "gradient boosting"}</strong>{" "}
+          surrogate, trained on {model.n_samples ?? "—"} full road-network runs of GEOFF, turns the
+          lever settings into a valley-wide outlook in milliseconds. It is not a neural network and it
+          does not forecast the weather — the forecast is the cached Open-Meteo snapshot the levers
+          modify. Its predicted fresh snow becomes the lying snow the road graph reacts to: in the
+          route check below, and on the Overview map if you send it there.
         </p>
       </section>
 
@@ -316,7 +319,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
             )}
             <div className="flex items-baseline justify-between gap-3">
               <div>
-                <p className="kicker">What the surrogate predicts</p>
+                <p className="kicker">What the AI surrogate predicts</p>
                 <h3 className="mt-1 font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] text-ink">
                   Valley-wide outlook
                 </h3>
@@ -329,15 +332,18 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
 
             {/* pipeline strip: makes the AI's role explicit */}
             <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border border-ink/15 bg-paper-dark/50 px-3 py-2 font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute">
-              <span>5 levers</span>
+              <span>5 levers in</span>
               <span aria-hidden="true">→</span>
-              <span>{model.family || "gradient boosting"} surrogate</span>
+              <span className="font-semibold text-ink">AI surrogate · {model.family || "gradient boosting"}</span>
               <span aria-hidden="true">→</span>
-              <span className="font-semibold text-ink">
-                {pred ? `${Number(pred.loading_snow_cm).toFixed(1)} cm fresh snow` : "…"}
+              <span>
+                predicted fresh snow{" "}
+                <span className="font-semibold text-ink">
+                  {pred ? `${Number(pred.loading_snow_cm).toFixed(1)} cm` : "…"}
+                </span>
               </span>
               <span aria-hidden="true">→</span>
-              <span>lying snow on the road graph</span>
+              <span>becomes the lying snow the road graph uses</span>
             </div>
 
             {outlookState.error && !outlook && (
@@ -360,7 +366,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
                   <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
                     <div>
                       <p className="font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-paper/55">
-                        Fresh snow in the heaviest 24 h
+                        AI prediction · fresh snow in the heaviest 24 h
                       </p>
                       <div className="mt-2 flex items-end gap-2">
                         <span className="font-display text-[66px] font-semibold leading-[0.8] tracking-[-0.035em]">
@@ -384,9 +390,10 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
                     </div>
                   </div>
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-paper/15 pt-3">
-                    <p className="max-w-[44ch] text-[10.5px] leading-snug text-paper/70">
-                      This predicted depth is used as the lying snow on the road graph — for the
-                      route check below and for the Overview map.
+                    <p className="max-w-[46ch] text-[10.5px] leading-snug text-paper/70">
+                      This is the AI&apos;s number. The route check below and the Overview map then use
+                      it as the lying snow on the road graph — they do not use the AI for anything
+                      else.
                     </p>
                     <button
                       type="button"
@@ -399,7 +406,10 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
                 </div>
 
                 {/* other outputs */}
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <p className="mt-3.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-ink-mute">
+                  More AI predictions · same levers, same surrogate
+                </p>
+                <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
                   {TARGETS.filter((t) => !t.primary).map((t) => (
                     <OutcomeCard
                       key={t.key}
@@ -423,7 +433,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
           <section className="sheet px-4 py-5 sm:px-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
-                <p className="kicker">Route check · the surrogate&apos;s snow on the road graph</p>
+                <p className="kicker">Route check · road graph, using the AI&apos;s snow depth</p>
                 <h3 className="mt-1 font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] text-ink">
                   {point.label}
                 </h3>
@@ -433,9 +443,10 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
               </span>
             </div>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
-              The point chosen on the Overview map, run through <code className="font-mono text-[11px]">/simulate</code>{" "}
-              with no depth slider: the lying snow is the surrogate&apos;s fresh-snow prediction for
-              the levers above, and the route itself comes from the road graph.
+              The AI supplies only the snow depth: its predicted fresh snow for the levers above. The
+              route, the road closures and the response time then come from the road graph, not from
+              the AI — the point chosen on the Overview map is run through{" "}
+              <code className="font-mono text-[11px]">/simulate</code> at that depth.
             </p>
 
             {routeState.error && !route && (
@@ -495,54 +506,59 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
       <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
         <p className="kicker">Read this before quoting a number</p>
         <h3 className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink">
-          What the AI here is — and is not
+          What the AI does here — and what it does not
         </h3>
         <div className="mt-4 grid gap-x-8 gap-y-3.5 border-t border-ink/15 pt-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">A regression surrogate</h4>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-glacier-dark">What the AI does</h4>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
-              A {model.family || "gradient boosting"} model fitted to {model.n_samples ?? "—"} full
-              GEOFF road-network runs. Five slider settings go in; eight valley-wide quantities come
-              out. Mean held-out R² {meanR2 != null ? meanR2.toFixed(3) : "—"}: it reproduces the
-              runs it was fitted to, not the real world.
+              Five storm levers go in; eight valley-wide numbers come out (fresh snow, valley snow and
+              rain, the median and slowest-tenth journey to care, and two settlement counts). It is a{" "}
+              {model.family || "gradient boosting"} surrogate fitted to {model.n_samples ?? "—"} full
+              GEOFF road-network runs. Mean held-out R² {meanR2 != null ? meanR2.toFixed(3) : "—"}: it
+              reproduces those runs, not the real world.
             </p>
           </div>
           <div>
-            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Not a weather model</h4>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Not a weather model, not a neural network</h4>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
-              It does not forecast. Its inputs are the cached 7-day Open-Meteo forecast as modified
-              by your lever settings, and it only knows the range of settings it was trained on.
+              It does not forecast. Its inputs are the cached 7-day Open-Meteo forecast as modified by
+              your lever settings, and it only knows the range of settings it was trained on. The
+              fitted model is an ensemble of boosted decision trees — there are no hidden layers of
+              neurons.
             </p>
           </div>
           <div>
-            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Valley-wide ≠ this pin</h4>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Where the AI stops</h4>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
-              The outlook is over 132 mapped settlements. A single point&apos;s route time always comes
-              from the road graph directly, using the surrogate&apos;s predicted fresh snow only as the
-              lying-snow depth.
+              The numbers in this outlook are the AI. A single point&apos;s route, closures and response
+              time always come from the road graph directly, using the AI&apos;s predicted fresh snow
+              only as the snow depth. Overview and Real situation do not call the AI: they run the road
+              graph on the snow depth you give them, unless you send the AI&apos;s snow over from here.
             </p>
           </div>
           <div>
             <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">What moves the numbers</h4>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
-              Precipitation and temperature dominate. Raising temperature turns valley snow into rain
-              and cuts the fresh snow; doubling precipitation roughly doubles the snow loading and
-              pushes journey times out sharply.
+              The surrogate learned from the runs that precipitation and temperature matter most.
+              Raising temperature turns valley snow into rain and cuts the fresh snow; doubling
+              precipitation roughly doubles the snow loading and pushes journey times out sharply. The
+              response charts above show this for each lever one at a time.
             </p>
           </div>
           <div>
-            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Where the weights live</h4>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Evaluated live, not pre-recorded</h4>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
-              The fitted model ships with the backend artifact and is evaluated on every request;
-              nothing is pre-recorded. Its test-set scores for every target are in Data (05) and
-              Sources &amp; limits (06).
+              The fitted model ships with the backend artifact and runs on every request. Its
+              held-out scores for every target are in Data (05) and Sources &amp; limits (06).
             </p>
           </div>
           <div>
             <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Simulation only</h4>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
-              Every output is a planning estimate from assumed speeds and closure thresholds, not
-              operational advice or a guaranteed response time.
+              Every output — AI prediction or road-graph estimate — is a planning estimate from
+              assumed speeds and closure thresholds, not operational advice or a guaranteed response
+              time.
             </p>
           </div>
         </div>

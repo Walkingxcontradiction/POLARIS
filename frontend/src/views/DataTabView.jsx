@@ -826,8 +826,8 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
       {/* ---------------- storm lab levers ---------------- */}
       <Section
         kicker="Snow Lab · storm lever specifications"
-        title="The five levers fed to the surrogate"
-        note="Parameter ranges, defaults and the scaler (mean, scale) applied before the gradient-boosting model. Defaults are the forecast as issued."
+        title="The five levers fed to the AI surrogate"
+        note="Parameter ranges, defaults and the scaler (mean, scale) applied before the gradient-boosting surrogate. Defaults are the forecast as issued."
         right={<RawLink path="/meta" />}
       >
         {specList.length > 0 ? (

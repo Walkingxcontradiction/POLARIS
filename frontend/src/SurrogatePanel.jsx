@@ -578,7 +578,7 @@ function PanelShell({ title, children }) {
     <section className="sheet px-4 py-5 sm:px-7 sm:py-6" aria-labelledby="model-view-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="kicker text-signal">Inside the surrogate · live view of the fitted model</p>
+          <p className="kicker text-signal">Inside the AI · live view of the fitted surrogate</p>
           <h3
             id="model-view-title"
             className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink"

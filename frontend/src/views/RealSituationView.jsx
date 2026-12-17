@@ -926,7 +926,7 @@ export default function RealSituationView({ onApplyToMap, onOpenLab, grid }) {
       <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <p className="kicker">Valley-wide · surrogate on the unmodified forecast</p>
+            <p className="kicker">Valley-wide · AI surrogate on the unmodified forecast</p>
             <h3 className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink">
               The valley, forecast as issued
             </h3>
@@ -939,10 +939,14 @@ export default function RealSituationView({ onApplyToMap, onOpenLab, grid }) {
             Open Snow Lab →
           </button>
         </div>
-        <p className="mt-2 max-w-[80ch] text-[12px] leading-relaxed text-ink-soft">
-          The fitted {model.family || "gradient boosting"} surrogate with all five levers at their
-          defaults — the same numbers Snow Lab opens on. It estimates across the 132 mapped
-          settlements; the place times above come from the road graph directly.
+        <p className="mt-2 max-w-[82ch] text-[12px] leading-relaxed text-ink-soft">
+          <span className="mr-1.5 inline-block border border-glacier bg-glacier-soft px-1.5 py-0.5 align-[1px] font-mono text-[8px] font-semibold uppercase tracking-[0.12em] text-glacier-dark">
+            AI
+          </span>
+          This block is the AI: the fitted {model.family || "gradient boosting"} surrogate with all five
+          levers at their defaults — the same numbers Snow Lab opens on — estimating across the 132
+          mapped settlements. It is not a neural network and not a weather forecast. The place cards
+          and the map above come from the road graph directly, not from the AI.
         </p>
         {pred ? (
           <>
@@ -1015,7 +1019,12 @@ export default function RealSituationView({ onApplyToMap, onOpenLab, grid }) {
             </p>
           </div>
         </div>
-        <p className="mt-4 border-t border-ink/10 pt-3 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-mute/80">
+        <p className="mt-4 border-t border-ink/15 pt-3 text-[11.5px] leading-relaxed text-ink-soft">
+          <strong className="font-semibold text-ink">Where the AI appears on this tab:</strong> in the
+          valley-wide outlook below only. The forecast, the snow depth, the road classes, the map and
+          every place or clicked-point response time are computed without it.
+        </p>
+        <p className="mt-3 border-t border-ink/10 pt-3 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-mute/80">
           Forecast data: {f.provider || "Open-Meteo"} · snapshot fingerprint {f.fingerprint || "—"}
         </p>
       </section>

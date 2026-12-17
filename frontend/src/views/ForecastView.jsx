@@ -134,11 +134,13 @@ export default function ForecastView({ forecast, error, onRetry }) {
             {f.label || "External forecast product (cached)"}
           </span>
         </div>
-        <p className="mt-3 max-w-[70ch] text-[13px] leading-relaxed text-ink-soft">
+        <p className="mt-3 max-w-[72ch] text-[13px] leading-relaxed text-ink-soft">
           {f.provider}. This is a cached forecast snapshot for Gulmarg town — a forecast, not an
-          observation and not live data. It is the product the road model reacts to in Snow Lab and
-          runs as issued in Real situation, and its freezing level sets the snowline for the map&apos;s
-          snow layer.
+          observation and not live data.{" "}
+          <strong className="font-semibold text-ink">No AI is used on this tab:</strong> the numbers
+          below are the external forecast as issued. It is the product the road model reacts to in
+          Snow Lab — where the AI surrogate modifies it — and runs unmodified in Real situation. Its
+          freezing level sets the snowline for the map&apos;s snow layer.
         </p>
         <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 border-t border-ink/15 pt-3 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ink-mute">
           <span>
