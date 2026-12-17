@@ -416,7 +416,7 @@ function LoadingOrError({ error, onRetry }) {
   );
 }
 
-export default function RealSituationView({ onApplyToMap, onOpenLab, grid }) {
+export default function RealSituationView({ onOpenLab, grid }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [seq, setSeq] = useState(0);
@@ -509,7 +509,6 @@ export default function RealSituationView({ onApplyToMap, onOpenLab, grid }) {
   const cur = f.current || {};
   const lying = Number(data.lying_snow_cm);
   const snowing = Boolean(data.snowing);
-  const applyCm = Math.max(0, Math.min(100, Math.round(Number.isFinite(lying) ? lying : 0)));
   const snowline = f.snowline_m != null ? `${num(f.snowline_m, 0)} m` : "—";
   const snowlineOn = f.snow_possible === true;
   const classes = Array.isArray(data.road_classes) ? data.road_classes : [];
@@ -601,9 +600,9 @@ export default function RealSituationView({ onApplyToMap, onOpenLab, grid }) {
           </span>
         </div>
         <p className="mt-3 max-w-[76ch] text-[13px] leading-relaxed text-ink-soft">
-          The Overview slider is a what-if. This view is not: it takes the cached forecast exactly
-          as issued — no levers, no invented snow — and runs the same road model on the
-          forecast&apos;s own snow depth. This is the real forecast data the dashboard holds, but
+          This view takes the cached forecast exactly as issued — no levers, no invented snow — and
+          runs the same road model on the forecast&apos;s own snow depth: the same real forecast snow
+          the Overview map shows by default. This is the real forecast data the dashboard holds, but
           it is a cached forecast, not a live observation.
         </p>
         <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 border-t border-ink/15 pt-3 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ink-mute">
@@ -775,18 +774,17 @@ export default function RealSituationView({ onApplyToMap, onOpenLab, grid }) {
               The forecast&apos;s snow depth at Gulmarg town ({num(cur.snow_depth_m, 2)} m). Modelled by
               the forecast, not measured. Every route below is run at this depth.
             </p>
+            <p className="mt-3 text-[10.5px] leading-snug text-ink-mute">
+              The Overview map shows this same real forecast snow by default — the snow amount can
+              only be changed in Snow Lab.
+            </p>
             <button
               type="button"
-              onClick={() => onApplyToMap(lying)}
-              className="mt-3 self-start border border-ink bg-ink px-3 py-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
+              onClick={onOpenLab}
+              className="mt-2 self-start border border-ink/40 px-3 py-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-ink transition hover:border-signal hover:text-signal"
             >
-              Show {applyCm} cm on the Overview map →
+              Change the snow in Snow Lab →
             </button>
-            {Number.isFinite(lying) && lying > 100 && (
-              <p className="mt-2 font-mono text-[9px] uppercase leading-snug tracking-[0.1em] text-ink-mute">
-                The Overview slider tops out at 100 cm.
-              </p>
-            )}
           </div>
           <div className="flex flex-col border-l-2 border-ink/30 bg-paper-dark/50 px-3 py-3">
             <p className="kicker text-[8.5px]">Forecast snowline</p>
@@ -818,8 +816,8 @@ export default function RealSituationView({ onApplyToMap, onOpenLab, grid }) {
         </div>
         <p className="mt-2 max-w-[80ch] text-[12px] leading-relaxed text-ink-soft">
           Each place is the same simulation as the Overview, run once at the forecast&apos;s{" "}
-          {cm(lying)} of lying snow instead of the slider. Clear-weather and forecast times come
-          from the same route on the road graph.
+          {cm(lying)} of real forecast snow rather than a Snow Lab depth. Clear-weather and forecast
+          times come from the same route on the road graph.
         </p>
         <div className="mt-4 grid gap-2.5 border-t border-ink/15 pt-4 sm:grid-cols-2">
           {places.map((p, i) => (
@@ -945,8 +943,10 @@ export default function RealSituationView({ onApplyToMap, onOpenLab, grid }) {
           </span>
           This block is the AI: the fitted {model.family || "gradient boosting"} surrogate with all five
           levers at their defaults — the same numbers Snow Lab opens on — estimating across the 132
-          mapped settlements. It is not a neural network and not a weather forecast. The place cards
-          and the map above come from the road graph directly, not from the AI.
+          mapped settlements. The outlook model is boosted trees — a neural network (MLP) was trained
+          on the same runs, scored lower, and is shown for comparison in Snow Lab. It is not a weather
+          forecast. The place cards and the map above come from the road graph directly, not from the
+          AI.
         </p>
         {pred ? (
           <>

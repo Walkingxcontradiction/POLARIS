@@ -40,6 +40,17 @@ CHAINS_CLOSURE_MULTIPLIER = 1.5
 CHAINS_LOW_SPEED_FACTOR = 0.45
 #: Points on each one-lever response curve returned by ``surrogate_trace``.
 SURROGATE_CURVE_POINTS = 21
+#: Display names for the surrogate's eight output targets (training order).
+TARGET_LABELS = {
+    "loading_snow_cm": "Fresh snow, heaviest 24 h (cm)",
+    "valley_snow_cm": "Snow at the valley floor (cm)",
+    "valley_rain_mm": "Rain at the valley floor (mm)",
+    "median_effective_min": "Median journey to care (min)",
+    "p90_effective_min": "Slowest tenth, journey to care (min)",
+    "n_over_2h": "Settlements over 2 h from care",
+    "n_over_4h": "Settlements over 4 h from care",
+    "n_losing_access": "Settlements losing vehicle access",
+}
 #: Pins closer than this to a mapped road are treated as "at the road" (no
 #: separate walking leg); farther than this the final hop is walked at the
 #: over-snow foot speed. GEOFF's graph has no driveways or building entrances.
@@ -167,11 +178,32 @@ class GulmargEngine:
         sp = self.dir / "surrogate.joblib"
         if sp.exists():
             s = joblib.load(sp)
+            candidates = {
+                name: {
+                    "pipeline": c.get("pipeline"),
+                    "kind": c.get("kind") or "",
+                    "metrics": c.get("metrics") or {},
+                    "mean_r2": c.get("mean_r2"),
+                    "score": c.get("score"),
+                    "architecture": c.get("architecture") or {},
+                }
+                for name, c in (s.get("candidates") or {}).items()
+                if c.get("pipeline") is not None
+            }
+            if not candidates:
+                candidates = {
+                    s.get("family", ""): {
+                        "pipeline": s["pipeline"], "kind": "boosted_trees",
+                        "metrics": s.get("metrics", {}), "mean_r2": None,
+                        "score": None, "architecture": {},
+                    }
+                }
             self.surrogate = {
                 "pipeline": s["pipeline"], "targets": list(s["targets"]),
                 "bounds": {k: (float(a), float(b)) for k, (a, b) in s["bounds"].items()},
                 "family": s.get("family", ""), "n_samples": s.get("n_samples"),
                 "metrics": s.get("metrics", {}),
+                "candidates": candidates,
                 "features": list(meta["storm_lab"]["features"]),
                 "param_specs": meta["storm_lab"]["param_specs"],
                 "fingerprint": s.get("fingerprint"),
@@ -303,15 +335,47 @@ class GulmargEngine:
             vals[f] = float(np.clip(v, float(spec["min"]), float(spec["max"])))
         return vals
 
-    def _surrogate_predict_raw(self, vals: dict[str, float]) -> dict[str, float]:
+    def _candidate(self, name: str | None) -> tuple[str, dict[str, Any]]:
+        """Resolve a requested candidate by name; unknown names fall back to
+        the selected model so a stale client cannot ask for nothing."""
+        cands = self.surrogate["candidates"]
+        if name and name in cands:
+            return name, cands[name]
+        fam = self.surrogate["family"]
+        if fam in cands:
+            return fam, cands[fam]
+        k = next(iter(cands))
+        return k, cands[k]
+
+    def _surrogate_predict_raw(
+        self, vals: dict[str, float], candidate: dict[str, Any] | None = None
+    ) -> dict[str, float]:
         """Prediction for already-resolved settings, clipped to the training range."""
+        cand = candidate or self._candidate(None)[1]
         x = np.array([[vals[f] for f in self.surrogate["features"]]], dtype=float)
-        out = self.surrogate["pipeline"].predict(x)[0]
+        out = cand["pipeline"].predict(x)[0]
         pred = {}
         for k, raw in zip(self.surrogate["targets"], out):
             lo, hi = self.surrogate["bounds"].get(k, (-np.inf, np.inf))
             pred[k] = float(np.clip(float(raw), lo, hi))
         return pred
+
+    def _candidates_public(self) -> list[dict[str, Any]]:
+        """Summary of every fitted candidate: name, kind, held-out scores."""
+        fam = self.surrogate["family"]
+        out = []
+        for name, c in self.surrogate["candidates"].items():
+            out.append({
+                "name": name,
+                "kind": c.get("kind") or ("mlp" if "mlp" in getattr(c["pipeline"], "named_steps", {}) else "boosted_trees"),
+                "selected": name == fam,
+                "metrics": c.get("metrics") or {},
+                "mean_heldout_r2": c.get("mean_r2"),
+                "architecture": c.get("architecture") or {},
+            })
+        # Selected model first, then the runner-up.
+        out.sort(key=lambda c: (not c["selected"], c["name"]))
+        return out
 
     def _surrogate_boosting(self):
         """(scaler, per-target tree ensembles) if the fitted pipeline is a
@@ -352,46 +416,34 @@ class GulmargEngine:
         self.surrogate["tables"] = tables
         return tables
 
-    def surrogate_predict(self, params: dict[str, Any] | None) -> dict[str, Any] | None:
+    def surrogate_predict(
+        self, params: dict[str, Any] | None, model: str | None = None
+    ) -> dict[str, Any] | None:
         if self.surrogate is None:
             return None
         vals = self._surrogate_params(params)
-        pred = self._surrogate_predict_raw(vals)
+        name, cand = self._candidate(model)
+        pred = self._surrogate_predict_raw(vals, cand)
+        selected = name == self.surrogate["family"]
+        r2 = cand.get("mean_r2")
         return {
             "params": vals,
             "prediction": {k: round(v, 2) for k, v in pred.items()},
             "model": {
-                "family": self.surrogate["family"], "n_samples": self.surrogate["n_samples"],
-                "mean_heldout_r2": round(self.surrogate["mean_r2"], 3),
+                "family": name, "kind": cand.get("kind"),
+                "selected": selected,
+                "n_samples": self.surrogate["n_samples"],
+                "mean_heldout_r2": round(float(r2), 3) if r2 is not None else round(self.surrogate["mean_r2"], 3),
+                "default_family": self.surrogate["family"],
                 "basis": "surrogate fitted to full GEOFF runs for the cached 7-day forecast",
             },
+            "candidates": self._candidates_public(),
             "note": "Valley-wide outlook from the Storm Lab surrogate; individual route times below use the road graph directly.",
         }
 
-    def surrogate_structure(self) -> dict[str, Any]:
-        """What the fitted surrogate is made of, read from the loaded artifact.
-
-        For the bundled boosted-tree model: the five inputs with their
-        standardiser, and per target head the number of trees, leaves, depth
-        and how many splits use each lever. Cached after the first call.
-        """
-        if self.surrogate is None:
-            return {"available": False, "reason": "No surrogate model artifact is loaded."}
+    def _inputs_public(self, scale) -> list[dict[str, Any]]:
         s = self.surrogate
-        if s.get("structure") is not None:
-            return s["structure"]
-        built = self._surrogate_boosting()
-        if built is None:
-            return {
-                "available": False,
-                "reason": (
-                    f"The bundled surrogate ({s['family']}) has no tree structure to draw; "
-                    "only boosted-tree artifacts can be opened node by node."
-                ),
-            }
-        scale, ests = built
         feats = s["features"]
-        nf = len(feats)
         inputs = []
         for i, f in enumerate(feats):
             spec = s["param_specs"][f]
@@ -402,6 +454,26 @@ class GulmargEngine:
                 "scaler_mean": round(float(scale.mean_[i]), 4),
                 "scaler_scale": round(float(scale.scale_[i]), 4),
             })
+        return inputs
+
+    def _head_scores(self, metrics: dict[str, Any]) -> list[dict[str, Any]]:
+        s = self.surrogate
+        heads = []
+        for k in s["targets"]:
+            m = (metrics or {}).get(k, {})
+            lo, hi = s["bounds"].get(k, (None, None))
+            heads.append({
+                "key": k,
+                "r2": m.get("r2"), "mae": m.get("mae"), "std": m.get("std"),
+                "bounds": [float(lo), float(hi)] if lo is not None else None,
+            })
+        return heads
+
+    def _structure_boosting(self, name: str, cand: dict[str, Any], scale, ests) -> dict[str, Any]:
+        s = self.surrogate
+        feats = s["features"]
+        nf = len(feats)
+        metric = cand.get("metrics") or s["metrics"]
         heads = []
         for k, est in zip(s["targets"], ests):
             trees = int(len(est._predictors))
@@ -414,7 +486,7 @@ class GulmargEngine:
                 leaves += int(leaf.sum())
                 depth = max(depth, int(nodes["depth"].max()))
                 splits += np.bincount(nodes["feature_idx"][~leaf], minlength=nf)[:nf]
-            m = s["metrics"].get(k, {})
+            m = metric.get(k, {})
             lo, hi = s["bounds"].get(k, (None, None))
             heads.append({
                 "key": k, "n_trees": trees,
@@ -425,19 +497,21 @@ class GulmargEngine:
                 "bounds": [float(lo), float(hi)] if lo is not None else None,
             })
         trained_at = s.get("trained_at")
-        structure = {
+        r2 = cand.get("mean_r2")
+        return {
             "available": True,
             "kind": "boosted_trees",
-            "family": s["family"],
+            "family": name,
+            "selected": name == s["family"],
             "estimator": type(ests[0]).__name__,
             "n_samples": s["n_samples"],
-            "mean_heldout_r2": round(s["mean_r2"], 3),
+            "mean_heldout_r2": round(float(r2), 3) if r2 is not None else round(s["mean_r2"], 3),
             "fingerprint": s.get("fingerprint"),
             "trained_at_utc": (
                 dt.datetime.fromtimestamp(float(trained_at), dt.timezone.utc).isoformat(timespec="seconds")
                 if trained_at else None
             ),
-            "inputs": inputs,
+            "inputs": self._inputs_public(scale),
             "heads": heads,
             "totals": {
                 "heads": len(heads),
@@ -446,22 +520,169 @@ class GulmargEngine:
                 "splits": sum(h["n_splits"] for h in heads),
             },
             "note": (
-                "The fitted surrogate is a gradient-boosted tree ensemble, not a neural network: "
-                "five levers are standardised and fed to one head per target, and each head adds "
-                "the leaf values of its boosted trees to a baseline."
+                "A gradient-boosted tree ensemble: five levers are standardised and fed to one "
+                "head per target, and each head adds the leaf values of its boosted trees to a "
+                "baseline. No hidden layers of neurons."
             ),
             "disclaimer": DISCLAIMER,
         }
-        s["structure"] = structure
-        return structure
 
-    def surrogate_trace(self, params: dict[str, Any] | None) -> dict[str, Any] | None:
+    def _structure_mlp(self, name: str, cand: dict[str, Any], scale, mlp) -> dict[str, Any]:
+        s = self.surrogate
+        feats = s["features"]
+        targets = s["targets"]
+        layers = [{
+            "kind": "input", "size": len(feats),
+            "labels": [s["param_specs"][f]["label"] for f in feats],
+            "keys": list(feats),
+        }]
+        weights = []
+        biases = []
+        for li, (W, b) in enumerate(zip(mlp.coefs_, mlp.intercepts_)):
+            W = np.asarray(W, dtype=float)
+            last = li == len(mlp.coefs_) - 1
+            layers.append({
+                "kind": "output" if last else "hidden",
+                "size": int(W.shape[1]),
+                "activation": "linear" if last else mlp.activation,
+                "labels": [TARGET_LABELS.get(t, t) for t in targets] if last else None,
+                "keys": list(targets) if last else None,
+            })
+            weights.append({
+                "shape": [int(W.shape[0]), int(W.shape[1])],
+                # Row-major flat list: [input node][output node]
+                "values": [round(float(v), 4) for v in W.reshape(-1)],
+                "max_abs": round(float(np.abs(W).max()), 4),
+            })
+            biases.append([round(float(v), 4) for v in np.asarray(b, dtype=float).reshape(-1)])
+        arch = cand.get("architecture") or {}
+        trained_at = s.get("trained_at")
+        r2 = cand.get("mean_r2")
+        n_params = int(sum(w.size for w in mlp.coefs_) + sum(b.size for b in mlp.intercepts_))
+        return {
+            "available": True,
+            "kind": "mlp",
+            "family": name,
+            "selected": name == s["family"],
+            "estimator": type(mlp).__name__,
+            "n_samples": s["n_samples"],
+            "mean_heldout_r2": round(float(r2), 3) if r2 is not None else None,
+            "fingerprint": s.get("fingerprint"),
+            "trained_at_utc": (
+                dt.datetime.fromtimestamp(float(trained_at), dt.timezone.utc).isoformat(timespec="seconds")
+                if trained_at else None
+            ),
+            "inputs": self._inputs_public(scale),
+            "layers": layers,
+            "weights": weights,
+            "biases": biases,
+            "n_weights": n_params,
+            "architecture": {
+                "hidden_layers": list(mlp.hidden_layer_sizes) if hasattr(mlp.hidden_layer_sizes, "__iter__") else [int(mlp.hidden_layer_sizes)],
+                "activation": mlp.activation,
+                "output_activation": "identity",
+                "optimizer": mlp.solver,
+                "alpha": mlp.alpha,
+                "learning_rate_init": mlp.learning_rate_init,
+                "max_iter": mlp.max_iter,
+                "early_stopping": bool(mlp.early_stopping),
+                "n_iter": int(getattr(mlp, "n_iter_", arch.get("n_iter", 0)) or 0),
+                "n_weights": n_params,
+            },
+            "heads": self._head_scores(cand.get("metrics") or {}),
+            "totals": {
+                "layers": len(layers),
+                "hidden_layers": len(layers) - 2,
+                "neurons": sum(int(l["size"]) for l in layers),
+                "weights": n_params,
+            },
+            "note": (
+                "A multilayer perceptron: five standardised levers -> "
+                + " -> ".join(str(int(n)) for n in (list(mlp.hidden_layer_sizes) if hasattr(mlp.hidden_layer_sizes, "__iter__") else [mlp.hidden_layer_sizes]))
+                + f" ReLU hidden neurons -> {len(targets)} linear outputs. Every connection weight "
+                "below is the fitted value; the trace shows each neuron's activation at the current levers."
+            ),
+            "disclaimer": DISCLAIMER,
+        }
+
+    def surrogate_structure(self, model: str | None = None) -> dict[str, Any]:
+        """What the fitted surrogate is made of, read from the loaded artifact.
+
+        For a boosted-tree model: the five inputs with their standardiser, and
+        per target head the number of trees, leaves, depth and how many splits
+        use each lever. For the neural network candidate: its layers, every
+        fitted weight and bias, and its held-out scores. `model` picks a
+        candidate by name; unknown names fall back to the selected model.
+        Cached per candidate after the first call.
+        """
+        if self.surrogate is None:
+            return {"available": False, "reason": "No surrogate model artifact is loaded."}
+        s = self.surrogate
+        name, cand = self._candidate(model)
+        cache = s.setdefault("structures", {})
+        if name in cache:
+            out = dict(cache[name])
+            out["candidates"] = self._candidates_public()
+            return out
+        pipe = cand["pipeline"]
+        try:
+            scale = pipe.named_steps["scale"]
+        except (AttributeError, KeyError):
+            return {
+                "available": False,
+                "reason": f"The bundled surrogate ({name}) has no readable scaler step.",
+            }
+        steps = getattr(pipe, "named_steps", {})
+        if "mlp" in steps:
+            structure = self._structure_mlp(name, cand, scale, steps["mlp"])
+        elif "hgb" in steps:
+            ests = list(steps["hgb"].estimators_)
+            if not ests or not all(
+                hasattr(e, "_predictors") and hasattr(e, "_baseline_prediction") for e in ests
+            ):
+                return {
+                    "available": False,
+                    "reason": f"The bundled surrogate ({name}) has no readable tree structure to draw.",
+                }
+            structure = self._structure_boosting(name, cand, scale, ests)
+        else:
+            return {
+                "available": False,
+                "reason": f"The bundled surrogate ({name}) has no drawable structure.",
+            }
+        cache[name] = structure
+        out = dict(structure)
+        out["candidates"] = self._candidates_public()
+        return out
+
+    def _mlp_activations(self, mlp, scale, x: np.ndarray) -> dict[str, Any]:
+        """Every neuron's activation at one input row for a fitted MLP."""
+        z = np.asarray(scale.transform(x), dtype=float)
+        acts = z[0].tolist()
+        layers_out = []
+        for li, (W, b) in enumerate(zip(mlp.coefs_, mlp.intercepts_)):
+            h = z @ np.asarray(W) + np.asarray(b)
+            last = li == len(mlp.coefs_) - 1
+            if not last:
+                h = np.maximum(h, 0.0)  # relu
+            layers_out.append([round(float(v), 4) for v in h[0].reshape(-1)])
+            z = h
+        return {
+            "z": {f: round(float(acts[i]), 3) for i, f in enumerate(self.surrogate["features"])},
+            "layers": layers_out,
+            "n_layers": len(layers_out),
+        }
+
+    def surrogate_trace(
+        self, params: dict[str, Any] | None, model: str | None = None
+    ) -> dict[str, Any] | None:
         """Live state of the fitted surrogate at one slider setting.
 
         Returns the standardised inputs, the clipped prediction and, for a
-        boosted-tree artifact, every tree's leaf value for this setting (the
+        boosted-tree candidate, every tree's leaf value for this setting (the
         leaf values plus each head's baseline are the raw prediction before
-        clipping), plus a one-lever-at-a-time response curve for every lever
+        clipping); for the neural network candidate, every neuron's activation
+        per layer. Plus a one-lever-at-a-time response curve for every lever
         and target with the other four held at the given settings.
         """
         if self.surrogate is None:
@@ -470,32 +691,58 @@ class GulmargEngine:
         feats = s["features"]
         vals = self._surrogate_params(params)
         x = np.array([[vals[f] for f in feats]], dtype=float)
-        pred = self._surrogate_predict_raw(vals)
+        name, cand = self._candidate(model)
+        pipe = cand["pipeline"]
+        pred = self._surrogate_predict_raw(vals, cand)
         out: dict[str, Any] = {
             "params": vals,
             "prediction": {k: round(v, 2) for k, v in pred.items()},
+            "model": {
+                "family": name, "kind": cand.get("kind"),
+                "selected": name == s["family"],
+                "default_family": s["family"],
+                "mean_heldout_r2": cand.get("mean_r2"),
+            },
+            "candidates": self._candidates_public(),
+            # Same levers, every fitted candidate: lets the panel show the
+            # boosted trees and the neural network side by side, live.
+            "candidate_predictions": {
+                cname: {k: round(v, 2) for k, v in self._surrogate_predict_raw(vals, ccand).items()}
+                for cname, ccand in s["candidates"].items()
+            },
         }
-        built = self._surrogate_boosting()
-        if built is not None:
-            scale, ests = built
-            xs = scale.transform(x)[0]
-            xsv = xs.tolist()
-            out["z"] = {f: round(float(xs[i]), 3) for i, f in enumerate(feats)}
-            tables = self._surrogate_tables(ests)
-            contributions: dict[str, list[float]] = {}
-            baseline: dict[str, float] = {}
-            for k, est in zip(s["targets"], ests):
-                leaves = []
-                for feat, thr, left, right, leaf, val in tables[k]:
-                    i = 0
-                    while not leaf[i]:
-                        i = left[i] if xsv[feat[i]] <= thr[i] else right[i]
-                    leaves.append(round(val[i], 4))
-                contributions[k] = leaves
-                baseline[k] = round(float(est._baseline_prediction.ravel()[0]), 4)
-            out["baseline"] = baseline
-            out["contributions"] = contributions
-            out["tree_counts"] = {k: len(v) for k, v in contributions.items()}
+        steps = getattr(pipe, "named_steps", {})
+        if "hgb" in steps:
+            scale = steps["scale"]
+            ests = list(steps["hgb"].estimators_)
+            try:
+                xs = scale.transform(x)[0]
+                out["z"] = {f: round(float(xs[i]), 3) for i, f in enumerate(feats)}
+                tables = self._surrogate_tables(ests)
+                contributions: dict[str, list[float]] = {}
+                baseline: dict[str, float] = {}
+                xsv = xs.tolist()
+                for k, est in zip(s["targets"], ests):
+                    leaves = []
+                    for feat, thr, left, right, leaf, val in tables[k]:
+                        i = 0
+                        while not leaf[i]:
+                            i = left[i] if xsv[feat[i]] <= thr[i] else right[i]
+                        leaves.append(round(val[i], 4))
+                    contributions[k] = leaves
+                    baseline[k] = round(float(est._baseline_prediction.ravel()[0]), 4)
+                out["baseline"] = baseline
+                out["contributions"] = contributions
+                out["tree_counts"] = {k: len(v) for k, v in contributions.items()}
+            except Exception as exc:  # internals vary across sklearn builds
+                out["internals_error"] = str(exc)
+        elif "mlp" in steps:
+            try:
+                mlp = steps["mlp"]
+                out["mlp"] = self._mlp_activations(mlp, steps["scale"], x)
+                out["n_layers"] = len(mlp.coefs_) + 1
+            except Exception as exc:
+                out["internals_error"] = str(exc)
         # All five sweeps go through one predict call: the multi-output
         # wrapper's per-call overhead is about as large as the trees themselves.
         npts = SURROGATE_CURVE_POINTS
@@ -508,7 +755,7 @@ class GulmargEngine:
             block[:, fi] = grid
             grids.append((f, grid))
             blocks.append(block)
-        raw_all = s["pipeline"].predict(np.vstack(blocks))
+        raw_all = pipe.predict(np.vstack(blocks))
         curves: dict[str, Any] = {}
         for bi, (f, grid) in enumerate(grids):
             raw = raw_all[bi * npts:(bi + 1) * npts]
@@ -522,8 +769,13 @@ class GulmargEngine:
         out["note"] = (
             "Each point on a response curve is the fitted surrogate's prediction with one lever "
             "moved and the other four held at these settings, clipped to the range seen in training. "
-            "Leaf values are the raw units of the boosted trees; baseline plus all leaf values is "
-            "the prediction before clipping."
+            + (
+                "Leaf values are the raw units of the boosted trees; baseline plus all leaf values is "
+                "the prediction before clipping."
+                if "hgb" in steps
+                else "Neuron activations are the layer-by-layer values for this setting; the last "
+                "layer is the raw prediction before clipping."
+            )
         )
         return out
 
@@ -1182,6 +1434,7 @@ class GulmargEngine:
                     "family": self.surrogate["family"], "n_samples": self.surrogate["n_samples"],
                     "mean_heldout_r2": round(self.surrogate["mean_r2"], 3),
                     "metrics": self.surrogate["metrics"], "bounds": self.surrogate["bounds"],
+                    "candidates": self._candidates_public(),
                 },
             },
             "disclaimer": DISCLAIMER,

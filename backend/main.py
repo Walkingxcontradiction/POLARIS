@@ -137,6 +137,10 @@ class OutlookRequest(BaseModel):
 
     storm_params: StormParams | None = Field(
         None, description="Storm Lab slider settings; omitted fields take GEOFF's defaults.")
+    model: str | None = Field(
+        None, description=(
+            "Which fitted candidate to run: the selected one by default, or e.g. "
+            "'neural (MLP)' to run the neural network candidate on the same levers."))
 
 
 def _engine() -> GulmargEngine:
@@ -217,30 +221,34 @@ def outlook(req: OutlookRequest | None = None) -> dict[str, Any]:
     forecast: not a weather forecast and not observed data."""
     eng = _engine()
     storm = req.storm_params.model_dump(exclude_none=True) if req and req.storm_params else None
-    out = eng.surrogate_predict(storm or None)
+    out = eng.surrogate_predict(storm or None, model=req.model if req else None)
     if out is None:
         return {"available": False, "reason": "No surrogate model artifact is loaded."}
     return {"available": True, **out, "disclaimer": DISCLAIMER}
 
 
 @app.get("/surrogate")
-def surrogate() -> dict[str, Any]:
+def surrogate(model: str | None = None) -> dict[str, Any]:
     """What the fitted Storm Lab surrogate is made of, read from the loaded
-    artifact: the five inputs with their standardiser, and for every target
-    head the number of boosted trees, leaves, depth and split counts per
-    lever. The bundled model is gradient-boosted trees, not a neural network."""
-    return _engine().surrogate_structure()
+    artifact. For the selected boosted-tree model: the five inputs with their
+    standardiser, and per target head the number of trees, leaves, depth and
+    split counts per lever. Pass ?model=neural%20(MLP) for the fitted neural
+    network candidate: its layers, every weight and bias, and held-out scores.
+    Both were fitted at the same time; the boosted trees won the held-out
+    bake-off and are the model the outlook uses by default."""
+    return _engine().surrogate_structure(model=model)
 
 
 @app.post("/surrogate/trace")
 def surrogate_trace(req: OutlookRequest | None = None) -> dict[str, Any]:
-    """Live state of the fitted surrogate for the given slider settings:
-    standardised inputs, clipped prediction, each tree's leaf value for this
-    setting (they add up to the raw prediction before clipping) and a
-    one-lever-at-a-time response curve for every lever and target."""
+    """Live state of a fitted candidate for the given slider settings:
+    standardised inputs, clipped prediction, each boosted tree's leaf value (or
+    each MLP neuron's activation) for this setting, and a one-lever-at-a-time
+    response curve for every lever and target. Pass {"model": "neural (MLP)"}
+    to trace the neural network candidate; omitted, the selected model runs."""
     eng = _engine()
     storm = req.storm_params.model_dump(exclude_none=True) if req and req.storm_params else None
-    out = eng.surrogate_trace(storm or None)
+    out = eng.surrogate_trace(storm or None, model=req.model if req else None)
     if out is None:
         return {"available": False, "reason": "No surrogate model artifact is loaded."}
     return {"available": True, **out, "disclaimer": DISCLAIMER}

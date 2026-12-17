@@ -278,7 +278,7 @@
      52.0
     ]
    },
-   "trained_at_utc": "2026-12-16T05:44:04+00:00",
+   "trained_at_utc": "2026-12-17T14:17:10+00:00",
    "baseline_exact_run": {
     "loading_snow_cm": 18.55,
     "valley_snow_cm": 33.524,
@@ -298,6 +298,129 @@
     "n_over_2h": 0.005,
     "n_over_4h": 0.0,
     "n_losing_access": 25.098
+   },
+   "candidates": {
+    "neural (MLP)": {
+     "kind": "mlp",
+     "selected": false,
+     "mean_heldout_r2": 0.792,
+     "metrics": {
+      "loading_snow_cm": {
+       "r2": 0.842,
+       "mae": 6.925,
+       "std": 22.373
+      },
+      "valley_snow_cm": {
+       "r2": 0.853,
+       "mae": 10.935,
+       "std": 38.802
+      },
+      "valley_rain_mm": {
+       "r2": 0.936,
+       "mae": 5.459,
+       "std": 29.703
+      },
+      "median_effective_min": {
+       "r2": 0.772,
+       "mae": 8.338,
+       "std": 21.09
+      },
+      "p90_effective_min": {
+       "r2": 0.773,
+       "mae": 23.573,
+       "std": 59.431
+      },
+      "n_over_2h": {
+       "r2": 0.698,
+       "mae": 1.436,
+       "std": 3.105
+      },
+      "n_over_4h": {
+       "r2": 0.0,
+       "mae": 0.121,
+       "std": 0.0
+      },
+      "n_losing_access": {
+       "r2": 0.668,
+       "mae": 11.219,
+       "std": 23.644
+      }
+     },
+     "architecture": {
+      "hidden_layers": [
+       64,
+       32
+      ],
+      "activation": "relu",
+      "n_inputs": 5,
+      "n_outputs": 8,
+      "n_weights": 2728,
+      "optimizer": "adam",
+      "alpha": 0.0001,
+      "learning_rate_init": 0.003,
+      "max_iter": 3000,
+      "early_stopping": true,
+      "n_iter": 545,
+      "n_layers": 4
+     }
+    },
+    "gradient boosting": {
+     "kind": "boosted_trees",
+     "selected": true,
+     "mean_heldout_r2": 0.881,
+     "metrics": {
+      "loading_snow_cm": {
+       "r2": 0.901,
+       "mae": 3.414,
+       "std": 22.373
+      },
+      "valley_snow_cm": {
+       "r2": 0.944,
+       "mae": 6.37,
+       "std": 38.802
+      },
+      "valley_rain_mm": {
+       "r2": 0.863,
+       "mae": 4.441,
+       "std": 29.703
+      },
+      "median_effective_min": {
+       "r2": 0.906,
+       "mae": 4.423,
+       "std": 21.09
+      },
+      "p90_effective_min": {
+       "r2": 0.85,
+       "mae": 14.429,
+       "std": 59.431
+      },
+      "n_over_2h": {
+       "r2": 0.844,
+       "mae": 0.814,
+       "std": 3.105
+      },
+      "n_over_4h": {
+       "r2": 0.0,
+       "mae": 0.0,
+       "std": 0.0
+      },
+      "n_losing_access": {
+       "r2": 0.861,
+       "mae": 4.874,
+       "std": 23.644
+      }
+     },
+     "architecture": {
+      "n_trees": 2400,
+      "max_iter": 300,
+      "learning_rate": 0.08,
+      "max_leaf_nodes": 15,
+      "min_samples_leaf": 4,
+      "l2_regularization": 0.001,
+      "n_inputs": 5,
+      "n_outputs": 8
+     }
+    }
    }
   }
  },

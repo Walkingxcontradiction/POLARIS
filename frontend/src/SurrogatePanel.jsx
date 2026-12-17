@@ -6,11 +6,17 @@ import { fmtLever } from "./ui.js";
  * "Inside the surrogate" panel for Snow Lab.
  *
  * Draws what the backend actually loaded (GET /surrogate) and its live state
- * at the current lever settings (POST /surrogate/trace): the five standardised
- * lever inputs, one head per target of boosted trees with each tree's leaf
- * value for this setting, and how every target responds when one lever is
- * swept across its full range. The bundled model is gradient-boosted trees,
- * not a neural network, and the copy says so.
+ * at the current lever settings (POST /surrogate/trace). Two real fitted models
+ * were trained on the same 131 GEOFF runs:
+ *  - gradient-boosted trees: the selected model (mean held-out R² 0.881). The
+ *    panel shows the five standardised lever inputs, one head per target of
+ *    boosted trees with each tree's leaf value at this setting.
+ *  - a neural network (MLP, 5 → 64 → 32 → 8): scored 0.792 on the same
+ *    held-out runs, so it is not the model the outlook uses, but it is real,
+ *    kept in the artifact, and can be run live here: every weight it learned,
+ *    each neuron's activation and its own lever response curves.
+ * A switch picks which candidate is drawn; the copy never claims the selected
+ * model is a neural network, and never hides that the MLP is one.
  */
 
 /** Display metadata for the surrogate's targets (shapes match /surrogate heads). */
@@ -34,8 +40,9 @@ const SHORT_FEATURE = {
   orographic_gradient_pct_per_km: "orography",
 };
 
-/** Structure never changes for a bundled artifact, so keep it across tab switches. */
-let structureCache = null;
+/** Structure never changes for a bundled artifact, so keep it across tab switches.
+ *  Keyed by candidate name; "default" is whichever model the backend selected. */
+const structureCache = {};
 
 /* ---------- number formatting ---------- */
 
@@ -477,6 +484,433 @@ function CompactModel({ inputs, heads, trace, focusKey, onFocus, selOutput, onSe
   );
 }
 
+/* ---------- the neural-network candidate: layers, every weight, live activations ---------- */
+
+const MLP_H1_X = 322;
+const MLP_H2_X = 520;
+const MLP_OUT_X = 706;
+const MLP_OUT_W = 362;
+const MLP_OUT_TOP0 = 46;
+const MLP_OUT_STEP = 78;
+const MLP_OUT_H = 58;
+const MLP_Y0 = 32;
+const MLP_Y1 = 566;
+
+function layerYs(n) {
+  const ys = [];
+  for (let i = 0; i < n; i++) {
+    ys.push(n <= 1 ? (MLP_Y0 + MLP_Y1) / 2 : MLP_Y0 + ((MLP_Y1 - MLP_Y0) * i) / (n - 1));
+  }
+  return ys;
+}
+
+function maxAbsOf(arr) {
+  let m = 0;
+  for (let i = 0; i < arr.length; i++) {
+    const a = Math.abs(arr[i]);
+    if (a > m) m = a;
+  }
+  return m || 1;
+}
+
+function maxPosOf(arr) {
+  let m = 0;
+  for (let i = 0; i < arr.length; i++) if (arr[i] > m) m = arr[i];
+  return m || 1;
+}
+
+const mlpOutTop = (i) => MLP_OUT_TOP0 + i * MLP_OUT_STEP;
+
+function NeuralGraph({ inputs, structure, trace }) {
+  const params = trace.params || {};
+  const act = trace.mlp?.layers || [];
+  const a1 = act[0] || [];
+  const a2 = act[1] || [];
+  const a3 = act[2] || [];
+  const layers = structure.layers || [];
+  const outputs = layers[3] || { keys: [] };
+  const weights = structure.weights || [];
+  const nH1 = layers[1]?.size || 0;
+  const nH2 = layers[2]?.size || 0;
+  const allKeys = outputs.keys || [];
+  const shown = allKeys
+    .map((k, i) => ({ key: k, idx: i }))
+    .filter((o) => !HIDDEN_HEADS.has(o.key));
+  const shownKey = shown.map((o) => o.key).join("|");
+  const y1 = useMemo(() => layerYs(nH1), [nH1]);
+  const y2 = useMemo(() => layerYs(nH2), [nH2]);
+  const preds = trace.candidate_predictions || {};
+  const mlpName = structure.family;
+  const otherName = Object.keys(preds).find((n) => n !== mlpName) || null;
+  const other = otherName ? preds[otherName] : null;
+  const otherShort = otherName && otherName.indexOf("boost") >= 0 ? "boosted trees" : otherName || "other model";
+
+  const edges = useMemo(() => {
+    const W0 = weights[0];
+    const W1 = weights[1];
+    const W2 = weights[2];
+    const inE = [];
+    const midE = [];
+    const outE = [];
+    if (!W0 || !W1 || !W2 || !y1.length || !y2.length || !shown.length) return { inE, midE, outE };
+    const v0 = W0.values;
+    const v1 = W1.values;
+    const v2 = W2.values;
+    const nOut = W2.shape[1];
+    const m0 = maxAbsOf(v0);
+    for (let inp = 0; inp < inputs.length && inp < 5; inp++) {
+      for (let j = 0; j < nH1; j++) {
+        const w = v0[inp * nH1 + j] || 0;
+        if (!w) continue;
+        inE.push({ x1: IN_X + IN_W, y1: inCy(inp), x2: MLP_H1_X, y2: y1[j], neg: w < 0, s: Math.abs(w) / m0 });
+      }
+    }
+    // hidden 1 -> hidden 2: the strongest twelve incoming edges per neuron,
+    // ranked by |weight × activation| so the live signal path is what shows.
+    const picks = [];
+    let gmax = 1e-9;
+    for (let k = 0; k < nH2; k++) {
+      const cands = [];
+      for (let j = 0; j < nH1; j++) {
+        const w = v1[j * nH2 + k] || 0;
+        const s = Math.abs(w) * (a1[j] ?? 0);
+        if (s > 0) cands.push({ j, w, s });
+      }
+      cands.sort((p, q) => q.s - p.s);
+      for (const c of cands.slice(0, 12)) {
+        picks.push({ x1: MLP_H1_X, y1: y1[c.j], x2: MLP_H2_X, y2: y2[k], neg: c.w < 0, s: c.s });
+        if (c.s > gmax) gmax = c.s;
+      }
+    }
+    for (const e of picks) midE.push({ ...e, s: e.s / gmax });
+    // hidden 2 -> shown outputs: the strongest ten per output.
+    const picksOut = [];
+    let gmax2 = 1e-9;
+    shown.forEach((o, si) => {
+      const cands = [];
+      for (let k = 0; k < nH2; k++) {
+        const w = v2[k * nOut + o.idx] || 0;
+        const s = Math.abs(w) * (a2[k] ?? 0);
+        if (s > 0) cands.push({ k, w, s });
+      }
+      cands.sort((p, q) => q.s - p.s);
+      for (const c of cands.slice(0, 10)) {
+        picksOut.push({ x1: MLP_H2_X, y1: y2[c.k], x2: MLP_OUT_X, y2: mlpOutTop(si) + 29, neg: c.w < 0, s: c.s });
+        if (c.s > gmax2) gmax2 = c.s;
+      }
+    });
+    for (const e of picksOut) outE.push({ ...e, s: e.s / gmax2 });
+    return { inE, midE, outE };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weights, nH1, nH2, y1, y2, a1, a2, shownKey, inputs]);
+
+  const m1 = maxPosOf(a1);
+  const m2 = maxPosOf(a2);
+
+  return (
+    <svg
+      viewBox={`0 0 ${VB_W} ${VB_H}`}
+      className="block h-auto w-full select-none"
+      role="group"
+      aria-label="The fitted neural network candidate: five lever inputs, two hidden layers of 64 and 32 ReLU neurons, and seven shown output heads, with live activations at the current levers"
+    >
+      <g fontFamily={MONO} fontSize="8" letterSpacing="1.3" fill="#6f6c62">
+        <text x={IN_X} y="18">LEVERS · 5 INPUTS</text>
+        <text x={MLP_H1_X} y="18" textAnchor="middle">HIDDEN 1 · {nH1} RELU</text>
+        <text x={MLP_H2_X} y="18" textAnchor="middle">HIDDEN 2 · {nH2} RELU</text>
+        <text x={MLP_OUT_X + 12} y="18">OUTPUT · {shown.length} SHOWN HEADS</text>
+        <text x={VB_W - 10} y="18" textAnchor="end">PREDICTION</text>
+      </g>
+
+      {/* input -> hidden 1: every fitted weight, 5 × nH1 */}
+      <g fill="none">
+        {edges.inE.map((e, i) => (
+          <line
+            key={`i${i}`}
+            x1={e.x1}
+            y1={e.y1}
+            x2={e.x2}
+            y2={e.y2}
+            stroke={e.neg ? "#cf432b" : "#1f6a85"}
+            strokeOpacity={0.04 + 0.34 * e.s}
+            strokeWidth={0.4 + 1.1 * e.s}
+          />
+        ))}
+        {edges.midE.map((e, i) => (
+          <line
+            key={`m${i}`}
+            x1={e.x1}
+            y1={e.y1}
+            x2={e.x2}
+            y2={e.y2}
+            stroke={e.neg ? "#cf432b" : "#1f6a85"}
+            strokeOpacity={0.1 + 0.75 * e.s}
+            strokeWidth={0.45 + 1.7 * e.s}
+          />
+        ))}
+        {edges.outE.map((e, i) => (
+          <line
+            key={`o${i}`}
+            x1={e.x1}
+            y1={e.y1}
+            x2={e.x2}
+            y2={e.y2}
+            stroke={e.neg ? "#cf432b" : "#1f6a85"}
+            strokeOpacity={0.1 + 0.7 * e.s}
+            strokeWidth={0.45 + 1.5 * e.s}
+          />
+        ))}
+      </g>
+
+      {/* input cards */}
+      {inputs.map((inp, i) => {
+        const top = inTop(i);
+        const v = Number(params[inp.key] ?? inp.default);
+        const moved = Math.abs(v - inp.default) > 1e-9;
+        const zv = trace.mlp?.z?.[inp.key];
+        return (
+          <g key={inp.key}>
+            <rect
+              x={IN_X}
+              y={top}
+              width={IN_W}
+              height={IN_H}
+              fill="#f4f0e6"
+              stroke="#16191c"
+              strokeOpacity={moved ? 0.6 : 0.25}
+              strokeWidth="1"
+            />
+            <text x={IN_X + 10} y={top + 14} fontFamily={MONO} fontSize="7.5" letterSpacing="1" fill="#6f6c62">
+              {(SHORT_FEATURE[inp.key] || inp.key).toUpperCase()}
+              {moved ? " · MOVED" : ""}
+            </text>
+            <text x={IN_X + 10} y={top + 33} fontFamily={MONO} fontSize="13" fontWeight="600" fill="#16191c">
+              {fmtLever(inp.key, v)}
+            </text>
+            <text x={IN_X + 10} y={top + 49} fontFamily={MONO} fontSize="7.5" fill="#6f6c62">
+              {zv == null ? "…" : `z ${zv >= 0 ? "+" : "−"}${Math.abs(zv).toFixed(2)} → 64 neurons`}
+            </text>
+          </g>
+        );
+      })}
+
+      {/* hidden 1 neurons: opacity = ReLU activation at this setting */}
+      {y1.map((y, j) => {
+        const a = a1[j] ?? 0;
+        const t = Math.min(1, a / m1);
+        return (
+          <circle
+            key={`h1-${j}`}
+            cx={MLP_H1_X}
+            cy={y}
+            r={2.4 + 1.4 * t}
+            fill="#1f6a85"
+            fillOpacity={0.12 + 0.88 * t}
+            stroke="#16191c"
+            strokeOpacity="0.28"
+            strokeWidth="0.5"
+          />
+        );
+      })}
+
+      {/* hidden 2 neurons */}
+      {y2.map((y, k) => {
+        const a = a2[k] ?? 0;
+        const t = Math.min(1, a / m2);
+        return (
+          <circle
+            key={`h2-${k}`}
+            cx={MLP_H2_X}
+            cy={y}
+            r={3.4 + 1.8 * t}
+            fill="#1f6a85"
+            fillOpacity={0.12 + 0.88 * t}
+            stroke="#16191c"
+            strokeOpacity="0.3"
+            strokeWidth="0.5"
+          />
+        );
+      })}
+
+      {/* outputs: the MLP's own prediction beside the other fitted model's */}
+      {shown.map((o, si) => {
+        const top = mlpOutTop(si);
+        const meta = HEAD_META[o.key] || { label: o.key, unit: "", digits: 1 };
+        const val = trace.prediction?.[o.key];
+        const otherVal = other?.[o.key];
+        const ov = a3[o.idx] ?? null;
+        return (
+          <g key={o.key}>
+            <rect x={MLP_OUT_X} y={top} width={MLP_OUT_W} height={MLP_OUT_H} fill="#f4f0e6" stroke="#16191c" strokeOpacity="0.22" strokeWidth="1" />
+            <circle
+              cx={MLP_OUT_X}
+              cy={top + 29}
+              r="3.2"
+              fill="#1f6a85"
+              fillOpacity={ov == null ? 0.3 : 0.25 + 0.75 * Math.min(1, Math.abs(ov) / 40)}
+            />
+            <text x={MLP_OUT_X + 12} y={top + 17} fontFamily={SANS} fontSize="11.5" fontWeight="600" fill="#16191c">
+              {meta.label}
+            </text>
+            <text x={MLP_OUT_X + 12} y={top + 45} fontFamily={MONO} fontSize="15" fontWeight="600" fill="#16191c">
+              {fmtHead(o.key, val)}{" "}
+              <tspan fontSize="7.5" fontWeight="400" fill="#6f6c62">
+                {meta.unit}
+              </tspan>
+            </text>
+            {otherVal != null && (
+              <text x={MLP_OUT_X + MLP_OUT_W - 10} y={top + 45} textAnchor="end" fontFamily={MONO} fontSize="8" fill="#6f6c62">
+                {otherShort} {fmtHead(o.key, otherVal)}
+                {otherName === mlpName ? "" : ""}
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/* ---------- compact (below xl): the same network as live strips ---------- */
+
+function MlpCompact({ inputs, structure, trace, heads, selOutput, onSelectOutput }) {
+  const params = trace.params || {};
+  const layers = structure.layers || [];
+  const hidden = layers.filter((l) => l.kind === "hidden");
+  const act = trace.mlp?.layers || [];
+  const preds = trace.candidate_predictions || {};
+  const mlpName = structure.family;
+  const otherName = Object.keys(preds).find((n) => n !== mlpName) || null;
+  const other = otherName ? preds[otherName] : null;
+  const otherShort = otherName && otherName.indexOf("boost") >= 0 ? "boosted trees" : otherName || "";
+  const z = trace.mlp?.z || {};
+
+  return (
+    <div>
+      <p className="kicker">Layers · {layers.map((l) => l.size).join(" → ")}</p>
+      <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+        {inputs.map((inp) => {
+          const v = Number(params[inp.key] ?? inp.default);
+          const moved = Math.abs(v - inp.default) > 1e-9;
+          const zv = z[inp.key];
+          return (
+            <div key={inp.key} className="border border-ink/20 bg-paper-light/70 px-2.5 py-2">
+              <span className="block font-mono text-[8px] uppercase leading-snug tracking-[0.12em] text-ink-mute">
+                {inp.label}
+                {moved ? " · moved" : ""}
+              </span>
+              <span className="mt-0.5 block font-mono text-[13px] font-semibold text-ink">{fmtLever(inp.key, v)}</span>
+              <span className="mt-0.5 block font-mono text-[8px] text-ink-soft">
+                {zv == null ? "…" : `z ${zv >= 0 ? "+" : "−"}${Math.abs(zv).toFixed(2)}`}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      {hidden.map((layer, li) => {
+        const a = act[li] || [];
+        const max = Math.max(1e-9, ...a.map((x) => Math.max(0, x)));
+        return (
+          <div key={li} className="mt-3">
+            <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-ink-mute">
+              Hidden {li + 1} · {layer.size} {String(layer.activation || "").toUpperCase()} neurons · square opacity = activation now
+            </p>
+            <div className="mt-1 flex flex-wrap gap-[2px]" aria-hidden="true">
+              {a.map((x, j) => (
+                <span
+                  key={j}
+                  className="inline-block h-[7px] w-[7px]"
+                  style={{
+                    background: "#1f6a85",
+                    opacity: 0.1 + 0.9 * Math.min(1, Math.max(0, x) / max),
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+
+      <p className="kicker mt-4">Outputs · 7 shown heads (8 fitted)</p>
+      <div className="mt-2 flex flex-col gap-1.5">
+        {heads.map((h) => {
+          const meta = HEAD_META[h.key] || { label: h.key, unit: "", digits: 1 };
+          const on = selOutput === h.key;
+          return (
+            <button
+              key={h.key}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onSelectOutput(h.key)}
+              className={`block w-full border px-2.5 py-2 text-left transition ${
+                on ? "border-ink bg-paper-light" : "border-ink/15 bg-paper-light/70 hover:border-ink/40"
+              }`}
+            >
+              <span className="flex items-baseline justify-between gap-2">
+                <span className="text-[11.5px] font-semibold leading-tight text-ink">{meta.label}</span>
+                <span className="shrink-0 whitespace-nowrap font-mono text-[13px] font-semibold text-ink">
+                  {fmtHead(h.key, trace.prediction?.[h.key])}{" "}
+                  <span className="text-[7.5px] font-normal uppercase tracking-[0.08em] text-ink-mute">
+                    {meta.unit}
+                  </span>
+                </span>
+              </span>
+              <span className="mt-1 block font-mono text-[8px] uppercase leading-snug tracking-[0.06em] text-ink-mute">
+                {h.r2 != null ? `held-out R² ${Number(h.r2).toFixed(2)} · MAE ${Number(h.mae).toFixed(1)}` : "held-out score not available"}
+                {other && other[h.key] != null ? ` · ${otherShort} ${fmtHead(h.key, other[h.key])}` : ""}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- same levers, both fitted candidates side by side ---------- */
+
+function CandidateTable({ trace, heads }) {
+  const preds = trace.candidate_predictions || {};
+  const cands = trace.candidates || [];
+  const mlp = cands.find((c) => c.kind === "mlp");
+  const boosted = cands.find((c) => c.kind === "boosted_trees");
+  if (!mlp || !boosted) return null;
+  return (
+    <div className="mt-4 overflow-x-auto border border-ink/15">
+      <table className="w-full min-w-[520px] border-collapse text-left">
+        <thead>
+          <tr className="bg-paper-light/80 font-mono text-[8px] uppercase tracking-[0.1em] text-ink-mute">
+            <th className="border-b border-ink/15 px-3 py-2 font-medium">Target (same levers)</th>
+            <th className="border-b border-ink/15 px-3 py-2 font-medium">{boosted.name} · selected</th>
+            <th className="border-b border-ink/15 px-3 py-2 font-medium">{mlp.name} · not selected</th>
+            <th className="border-b border-ink/15 px-3 py-2 font-medium">Held-out R²</th>
+          </tr>
+        </thead>
+        <tbody>
+          {heads.map((h) => {
+            const meta = HEAD_META[h.key] || { label: h.key, unit: "", digits: 1 };
+            return (
+              <tr key={h.key} className="align-baseline">
+                <td className="border-b border-ink/10 px-3 py-1.5 text-[11.5px] leading-snug text-ink-soft">{meta.label}</td>
+                <td className="border-b border-ink/10 px-3 py-1.5 font-mono text-[11.5px] font-semibold text-ink">
+                  {fmtHead(h.key, preds[boosted.name]?.[h.key])}
+                </td>
+                <td className="border-b border-ink/10 px-3 py-1.5 font-mono text-[11.5px] font-semibold text-ink">
+                  {fmtHead(h.key, preds[mlp.name]?.[h.key])}
+                </td>
+                <td className="border-b border-ink/10 px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.06em] text-ink-mute">
+                  {Number(boosted.metrics?.[h.key]?.r2 ?? 0).toFixed(2)} vs {Number(mlp.metrics?.[h.key]?.r2 ?? 0).toFixed(2)}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /* ---------- response charts: one lever swept at a time ---------- */
 
 const CHART_W = 180;
@@ -573,7 +1007,7 @@ const chipClass = (on) =>
     on ? "border-ink bg-ink text-paper" : "border-ink/25 text-ink-soft hover:border-ink hover:text-ink"
   }`;
 
-function PanelShell({ title, children }) {
+function PanelShell({ title, children, controls }) {
   return (
     <section className="sheet px-4 py-5 sm:px-7 sm:py-6" aria-labelledby="model-view-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -586,14 +1020,21 @@ function PanelShell({ title, children }) {
             {title}
           </h3>
         </div>
+        {controls}
       </div>
       {children}
     </section>
   );
 }
 
+const CACHE_DEFAULT = "default";
+const MLP_CANDIDATE = "neural (MLP)";
+
 export default function SurrogatePanel({ active, paramKey }) {
-  const [structure, setStructure] = useState(structureCache);
+  // null = whichever candidate the backend selected (the boosted trees).
+  const [modelName, setModelName] = useState(null);
+  const cacheKey = modelName || CACHE_DEFAULT;
+  const [structure, setStructure] = useState(structureCache[cacheKey] || null);
   const [structureError, setStructureError] = useState(null);
   const [structureSeq, setStructureSeq] = useState(0);
   const [trace, setTrace] = useState(null);
@@ -603,16 +1044,23 @@ export default function SurrogatePanel({ active, paramKey }) {
   const [focusKey, setFocusKey] = useState(null);
   const [selOutput, setSelOutput] = useState("loading_snow_cm");
 
-  // What the artifact is made of: fetched once, with two quiet retries.
+  // What the artifact is made of: fetched once per candidate, with two quiet retries.
   useEffect(() => {
-    if (structureCache) return undefined;
+    if (structureCache[cacheKey]) {
+      setStructure(structureCache[cacheKey]);
+      setStructureError(null);
+      return undefined;
+    }
+    setStructure(null);
     let cancelled = false;
     let timer = null;
     let attempt = 0;
     setStructureError(null);
     const load = async () => {
       try {
-        const res = await fetch(`${API_URL}/surrogate`);
+        const url =
+          `${API_URL}/surrogate` + (modelName ? `?model=${encodeURIComponent(modelName)}` : "");
+        const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
         if (cancelled) return;
@@ -620,7 +1068,7 @@ export default function SurrogatePanel({ active, paramKey }) {
           setStructureError(json?.reason || "The fitted model structure is not available.");
           return;
         }
-        structureCache = json;
+        structureCache[cacheKey] = json;
         setStructure(json);
         setStructureError(null);
       } catch (e) {
@@ -635,7 +1083,8 @@ export default function SurrogatePanel({ active, paramKey }) {
       cancelled = true;
       if (timer) window.clearTimeout(timer);
     };
-  }, [structureSeq]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [structureSeq, modelName]);
 
   // Live state at the current slider settings; refreshed after a short pause in dragging.
   useEffect(() => {
@@ -644,7 +1093,9 @@ export default function SurrogatePanel({ active, paramKey }) {
     setLoading(true);
     const timer = window.setTimeout(async () => {
       try {
-        const data = await postJson("/surrogate/trace", { storm_params: active }, controller.signal);
+        const body = { storm_params: active };
+        if (modelName) body.model = modelName;
+        const data = await postJson("/surrogate/trace", body, controller.signal);
         if (!data || data.available === false) {
           throw new Error(data?.reason || "The live model state is not available.");
         }
@@ -663,16 +1114,48 @@ export default function SurrogatePanel({ active, paramKey }) {
     };
     // paramKey captures every lever value; `active` is a new object each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [structure, paramKey, traceSeq]);
+  }, [structure, paramKey, traceSeq, modelName]);
 
   const heads = useMemo(
     () => (structure?.heads || []).filter((h) => !HIDDEN_HEADS.has(h.key)),
     [structure]
   );
 
+  // The candidate switch exists only when the artifact carries both models.
+  const candidates = Array.isArray(structure?.candidates) ? structure.candidates : [];
+  const mlpCand = candidates.find((c) => c.kind === "mlp") || null;
+  const selectedCand = candidates.find((c) => c.selected) || null;
+  const mlpTrace = structure?.kind === "mlp";
+  const switchRow =
+    mlpCand && selectedCand ? (
+      <div
+        className="mt-1 flex flex-wrap items-center gap-1"
+        role="group"
+        aria-label="Which fitted model to view"
+        data-model-switch
+      >
+        <button
+          type="button"
+          aria-pressed={!mlpTrace}
+          onClick={() => setModelName(null)}
+          className={chipClass(!mlpTrace)}
+        >
+          {selectedCand.name} · selected
+        </button>
+        <button
+          type="button"
+          aria-pressed={mlpTrace}
+          onClick={() => setModelName(mlpCand.name)}
+          className={chipClass(mlpTrace)}
+        >
+          Neural network · MLP
+        </button>
+      </div>
+    ) : null;
+
   if (structureError) {
     return (
-      <PanelShell title="The model, node by node">
+      <PanelShell title="The model, node by node" controls={switchRow}>
         <div className="mt-3 border-l-2 border-signal bg-signal-soft/60 px-3 py-2 text-[11.5px] leading-snug text-signal-dark">
           <p>Could not read the fitted model: {structureError}</p>
           <button
@@ -689,7 +1172,7 @@ export default function SurrogatePanel({ active, paramKey }) {
 
   if (!structure) {
     return (
-      <PanelShell title="The model, node by node">
+      <PanelShell title="The model, node by node" controls={switchRow}>
         <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
           Reading the fitted model from the backend…
         </p>
@@ -709,27 +1192,66 @@ export default function SurrogatePanel({ active, paramKey }) {
   const params = trace?.params || {};
   const curves = trace?.curves || {};
   const nPoints = trace?.curve_points ?? 21;
+  const arch = structure.architecture || {};
+  const isMlp = structure.kind === "mlp";
+  const otherCand = isMlp ? selectedCand : mlpCand;
+  const mlpHidden =
+    (arch.hidden_layers && arch.hidden_layers.length ? arch.hidden_layers : [64, 32]).join(" → ");
 
   return (
-    <PanelShell title="The model, node by node">
+    <PanelShell
+      title={isMlp ? "The neural network, neuron by neuron" : "The model, node by node"}
+      controls={switchRow}
+    >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <p className="mt-2.5 max-w-[86ch] text-[12.5px] leading-relaxed text-ink-soft">
-          What the backend actually loaded, drawn from the artifact rather than a sketch. The fitted
-          surrogate is a <strong className="font-semibold text-ink">{structure.family}</strong> ensemble —{" "}
-          <strong className="font-semibold text-ink">not a neural network</strong>: there are no hidden
-          layers of neurons. Five levers are standardised, and each of the {totals.heads} target heads adds
-          the leaf values of its {heads[0]?.n_trees ?? 300} boosted trees to a baseline.{" "}
-          <span className="hidden xl:inline">
-            Click a lever to trace which heads split on it; click a head to change the response charts
-            below.
-          </span>
-          <span className="xl:hidden">
-            Tap a lever to see which heads split on it; tap a head to change the response charts below.
-          </span>
+          {isMlp ? (
+            <>
+              What the backend actually loaded, drawn from the artifact rather than a sketch. This is the
+              second fitted candidate: a real{" "}
+              <strong className="font-semibold text-ink">neural network — a multilayer perceptron</strong>{" "}
+              with {inputs.length} standardised lever inputs, two hidden layers ({mlpHidden} ReLU neurons)
+              and {arch.n_outputs ?? 8} linear outputs: {Number(structure.n_weights || totals.weights || 0).toLocaleString("en-GB")}{" "}
+              weights trained on the same {structure.n_samples} full GEOFF runs as the boosted trees. It
+              scored mean held-out R² {Number(structure.mean_heldout_r2).toFixed(3)} against{" "}
+              {Number(otherCand?.mean_heldout_r2 ?? 0).toFixed(3)} for the boosted trees, so{" "}
+              <strong className="font-semibold text-ink">it is not the model the outlook uses</strong> —
+              that stays the boosted trees. It is kept here so you can see what the neural network predicts
+              for the same levers. Every line below is a fitted weight; circle and square opacity is each
+              neuron&apos;s activation right now.
+            </>
+          ) : (
+            <>
+              What the backend actually loaded, drawn from the artifact rather than a sketch. The model the
+              outlook uses is a <strong className="font-semibold text-ink">{structure.family}</strong>{" "}
+              ensemble — boosted trees, <strong className="font-semibold text-ink">not a neural network</strong>:
+              there are no hidden layers of neurons. Five levers are standardised, and each of the{" "}
+              {totals.heads} target heads adds the leaf values of its {heads[0]?.n_trees ?? 300} boosted
+              trees to a baseline.{" "}
+              {otherCand && (
+                <>
+                  A neural network was also fitted to the same {structure.n_samples} runs and scored mean
+                  held-out R² {Number(otherCand.mean_heldout_r2).toFixed(3)} against{" "}
+                  {Number(structure.mean_heldout_r2).toFixed(3)} here, so the outlook keeps the trees. Switch
+                  to <strong className="font-semibold text-ink">Neural network · MLP</strong> above to see
+                  it.{" "}
+                </>
+              )}
+              <span className="hidden xl:inline">
+                Click a lever to trace which heads split on it; click a head to change the response charts
+                below.
+              </span>
+              <span className="xl:hidden">
+                Tap a lever to see which heads split on it; tap a head to change the response charts below.
+              </span>
+            </>
+          )}
         </p>
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           <span className="border border-ink/25 px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-ink-soft">
-            {Number(totals.trees || 0).toLocaleString("en-GB")} trees · {heads.length} heads shown
+            {isMlp
+              ? `${Number(structure.n_weights || totals.weights || 0).toLocaleString("en-GB")} weights · ${mlpHidden} hidden`
+              : `${Number(totals.trees || 0).toLocaleString("en-GB")} trees · ${heads.length} heads shown`}
           </span>
           <span className="flex items-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.12em] text-ink-mute">
             <span
@@ -741,7 +1263,7 @@ export default function SurrogatePanel({ active, paramKey }) {
         </div>
       </div>
 
-      {focusInput && (
+      {focusInput && !isMlp && (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-l-2 border-glacier bg-glacier-soft/40 px-3 py-2 text-[11.5px] leading-snug text-ink-soft">
           <span>
             Tracing <strong className="font-semibold text-ink">{focusInput.label}</strong> (
@@ -798,48 +1320,96 @@ export default function SurrogatePanel({ active, paramKey }) {
           )}
 
           <div className={`mt-4 transition-opacity duration-200 ${loading ? "opacity-70" : ""}`}>
-            <div className="hidden xl:block">
-              <ModelGraph
-                inputs={inputs}
-                heads={heads}
-                trace={trace}
-                focusKey={focusKey}
-                onFocus={setFocusKey}
-                selOutput={selKey}
-                onSelectOutput={setSelOutput}
-              />
-            </div>
-            <div className="xl:hidden">
-              <CompactModel
-                inputs={inputs}
-                heads={heads}
-                trace={trace}
-                focusKey={focusKey}
-                onFocus={setFocusKey}
-                selOutput={selKey}
-                onSelectOutput={setSelOutput}
-              />
-            </div>
+            {isMlp ? (
+              <>
+                <div className="hidden xl:block" data-mlp-graph>
+                  <NeuralGraph inputs={inputs} structure={structure} trace={trace} />
+                </div>
+                <div className="xl:hidden" data-mlp-graph>
+                  <MlpCompact
+                    inputs={inputs}
+                    structure={structure}
+                    trace={trace}
+                    heads={heads}
+                    selOutput={selKey}
+                    onSelectOutput={setSelOutput}
+                  />
+                </div>
+                <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-1.5 border-t border-ink/12 pt-2.5 font-mono text-[8px] uppercase tracking-[0.08em] text-ink-mute">
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block h-3 w-[2px] bg-glacier" aria-hidden="true" />
+                    Positive weight (adds)
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block h-3 w-[2px] bg-signal" aria-hidden="true" />
+                    Negative weight (subtracts)
+                  </span>
+                  <span className="normal-case tracking-[0.02em]">
+                    Thickness = |weight × activation| · circle opacity = ReLU activation now
+                  </span>
+                </div>
+                <p className="mt-2 max-w-[98ch] text-[10.5px] leading-relaxed text-ink-mute">
+                  Inputs are standardised (z) and passed through {arch.activation || "relu"} hidden layers
+                  of {mlpHidden} neurons to {arch.n_outputs ?? 8} linear outputs; the hidden eighth output
+                  predicts a count that is zero in every training run and is not drawn. Every weight is the
+                  fitted value from the artifact; the hidden-to-hidden and hidden-to-output links drawn are
+                  the ten–twelve strongest per neuron, because all{" "}
+                  {Number(structure.n_weights || totals.weights || 0).toLocaleString("en-GB")} would be a
+                  solid block. Trained on {structure.n_samples} full GEOFF runs
+                  {trainedLabel(structure.trained_at_utc) ? ` (artifact trained ${trainedLabel(structure.trained_at_utc)})` : ""}
+                  , mean held-out R² {Number(structure.mean_heldout_r2).toFixed(3)} — lower than the boosted
+                  trees, so it is shown for comparison and the outlook does not use it. Output values are
+                  clipped to the range seen in training.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="hidden xl:block">
+                  <ModelGraph
+                    inputs={inputs}
+                    heads={heads}
+                    trace={trace}
+                    focusKey={focusKey}
+                    onFocus={setFocusKey}
+                    selOutput={selKey}
+                    onSelectOutput={setSelOutput}
+                  />
+                </div>
+                <div className="xl:hidden">
+                  <CompactModel
+                    inputs={inputs}
+                    heads={heads}
+                    trace={trace}
+                    focusKey={focusKey}
+                    onFocus={setFocusKey}
+                    selOutput={selKey}
+                    onSelectOutput={setSelOutput}
+                  />
+                </div>
 
-            <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-1.5 border-t border-ink/12 pt-2.5 font-mono text-[8px] uppercase tracking-[0.08em] text-ink-mute">
-              <span className="flex items-center gap-1.5">
-                <span className="inline-block h-3 w-[2px] bg-ink" aria-hidden="true" />
-                Leaf above the line (adds)
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="inline-block h-3 w-[2px] bg-signal" aria-hidden="true" />
-                Leaf below the line (subtracts)
-              </span>
-              <span className="normal-case tracking-[0.02em]">1 tick = 1 boosted tree, leaf value at this setting</span>
-            </div>
-            <p className="mt-2 max-w-[98ch] text-[10.5px] leading-relaxed text-ink-mute">
-              Each head is scaled to its own largest leaf at this setting. Baseline plus all leaf values is
-              the raw prediction; the number shown is that sum clipped to the range seen in training. The
-              model was fitted on {structure.n_samples} full GEOFF runs
-              {trainedLabel(structure.trained_at_utc) ? ` (artifact trained ${trainedLabel(structure.trained_at_utc)})` : ""}
-              , mean held-out R² {Number(structure.mean_heldout_r2).toFixed(3)}. The hidden eighth head
-              predicts a count that is zero in every training run and is not shown.
-            </p>
+                <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-1.5 border-t border-ink/12 pt-2.5 font-mono text-[8px] uppercase tracking-[0.08em] text-ink-mute">
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block h-3 w-[2px] bg-ink" aria-hidden="true" />
+                    Leaf above the line (adds)
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block h-3 w-[2px] bg-signal" aria-hidden="true" />
+                    Leaf below the line (subtracts)
+                  </span>
+                  <span className="normal-case tracking-[0.02em]">1 tick = 1 boosted tree, leaf value at this setting</span>
+                </div>
+                <p className="mt-2 max-w-[98ch] text-[10.5px] leading-relaxed text-ink-mute">
+                  Each head is scaled to its own largest leaf at this setting. Baseline plus all leaf values is
+                  the raw prediction; the number shown is that sum clipped to the range seen in training. The
+                  model was fitted on {structure.n_samples} full GEOFF runs
+                  {trainedLabel(structure.trained_at_utc) ? ` (artifact trained ${trainedLabel(structure.trained_at_utc)})` : ""}
+                  , mean held-out R² {Number(structure.mean_heldout_r2).toFixed(3)}. The hidden eighth head
+                  predicts a count that is zero in every training run and is not shown.
+                </p>
+              </>
+            )}
+
+            {mlpCand && selectedCand && <CandidateTable trace={trace} heads={heads} />}
           </div>
 
           {/* response of the selected target to each lever, one at a time */}
@@ -892,10 +1462,13 @@ export default function SurrogatePanel({ active, paramKey }) {
               ))}
             </div>
             <p className="mt-2.5 max-w-[98ch] text-[10.5px] leading-relaxed text-ink-mute">
-              Every point here is the fitted model&apos;s own output for your settings, computed when the
-              panel last refreshed — not a stored or hand-drawn line. It shows how this surrogate behaves
-              around your levers, not what the weather will do; where a curve is flat, the trees simply do
-              not split on that lever at these settings.
+              Every point here is the fitted {isMlp ? "neural network" : "boosted-tree model"}&apos;s own
+              output for your settings, computed when the panel last refreshed — not a stored or
+              hand-drawn line. It shows how this {isMlp ? "fitted candidate" : "surrogate"} behaves around
+              your levers, not what the weather will do
+              {isMlp
+                ? "; where a curve is flat, the neural network is insensitive to that lever at these settings."
+                : "; where a curve is flat, the trees simply do not split on that lever at these settings."}
             </p>
           </div>
         </>

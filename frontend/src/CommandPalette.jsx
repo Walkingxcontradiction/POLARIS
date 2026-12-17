@@ -150,7 +150,7 @@ export default function CommandPalette({ open, onClose, commands, apiStatus }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Jump to a tab, place, snow depth or action…"
+            placeholder="Jump to a tab, place or action…"
             className="min-w-0 flex-1 bg-transparent font-sans text-[14px] text-ink outline-none placeholder:text-ink-mute/80"
             spellCheck="false"
             autoComplete="off"

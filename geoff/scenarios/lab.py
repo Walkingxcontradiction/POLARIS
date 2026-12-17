@@ -124,7 +124,13 @@ TARGETS: tuple[str, ...] = (
 )
 
 #: Bumped when the pickled surrogate's shape changes.
-SURROGATE_SCHEMA = 2
+SURROGATE_SCHEMA = 3
+
+
+def _mean_r2(metrics: dict[str, dict[str, float]]) -> float:
+    """Mean held-out R2 over targets that actually vary in the training grid."""
+    r2 = [m["r2"] for m in metrics.values() if m.get("std", 0.0) > 1e-6]
+    return float(np.mean(r2)) if r2 else float("nan")
 
 TARGET_LABELS: dict[str, str] = {    "loading_snow_cm": "fresh snow in the heaviest 24 h (cm)",
     "valley_snow_cm": "snow at the valley floor (cm, period total)",
@@ -474,6 +480,11 @@ class SurrogateModel:
     #: model actually produced keeps the interface from inventing numbers
     #: that the model itself never generated.
     bounds: dict[str, tuple[float, float]] = field(default_factory=dict)
+    #: Every fitted candidate, not just the winner (schema 3+): name ->
+    #: {"pipeline", "kind", "metrics", "mean_r2", "score", "architecture"}.
+    #: The app can run the neural network live, so it is kept rather than
+    #: discarded after the bake-off.
+    candidates: dict[str, dict[str, Any]] = field(default_factory=dict)
     _model: Any = None
     _scaler: Any = None
 
@@ -510,6 +521,17 @@ class SurrogateModel:
             "trained_at": self.trained_at,
             "seconds": round(self.seconds, 1),
             "metrics": self.metrics,
+            "candidates": {
+                name: {
+                    "kind": c.get("kind"),
+                    "metrics": c.get("metrics"),
+                    "mean_r2": c.get("mean_r2"),
+                    "score": c.get("score"),
+                    "architecture": c.get("architecture"),
+                    "selected": name == self.family,
+                }
+                for name, c in (self.candidates or {}).items()
+            },
         }
 
 
@@ -600,6 +622,7 @@ def train_surrogate(
     fitted = _fit_candidates(x[train], y[train], seed)
     best_name, best = None, np.inf
     metrics_all: dict[str, dict[str, dict[str, float]]] = {}
+    scores: dict[str, float] = {}
     for name, pipe in fitted.items():
         pred = pipe.predict(x[test])
         per = {}
@@ -624,8 +647,53 @@ def train_surrogate(
         score = float(np.mean([
             m["mae"] / max(m["std"], 1e-6) for m in per.values()
         ]))
+        scores[name] = score
         if score < best:
             best_name, best = name, score
+
+    # Keep every candidate (with its real architecture) so the neural network
+    # can be run live next to the boosted trees instead of being thrown away.
+    candidates: dict[str, dict[str, Any]] = {}
+    for name, pipe in fitted.items():
+        kind = "mlp" if "mlp" in pipe.named_steps else "boosted_trees"
+        arch: dict[str, Any] = {}
+        if kind == "mlp":
+            mlp = pipe.named_steps["mlp"]
+            arch = {
+                "hidden_layers": [int(n) for n in mlp.hidden_layer_sizes],
+                "activation": mlp.activation,
+                "n_inputs": len(FEATURES),
+                "n_outputs": len(TARGETS),
+                "n_weights": int(sum(w.size for w in mlp.coefs_) + sum(b.size for b in mlp.intercepts_)),
+                "optimizer": mlp.solver,
+                "alpha": mlp.alpha,
+                "learning_rate_init": mlp.learning_rate_init,
+                "max_iter": mlp.max_iter,
+                "early_stopping": bool(mlp.early_stopping),
+                "n_iter": int(mlp.n_iter_),
+                "n_layers": len(mlp.coefs_) + 1,
+            }
+        else:
+            ests = list(pipe.named_steps["hgb"].estimators_)
+            n_trees = int(sum(len(e._predictors) for e in ests))
+            arch = {
+                "n_trees": n_trees,
+                "max_iter": 300,
+                "learning_rate": 0.08,
+                "max_leaf_nodes": 15,
+                "min_samples_leaf": 4,
+                "l2_regularization": 1e-3,
+                "n_inputs": len(FEATURES),
+                "n_outputs": len(TARGETS),
+            }
+        candidates[name] = {
+            "pipeline": pipe,
+            "kind": kind,
+            "metrics": metrics_all[name],
+            "mean_r2": round(_mean_r2(metrics_all[name]), 3),
+            "score": round(scores[name], 4),
+            "architecture": arch,
+        }
 
     model = SurrogateModel(
         family=best_name or "neural (MLP)",
@@ -638,12 +706,14 @@ def train_surrogate(
             k: (float(y[:, j].min()), float(y[:, j].max()))
             for j, k in enumerate(TARGETS)
         },
+        candidates=candidates,
         _model=fitted[best_name],
         _scaler=fitted[best_name].named_steps["scale"],
     )
     log.info(
-        "surrogate trained: %s on %d settings in %.1fs, mean held-out R2 %.3f",
-        model.family, model.n_samples, model.seconds, best,
+        "surrogate trained: %s on %d settings in %.1fs, held-out scores %s",
+        model.family, model.n_samples, model.seconds,
+        {n: round(_mean_r2(m), 3) for n, m in metrics_all.items()},
     )
     return model
 

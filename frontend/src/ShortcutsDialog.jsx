@@ -6,7 +6,6 @@ const ROWS = [
   { keys: ["1", "…", "6"], label: "Switch between the six tabs" },
   { keys: ["⌘", "K"], alt: "Ctrl K", label: "Open the command palette" },
   { keys: ["P"], label: "Pin the current scenario for comparison (Overview)" },
-  { keys: ["[", "]"], label: "Lower / raise lying snow by 5 cm (Overview)" },
   { keys: ["?"], label: "Show this shortcut list" },
   { keys: ["Esc"], label: "Close the palette or this sheet" },
 ];

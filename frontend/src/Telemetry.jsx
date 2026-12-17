@@ -408,7 +408,7 @@ export default function Telemetry({ result, loading, lastUpdated, pinned, onPin,
                   {pinned.risk ? ` · ${RISK_LABEL[pinned.risk] || pinned.risk}` : ""}
                 </>
               ) : (
-                "Pin this result, change the snow, and compare"
+                "Pin this result, change the snow in Snow Lab, and compare"
               )}
             </p>
             {compare && (

@@ -260,6 +260,19 @@ def main():
             "family": surrogate.family, "fingerprint": surrogate.fingerprint,
             "n_samples": surrogate.n_samples, "metrics": surrogate.metrics,
             "trained_at": surrogate.trained_at,
+            # Both fitted candidates travel with the artifact so the neural
+            # network can be run live next to the boosted trees.
+            "candidates": {
+                name: {
+                    "pipeline": c["pipeline"],
+                    "kind": c.get("kind"),
+                    "metrics": c.get("metrics"),
+                    "mean_r2": c.get("mean_r2"),
+                    "score": c.get("score"),
+                    "architecture": c.get("architecture"),
+                }
+                for name, c in (getattr(surrogate, "candidates", None) or {}).items()
+            },
         }, OUT / "surrogate.joblib", compress=3)
         surro_block = {
             "family": surrogate.family, "n_samples": surrogate.n_samples,

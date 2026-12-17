@@ -113,7 +113,7 @@ function Frame({ children }) {
   );
 }
 
-export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApplyToMap }) {
+export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApplyToMap, realSnow }) {
   const lab = meta?.storm_lab || null;
   const specs = lab?.param_specs || {};
   const features = useMemo(() => (lab ? lab.features || Object.keys(specs) : []), [lab, specs]);
@@ -233,6 +233,18 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
   const busy = outlookState.loading || routeState.loading;
   const applyCm = pred ? Math.max(0, Math.min(100, Math.round(pred.loading_snow_cm))) : null;
 
+  // Numbers for the closing card, read from the artifact's candidate list where
+  // available (outlook.candidates, else meta's storm_lab.surrogate.candidates) so
+  // the copy tracks real held-out scores instead of hard-coded ones.
+  const candList = Array.isArray(outlook?.candidates)
+    ? outlook.candidates
+    : Object.entries(lab?.surrogate?.candidates || {}).map(([name, c]) => ({ name, ...c }));
+  const boostedCand = candList.find((c) => c.kind === "boosted_trees") || candList.find((c) => c.selected) || null;
+  const mlpCand = candList.find((c) => c.kind === "mlp") || null;
+  const r2 = (v) => (v != null && Number.isFinite(Number(v)) ? Number(v).toFixed(3) : "—");
+  const selectedR2 = boostedCand?.mean_heldout_r2 ?? model.mean_heldout_r2 ?? null;
+  const mlpR2 = mlpCand?.mean_heldout_r2 ?? null;
+
   return (
     <Frame>
       {/* ---------------- header ---------------- */}
@@ -253,10 +265,14 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
           warmer column, a longer window. A fitted{" "}
           <strong className="font-semibold text-ink">{model.family || "gradient boosting"}</strong>{" "}
           surrogate, trained on {model.n_samples ?? "—"} full road-network runs of GEOFF, turns the
-          lever settings into a valley-wide outlook in milliseconds. It is not a neural network and it
-          does not forecast the weather — the forecast is the cached Open-Meteo snapshot the levers
-          modify. Its predicted fresh snow becomes the lying snow the road graph reacts to: in the
-          route check below, and on the Overview map if you send it there.
+          lever settings into a valley-wide outlook in milliseconds. It does not forecast the weather —
+          the forecast is the cached Open-Meteo snapshot the levers modify. A neural network (an MLP)
+          was trained on the same runs and scored lower on held-out runs, so the outlook keeps the
+          boosted trees; the neural network is kept in the artifact and can be run live in the panel
+          below. The surrogate&apos;s predicted fresh snow becomes the lying snow the road graph reacts
+          to: in the route check below, and on the Overview map if you send it there. This is the only
+          place the Overview&apos;s snow amount can be changed — otherwise Overview shows the real
+          forecast snow for the current hour.
         </p>
       </section>
 
@@ -395,13 +411,24 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
                       it as the lying snow on the road graph — they do not use the AI for anything
                       else.
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => onApplyToMap(pred.loading_snow_cm)}
-                      className="border border-paper/80 bg-paper px-3 py-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-ink transition hover:border-signal hover:bg-signal hover:text-paper"
-                    >
-                      Show {applyCm} cm on the Overview map →
-                    </button>
+                    <div className="flex flex-col items-start gap-1.5 sm:items-end">
+                      <button
+                        type="button"
+                        onClick={() => onApplyToMap(pred.loading_snow_cm)}
+                        className="border border-paper/80 bg-paper px-3 py-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-ink transition hover:border-signal hover:bg-signal hover:text-paper"
+                      >
+                        Show {applyCm} cm on the Overview map →
+                      </button>
+                      {realSnow && (
+                        <button
+                          type="button"
+                          onClick={() => onApplyToMap(realSnow.cm, "forecast")}
+                          className="border border-paper/35 px-3 py-1.5 font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-paper/80 transition hover:border-paper hover:text-paper"
+                        >
+                          Use real forecast snow ({realSnow.cm} cm) on the Overview map →
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -520,12 +547,24 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
             </p>
           </div>
           <div>
-            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Not a weather model, not a neural network</h4>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Not a weather model · boosted trees, with a neural net on the bench</h4>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
               It does not forecast. Its inputs are the cached 7-day Open-Meteo forecast as modified by
-              your lever settings, and it only knows the range of settings it was trained on. The
-              fitted model is an ensemble of boosted decision trees — there are no hidden layers of
-              neurons.
+              your lever settings, and it only knows the range of settings it was trained on. The model
+              the outlook runs is an ensemble of boosted decision trees — no hidden layers of neurons.{" "}
+              {mlpCand ? (
+                <>
+                  A real neural network (a multilayer perceptron) was trained on the same{" "}
+                  {model.n_samples ?? lab?.surrogate?.n_samples ?? "—"} runs as the second candidate; its
+                  held-out mean R² is {r2(mlpR2)} against {r2(selectedR2)} for the boosted trees, so it
+                  was not selected. It is visible and runnable in the panel above, for comparison only.
+                </>
+              ) : (
+                <>
+                  No neural network is bundled with this artifact: the only fitted candidate is the
+                  boosted-tree model above.
+                </>
+              )}
             </p>
           </div>
           <div>
@@ -533,8 +572,10 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
               The numbers in this outlook are the AI. A single point&apos;s route, closures and response
               time always come from the road graph directly, using the AI&apos;s predicted fresh snow
-              only as the snow depth. Overview and Real situation do not call the AI: they run the road
-              graph on the snow depth you give them, unless you send the AI&apos;s snow over from here.
+              only as the snow depth. Overview and Real situation do not call the AI: Overview runs
+              the road graph on the real forecast snow for the current hour (or on the AI&apos;s
+              snow if you send it over from here), and Real situation always uses the real forecast
+              snow.
             </p>
           </div>
           <div>

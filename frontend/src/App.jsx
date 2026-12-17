@@ -75,7 +75,6 @@ const PRESETS = [
   { id: "apharwat", name: "Apharwat Ridge", lat: 34.02044, lng: 74.33699, note: "~4,140 m · off the drivable network" },
 ];
 
-const QUICK_DEPTHS = [0, 10, 25, 50, 100];
 
 /** Per-leg route styles: driven on open road, walked, or the final approach to the pin. */
 const LEG_STYLE = {
@@ -348,7 +347,8 @@ function MapLegend({ snowlineM, snowPossible, result }) {
 function Overview({
   point,
   snowfall,
-  setSnowfall,
+  snowOrigin,
+  realSnow,
   pickPoint,
   selectPreset,
   result,
@@ -369,6 +369,16 @@ function Overview({
   onOpenLab,
 }) {
   const [map, setMap] = useState(null);
+  const hasSnow = snowfall != null;
+  const snowAt = realSnow?.time
+    ? (() => {
+        const d = new Date(`${realSnow.time}Z`);
+        if (Number.isNaN(d.getTime())) return String(realSnow.time);
+        const day = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+        const hm = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
+        return `${day}, ${hm} UTC`;
+      })()
+    : null;
 
   // Create dedicated panes before any tile layer mounts so snow sits above the
   // imagery, road names stay readable, and the route draws above both.
@@ -391,8 +401,8 @@ function Overview({
   const assignedHub = shownResult?.nearest_hub || null;
 
   // ---- snow-on-map visuals --------------------------------------------------
-  const t = Math.max(0, Math.min(1, snowfall / 100));
-  const extreme = snowfall >= 100;
+  const t = Math.max(0, Math.min(1, (snowfall ?? 0) / 100));
+  const extreme = (snowfall ?? 0) >= 100;
   const snowlineM = forecast?.available ? forecast.snowline_m : null;
   const snowPossible = forecast?.available ? Boolean(forecast.snow_possible) : null;
   // Esri's winter imagery over the bowl is dark; lift it slightly in clear
@@ -477,8 +487,8 @@ function Overview({
             <h1 className="mt-2.5 font-display text-[31px] font-semibold leading-[0.98] tracking-[-0.02em] text-ink sm:text-[35px]">
               Snow &amp; the road to care
             </h1>
-            <p className="mt-2.5 max-w-[32ch] text-[12.5px] leading-relaxed text-ink-soft">
-              Pick a point. Set how much snow is lying. See what it does to the time help takes.
+            <p className="mt-2.5 max-w-[33ch] text-[12.5px] leading-relaxed text-ink-soft">
+              Pick a point. Change the snow in Snow Lab. See what it does to the time help takes.
             </p>
             <div className="mt-3.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-ink/15 pt-2.5 font-mono text-[8px] font-medium uppercase tracking-[0.1em] text-ink-mute">
               <span className="flex items-center gap-1.5">
@@ -536,7 +546,7 @@ function Overview({
                   extreme ? "text-signal" : "text-ink-mute"
                 }`}
               >
-                {snowWord(snowfall)}
+                {hasSnow ? snowWord(snowfall) : "Waiting for forecast"}
               </span>
             </div>
             <div className="mt-1 flex items-end gap-2">
@@ -545,63 +555,64 @@ function Overview({
                   extreme ? "text-signal" : "text-ink"
                 }`}
               >
-                {snowfall}
+                {hasSnow ? snowfall : "…"}
               </span>
               <span className="mb-2 font-mono text-[12px] font-medium uppercase tracking-[0.2em] text-ink-mute">
                 cm
               </span>
             </div>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={snowfall}
-              onChange={(e) => setSnowfall(Number(e.target.value))}
-              className="depth-slider mt-3"
-              style={{
-                "--pct": `${t * 100}%`,
-                "--fill": extreme ? "#cf432b" : snowfall >= 50 ? "#1f6a85" : "#16191c",
-              }}
-              aria-label="Lying snow depth in centimetres (0 to 100)"
-              aria-valuetext={`${snowfall} centimetres`}
-            />
-            <div className="mt-0.5 flex justify-between font-mono text-[9px] text-ink-mute" aria-hidden="true">
-              {[0, 25, 50, 75, 100].map((v) => (
-                <span key={v} className={snowfall >= v ? "text-ink-soft" : ""}>
-                  {v}
-                </span>
-              ))}
+            <div
+              className="mt-3 h-[6px] w-full border border-ink/20 bg-paper-dark/60"
+              role="img"
+              aria-label={hasSnow ? `${snowfall} centimetres of lying snow: ${snowOrigin === "lab" ? "set in Snow Lab" : snowOrigin === "shared" ? "from a shared link" : "the real forecast snow"}` : "Snow depth loading"}
+            >
+              <div
+                className="h-full"
+                style={{
+                  width: `${Math.round(t * 100)}%`,
+                  background: extreme ? "#cf432b" : (snowfall ?? 0) >= 50 ? "#1f6a85" : "#16191c",
+                }}
+              />
             </div>
-            <div className="mt-3 grid grid-cols-4 gap-1.5">
-              {QUICK_DEPTHS.filter((v) => v < 100).map((v) => {
-                const on = snowfall === v;
-                return (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => setSnowfall(v)}
-                    className={`border px-2 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] transition ${
-                      on
-                        ? "border-ink bg-ink text-paper"
-                        : "border-ink/25 text-ink-soft hover:border-ink/60 hover:text-ink"
-                    }`}
-                  >
-                    {v} cm
-                  </button>
-                );
-              })}
+            <div className="mt-1 flex justify-between font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute" aria-hidden="true">
+              <span>0</span>
+              <span>Read-only here</span>
+              <span>100+</span>
             </div>
+            <p className="mt-3 border border-ink/15 bg-paper-light/60 px-2.5 py-2 text-[11px] leading-snug text-ink-soft" data-snow-origin>
+              <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-ink-mute">
+                {snowOrigin === "lab"
+                  ? "Set in Snow Lab · AI surrogate prediction"
+                  : snowOrigin === "shared"
+                    ? "Set in Snow Lab · restored from a shared link"
+                    : "Real forecast snow · current hour"}
+              </span>
+              <br />
+              {snowOrigin === "lab" ? (
+                <>
+                  Snow Lab (04) sent the AI surrogate&apos;s predicted fresh snow to this map. Send the
+                  real forecast snow back, or try another storm, in Snow Lab.
+                </>
+              ) : snowOrigin === "shared" ? (
+                <>
+                  This depth came in the link, set from Snow Lab. Change it in Snow Lab (04) — the
+                  only place the snow amount can be changed.
+                </>
+              ) : (
+                <>
+                  {hasSnow
+                    ? `The real forecast snow for the current hour${snowAt ? ` (${snowAt})` : ""}: the cached Open-Meteo forecast's modelled snow depth at Gulmarg town (2,650 m) — a forecast, not a measured gauge reading. `
+                    : "Waiting for the cached forecast's snow depth for the current hour. "}
+                  Read-only here; it can only be changed in Snow Lab (04).
+                </>
+              )}
+            </p>
             <button
               type="button"
-              onClick={() => setSnowfall(100)}
-              className={`mt-1.5 flex w-full items-center justify-between border px-2.5 py-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] transition ${
-                extreme
-                  ? "border-signal bg-signal text-paper"
-                  : "border-ink/30 border-dashed text-ink-soft hover:border-signal hover:text-signal"
-              }`}
+              onClick={onOpenLab}
+              className="mt-2.5 flex w-full items-center justify-between border border-ink bg-ink px-2.5 py-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-paper transition hover:border-signal hover:bg-signal"
             >
-              <span>100 cm · whiteout</span>
+              <span>Change the snow in Snow Lab</span>
               <span aria-hidden="true">→</span>
             </button>
             {extreme ? (
@@ -696,7 +707,8 @@ function Overview({
                 <span className="text-[11.5px] leading-snug text-ink-soft">
                   <strong className="font-semibold text-ink">Snow Lab (04)</strong> — five storm levers go
                   in; fresh snow and a valley-wide outlook come out. A gradient-boosting surrogate fitted
-                  to full GEOFF road-network runs — not a neural network, and not a weather forecast.
+                  to full GEOFF road-network runs — not a weather forecast. A neural network was trained
+                  on the same runs, scored lower, and is shown for comparison in Snow Lab.
                 </span>
               </li>
               <li className="flex items-start gap-2">
@@ -704,8 +716,9 @@ function Overview({
                   No AI
                 </span>
                 <span className="text-[11.5px] leading-snug text-ink-soft">
-                  <strong className="font-semibold text-ink">This map (01)</strong> — you set the lying
-                  snow; the road graph works out the response time and route.
+                  <strong className="font-semibold text-ink">This map (01)</strong> — the real forecast
+                  snow sets the depth (change it only in Snow Lab); the road graph works out the
+                  response time and route.
                 </span>
               </li>
               <li className="flex items-start gap-2">
@@ -774,7 +787,10 @@ export default function App() {
   const [metaError, setMetaError] = useState(null);
   const [metaSeq, setMetaSeq] = useState(0);
   const [point, setPoint] = useState(bootPoint);
-  const [snowfall, setSnowfall] = useState(bootScenario?.cm ?? 25);
+  // Lying snow on the Overview is the real forecast snow for the current hour
+  // unless Snow Lab sends a depth over (snowOverride) or a shared link carries one.
+  const [snowOverride, setSnowOverride] = useState(bootScenario?.cm ?? null);
+  const [snowOrigin, setSnowOrigin] = useState(bootScenario?.cm != null ? "shared" : "forecast");
   const [flySeq, setFlySeq] = useState(0);
 
   const [result, setResult] = useState(null);
@@ -782,7 +798,7 @@ export default function App() {
   const [error, setError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
   const [retrySeq, setRetrySeq] = useState(0);
-  // Point selections run immediately; slider changes are debounced 300 ms.
+  // Point selections and Snow Lab sends run immediately; other snow changes are debounced 300 ms.
   const immediateRef = useRef(true);
 
   // ---- GEOFF command layer: palette, shortcuts, pinned scenario, status -----
@@ -810,14 +826,6 @@ export default function App() {
     },
     []
   );
-
-  // Keep the URL in step with the selected point and depth (no new history entries).
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      writeScenarioToUrl({ lat: point.lat, lng: point.lng, cm: snowfall });
-    }, 150);
-    return () => window.clearTimeout(id);
-  }, [point.lat, point.lng, snowfall]);
 
   // Pinned comparison scenario survives reloads.
   useEffect(() => {
@@ -860,6 +868,31 @@ export default function App() {
   const [forecastError, setForecastError] = useState(null);
   const [forecastSeq, setForecastSeq] = useState(0);
   const forecastAttemptsRef = useRef(0);
+
+  // The real snow for the current hour: the cached forecast's modelled depth at
+  // Gulmarg town (the same number Real situation runs on), not a gauge reading.
+  const realSnow = useMemo(() => {
+    const cur = forecast?.current;
+    if (!forecast?.available || !cur || cur.snow_depth_m == null) return null;
+    const cm = Math.round(Math.max(0, Number(cur.snow_depth_m)) * 1000) / 10;
+    if (!Number.isFinite(cm)) return null;
+    return {
+      cm,
+      time: cur.time || null,
+      provider: forecast.provider || "Open-Meteo",
+      stale: Boolean(forecast.is_stale),
+    };
+  }, [forecast]);
+  const snowfall = snowOrigin === "forecast" ? (realSnow ? realSnow.cm : null) : snowOverride;
+
+  // Keep the URL in step with the selected point and depth (no new history entries).
+  useEffect(() => {
+    if (snowfall == null) return undefined;
+    const id = window.setTimeout(() => {
+      writeScenarioToUrl({ lat: point.lat, lng: point.lng, cm: snowfall });
+    }, 150);
+    return () => window.clearTimeout(id);
+  }, [point.lat, point.lng, snowfall]);
 
   // ---- load metadata; keep retrying while the backend wakes up --------------
   const metaAttemptsRef = useRef(0);
@@ -942,10 +975,12 @@ export default function App() {
     setForecastSeq((s) => s + 1);
   }, []);
 
-  // ---- run the simulation, debounced 300 ms after the last slider change ---
+  // ---- run the simulation, debounced 300 ms after the last snow change ------
   const netFailuresRef = useRef(0);
   const reqSeqRef = useRef(0);
   useEffect(() => {
+    // Wait until the real forecast snow (or a Snow Lab depth) is known.
+    if (snowfall == null) return undefined;
     const delay = immediateRef.current ? 0 : 300;
     immediateRef.current = false;
     const controller = new AbortController();
@@ -1035,24 +1070,24 @@ export default function App() {
     setMetaSeq((s) => s + 1);
   }, []);
 
-  // Snow Lab -> Overview: the surrogate's predicted fresh snow becomes the
-  // lying-snow slider value (the slider tops out at 100 cm).
+  // Snow Lab -> Overview: the only way the lying snow on the Overview map can
+  // change. "lab" sends the AI surrogate's predicted fresh snow; "forecast"
+  // sends the real forecast snow for the current hour back.
   const applyFromLab = useCallback(
-    (cm) => {
-      const v = Math.max(0, Math.min(100, Math.round(Number(cm) || 0)));
-      immediateRef.current = false;
-      setSnowfall(v);
+    (cm, mode = "lab") => {
+      if (mode === "forecast") {
+        setSnowOrigin("forecast");
+        setSnowOverride(null);
+      } else {
+        const v = Math.max(0, Math.min(100, Math.round(Number(cm) || 0)));
+        setSnowOrigin("lab");
+        setSnowOverride(v);
+      }
+      immediateRef.current = true;
       navigate("overview");
     },
     [navigate]
   );
-
-  // Immediate snow-depth change (palette / shortcuts); slider drags still debounce.
-  const applySnow = useCallback((cm) => {
-    const v = Math.max(0, Math.min(100, Math.round(Number(cm) || 0)));
-    immediateRef.current = true;
-    setSnowfall(v);
-  }, []);
 
   // ---- command layer: share link, pinned comparison, exports ----------------
   const copyShareLink = useCallback(async () => {
@@ -1180,24 +1215,6 @@ export default function App() {
         },
       });
     }
-    for (const cm of QUICK_DEPTHS) {
-      out.push({
-        id: `depth-${cm}`,
-        group: "Snow depth",
-        label: `Set lying snow to ${cm} cm`,
-        hint:
-          cm === 0
-            ? "Bare road baseline"
-            : cm >= 100
-              ? "Whiteout · every road class overwhelmed"
-              : "What-if scenario on the Overview",
-        keywords: `snow depth cm slider what-if ${cm}`,
-        run: () => {
-          applySnow(cm);
-          navigate("overview");
-        },
-      });
-    }
     out.push(
       {
         id: "act-copy",
@@ -1263,7 +1280,7 @@ export default function App() {
       }
     );
     return out;
-  }, [navigate, selectPreset, applySnow, copyShareLink, pinScenario, unpinScenario, pinned, exportScenario]);
+  }, [navigate, selectPreset, copyShareLink, pinScenario, unpinScenario, pinned, exportScenario]);
 
   // Global keyboard shortcuts: Ctrl/⌘+K, 1–6, [ ], P, ?. Paused while typing.
   useEffect(() => {
@@ -1294,11 +1311,6 @@ export default function App() {
         }
         return;
       }
-      if (view === "overview" && (e.key === "[" || e.key === "]")) {
-        e.preventDefault();
-        applySnow(snowfall + (e.key === "]" ? 5 : -5));
-        return;
-      }
       if (e.key.toLowerCase() === "p") {
         e.preventDefault();
         pinScenario();
@@ -1306,7 +1318,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [paletteOpen, shortcutsOpen, view, navigate, applySnow, snowfall, pinScenario]);
+  }, [paletteOpen, shortcutsOpen, view, navigate, pinScenario]);
 
   const hubs = useMemo(() => (Array.isArray(meta?.hubs) ? meta.hubs : []), [meta]);
 
@@ -1318,7 +1330,8 @@ export default function App() {
         <Overview
           point={point}
           snowfall={snowfall}
-          setSnowfall={setSnowfall}
+          snowOrigin={snowOrigin}
+          realSnow={realSnow}
           pickPoint={pickPoint}
           selectPreset={selectPreset}
           result={result}
@@ -1342,7 +1355,7 @@ export default function App() {
 
       {view === "situation" && (
         <main className="min-h-0 flex-1">
-          <RealSituationView onApplyToMap={applyFromLab} onOpenLab={() => navigate("lab")} grid={grid} />
+          <RealSituationView onOpenLab={() => navigate("lab")} grid={grid} />
         </main>
       )}
 
@@ -1360,6 +1373,7 @@ export default function App() {
             onRetryMeta={retryMeta}
             point={point}
             onApplyToMap={applyFromLab}
+            realSnow={realSnow}
           />
         </main>
       )}

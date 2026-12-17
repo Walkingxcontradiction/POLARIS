@@ -30,8 +30,8 @@ const CLOSURE = [
 const CHAIN = [
   ["A", "Forecast snowline", "The cached Open-Meteo forecast's freezing level becomes the snowline. Ground above it is where snow can fall."],
   ["B", "Terrain mask", "The 30 m Copernicus elevation grid is cut at the snowline, so flakes and accumulation only cover high ground."],
-  ["C", "AI surrogate (Snow Lab)", "The only AI in GEOFF. Five levers on the forecast feed a fitted gradient-boosting surrogate — boosted trees, not a neural network — which predicts fresh snow and the valley-wide outlook. It is not used on the Overview or Real situation maps."],
-  ["D", "Road graph", "Predicted fresh snow, the depth slider, or the cached forecast's own snow depth in Real situation sets which road classes close. Dijkstra over the OSM graph returns the route, split into driven, walked and approach legs."],
+  ["C", "AI surrogate (Snow Lab)", "The only AI in GEOFF. Five levers on the forecast feed a fitted gradient-boosting surrogate - boosted trees, with a lower-scoring neural network (MLP) kept as a comparison candidate in the panel - which predicts fresh snow and the valley-wide outlook. It is not used on the Overview or Real situation maps."],
+  ["D", "Road graph", "The lying snow — the real forecast snow by default, or the AI surrogate's predicted fresh snow after you send it from Snow Lab — sets which road classes close. Dijkstra over the OSM graph returns the route, split into driven, walked and approach legs."],
 ];
 
 const fmt = (v, d = 1) => {
@@ -424,7 +424,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
             "Facilities are unverified OpenStreetMap records. Similarly named places can be duplicated, and no fire station or Ski Patrol base is mapped.",
             "Ski runs, ropeways, informal tracks and helicopter access are not in the routing graph; the off-road approach is a foot party on mapped tracks only.",
             "Avalanche hazard, slope stability, bridge condition and building safety are not assessed.",
-            "The AI surrogate is a regression fit to GEOFF runs on the cached forecast; it is not a weather model, not a neural network, and does not predict outside the settings it was trained on.",
+            "The AI surrogate is a regression fit to GEOFF runs on the cached forecast; the outlook runs boosted trees (a neural network was trained on the same runs, scored lower, and is kept as a comparison candidate), it is not a weather model, and it does not predict outside the settings it was trained on.",
           ].map((t, i) => (
             <li key={i} className="flex gap-2 text-[11.5px] leading-relaxed text-ink-soft">
               <span className="mt-[6px] h-[5px] w-[5px] shrink-0 bg-signal" aria-hidden="true" />
