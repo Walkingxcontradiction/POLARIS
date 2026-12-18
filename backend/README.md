@@ -16,7 +16,90 @@ response demonstrator. It runs either as a **Vercel Function** (see
 <https://gulmarg-api.vercel.app>) or on **Hugging Face Spaces** with the Docker
 SDK (the app listens on port **7860**).
 
-## Endpoints
+## Kangri Core: one engine, two applications
+
+This service is **Kangri Core**, the single shared scientific engine behind two
+independently deployed front ends:
+
+* **KangriLAB** (`kangrilab.vercel.app`) — research: storm design, the surrogate,
+  the stress bench, model evaluation, geographical impact, reproducible scenarios.
+* **KangriNAV** (`kangrinav.vercel.app`) — citizens: forecast, situation, point
+  simulations, routes, care options.
+
+Both call the same `GulmargEngine` loaded from `artifacts/` through the
+`kangri_core/` package (`weather`, `snow`, `geospatial`, `impact`, `evaluation`,
+`scenarios`). Nothing is recomputed in a frontend and in the backend twice, and
+the HTTP layer (`main.py`) does only validation, error mapping and logging.
+
+Every result carries a **`contract`** block (see `GET /v1/contracts`):
+
+| Field | Meaning |
+|-------|---------|
+| `schema`, `core_version` | contract id (`kangri-core/1.0`) and Core release |
+| `model_version` | hash-derived id of the loaded model artifacts (e.g. `stormlab-gb-131runs-71911210`) |
+| `kind`, `source`, `source_label` | endpoint family and epistemic class: `forecast`, `dataset`, `observed`, `simulation`, `model_fit`, `model_internals`, `registry` |
+| `generated_at_utc`, `artifact_generated_at_utc` | when the result was computed / when the bundled artifacts were built |
+| `coverage` | geographical / domain coverage of the numbers |
+| `assumptions` | honesty labels that travel with the result (same text both apps show) |
+| `uncertainty` | where available: candidate spread, held-out scores, sampling intervals |
+| `cached`, `forecast`, `model` | cache hit flag, forecast-snapshot provenance, selected family + candidates |
+
+The permanent hidden target (`n_over_4h`, constant in the fitted model) is
+stripped from every payload by `_prune_hidden` before it leaves Core.
+
+### Versioned endpoints (`/v1`)
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/v1/health` | Liveness, core + model version, uptime, cache stats |
+| GET | `/v1/contracts` | Schema id, envelope, modules, endpoint catalogue |
+| GET | `/v1/meta` | Study area, graph, terrain, hubs, Storm Lab specs |
+| GET | `/v1/forecast` | Cached forecast snapshot and snowline (not live, not observed) |
+| GET | `/v1/situation` | Cached forecast as issued through the road model |
+| GET | `/v1/terrain-grid` | Downsampled DEM grid for the elevation-gated overlay |
+| GET | `/v1/geo/terrain?lat&lng` | Point terrain: elevation, slope, distance to forecast snowline |
+| GET | `/v1/hubs` | Mapped health facilities and police posts (unverified OSM) |
+| GET | `/v1/surrogate`, `/v1/surrogate/structure` | Fitted surrogate structure (trees or MLP weights) |
+| GET | `/v1/model` | Model evaluation: candidate race, per-head held-out scores, artifact hash |
+| POST | `/v1/outlook` | Valley-wide outlook from the surrogate (+ candidate-disagreement uncertainty) |
+| POST | `/v1/outlook/trace` | Live internals for one setting + one-lever response curves |
+| POST | `/v1/simulate` | One point scenario on the road network |
+| POST | `/v1/impact/places` | Designed storm impacts on every reference place |
+| POST | `/v1/stress` | Stress test: ensemble, Wilson intervals, Sobol, PRCC, GEV, reliability, fragility, matrix |
+| POST | `/v1/scenarios` | Run and record a reproducible scenario (canonical `scn-` id) |
+| GET | `/v1/scenarios`, `/v1/scenarios/{id}` | List / fetch recorded scenarios |
+| POST | `/v1/scenarios/compare` | Deltas between two storms on every reported outlook head |
+
+Legacy unversioned paths (`/health`, `/meta`, `/hubs`, `/forecast`, `/situation`,
+`/terrain-grid`, `/surrogate`, `/surrogate/trace`, `/outlook`, `/simulate`,
+`/stress`) remain as aliases returning the same payloads including `contract`.
+
+**Caching and monitoring.** Deterministic Core responses are held in a small
+in-process TTL/LRU cache (96 entries, 300 s); a repeat call has
+`contract.cached = true` and avoids recomputation. Every response carries
+`X-Kangri-Core`, `X-Request-Id` and `Server-Timing` headers and requests are
+logged. Scenario records live in the running instance only (Vercel Functions
+have no persistent storage): re-posting the same spec reproduces the same id
+and outputs. If Core is unreachable, both front ends show an explicit error or
+their last-cached payload labelled as cached — never a fabricated prediction.
+
+### Tests
+
+```bash
+cd backend
+python -m unittest discover -s tests -p "test_core.py"
+```
+
+12 tests (~24 s): envelope on every endpoint, catalogue completeness, hidden
+head never appears, legacy-vs-v1 parity, cache hit, stress statistical
+consistency (ordered quantiles, Wilson intervals, Sobol bounds, GEV return
+levels, reliability β = −Φ⁻¹(p_fail), design point, fragility/matrix shapes),
+seed reproducibility, wider box → larger spread, cross-application consistency
+(KangriNAV default depth == KangriLAB outlook fresh snow; situation == direct
+`/simulate`; LAB impact == direct `/simulate`; model race 0.881 vs 0.792),
+reproducible/comparable scenarios and clean error handling.
+
+## Endpoints (legacy aliases)
 
 | Method | Path        | Purpose                                                        |
 |--------|-------------|----------------------------------------------------------------|

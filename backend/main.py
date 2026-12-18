@@ -1,30 +1,40 @@
-"""FastAPI backend for the Gulmarg Winter Emergency Response simulator.
+"""FastAPI layer over Kangri Core — the shared winter-emergency intelligence engine.
+
+KangriLAB (research) and KangriNAV (citizens) are independent front ends that
+consume this one API. The HTTP handlers here do only validation and error
+mapping; every scientific computation and every provenance stamp comes from
+``kangri_core`` (which wraps the single ``GulmargEngine`` loaded from
+``artifacts/``).
 
 Deploy targets: Vercel Functions (project root ``backend/``, ASGI entrypoint
 ``main:app``; see ``vercel.json`` and README) or Hugging Face Spaces (Docker,
 port 7860).
 
-Endpoints
----------
-GET  /health    liveness probe -> {"status": "ok"}
-GET  /meta      study area, graph stats, hub list, model quality, Storm Lab specs
-GET  /hubs      mapped health facilities and police posts (unverified OSM records)
-GET  /forecast  cached Open-Meteo forecast snapshot and snowline (external product)
-GET  /situation cached forecast as issued, run through the road model with no levers
-GET  /terrain-grid  downsampled elevation grid for the elevation-gated snow overlay
-POST /simulate  one scenario for a clicked point
-POST /outlook   valley-wide outlook from the Storm Lab gradient-boosting surrogate
-GET  /surrogate       what the fitted surrogate is made of (inputs, target heads, trees)
-POST /surrogate/trace live state of the surrogate: standardised inputs, per-tree leaf
-                      values and one-lever response curves for the current slider settings
-POST /stress    research stress test of the fitted surrogate around one storm: ensemble
-                statistics, Sobol sensitivity, GEV return levels, reliability index,
-                fragility curves and a 2-D critical-scenario matrix (one batched call)
+Versioned contracts (``/v1``, see ``GET /v1/contracts``)
+--------------------------------------------------------
+GET  /v1/health            liveness, core + model version, uptime, cache stats
+GET  /v1/contracts         schema id, provenance envelope, modules, endpoints
+GET  /v1/meta              study area, graph, terrain, hubs, Storm Lab specs
+GET  /v1/forecast          cached forecast snapshot and snowline
+GET  /v1/situation         cached forecast as issued through the road model
+GET  /v1/terrain-grid      downsampled DEM grid for the elevation-gated overlay
+GET  /v1/geo/terrain       point terrain (elevation, slope, snowline comparison)
+GET  /v1/hubs              mapped health facilities and police posts
+GET  /v1/surrogate         fitted surrogate structure (trees or MLP weights)
+GET  /v1/model             model evaluation: candidate race, held-out scores
+POST /v1/outlook           valley-wide outlook from the fitted surrogate
+POST /v1/outlook/trace     live internals + one-lever response curves
+POST /v1/simulate          one point scenario on the road network
+POST /v1/impact/places     designed storm impacts on every reference place
+POST /v1/stress            research stress test (ensemble, Sobol, GEV, reliability...)
+POST /v1/scenarios         record a reproducible scenario
+GET  /v1/scenarios         list recorded scenarios
+GET  /v1/scenarios/{id}    fetch a recorded scenario
+POST /v1/scenarios/compare compare two storms on the outlook heads
 
-The engine (``engine.py``) is self-contained: it reads the exported artifacts in
-``artifacts/`` and needs neither the parent POLARIS repository nor network
-access at request time. Everything it returns is a simulation; see the
-``disclaimer`` field of every response.
+Legacy unversioned paths (``/meta``, ``/outlook``, ``/simulate``, ...) remain
+for existing clients and return the same payloads, including the ``contract``
+provenance block.
 """
 from __future__ import annotations
 
@@ -33,14 +43,16 @@ import time
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
 from engine import DISCLAIMER, GulmargEngine
+from kangri_core import CORE_NAME, CORE_VERSION, SCHEMA_ID
+from kangri_core.service import KangriCore
 
-log = logging.getLogger("gulmarg.api")
+log = logging.getLogger("kangri.core")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 #: Filled once by the lifespan handler; read-only afterwards.
@@ -51,12 +63,15 @@ STATE: dict[str, Any] = {}
 async def lifespan(_: FastAPI):
     t0 = time.perf_counter()
     engine = GulmargEngine()
+    core = KangriCore(engine)
     STATE["engine"] = engine
+    STATE["core"] = core
     STATE["started_at"] = time.time()
     log.info(
-        "GulmargEngine loaded in %.2fs: %d nodes, %d drivable, %d hubs, surrogate=%s",
-        time.perf_counter() - t0, engine.n_nodes, int(engine.drivable_mask.sum()),
+        "Kangri Core %s loaded in %.2fs: %d nodes, %d drivable, %d hubs, model=%s (%s)",
+        CORE_VERSION, time.perf_counter() - t0, engine.n_nodes, int(engine.drivable_mask.sum()),
         len(engine.hubs), None if engine.surrogate is None else engine.surrogate["family"],
+        core.artifact_facts.get("model_version"),
     )
     try:
         yield
@@ -65,17 +80,18 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="Gulmarg Winter Emergency Response API",
+    title="Kangri Core — winter emergency intelligence API",
     description=(
+        "One shared scientific engine behind KangriLAB (research) and KangriNAV (citizens). "
         "Simulation API for the Gulmarg (Baramulla, Jammu & Kashmir) winter emergency "
         "response demonstrator. Travel times, road status and off-road approaches are "
         "model estimates, not operational advice or guaranteed response times."
     ),
-    version="1.0.0",
+    version=CORE_VERSION,
     lifespan=lifespan,
 )
 
-# The frontend is deployed separately (Vercel) and may also be opened from a
+# The frontends are deployed separately (Vercel) and may also be opened from a
 # local dev server, so every origin is accepted. No cookies or credentials are
 # used, so a wildcard origin is safe here.
 app.add_middleware(
@@ -84,9 +100,29 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Kangri-Core", "X-Request-Id", "Server-Timing"],
 )
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
+
+@app.middleware("http")
+async def observe(request: Request, call_next):
+    """Lightweight monitoring: timing, request id and core-version headers."""
+    import uuid
+
+    rid = uuid.uuid4().hex[:12]
+    t0 = time.perf_counter()
+    response = await call_next(request)
+    ms = (time.perf_counter() - t0) * 1000.0
+    response.headers["X-Kangri-Core"] = f"{CORE_NAME.lower().replace(' ', '-')}/{CORE_VERSION}"
+    response.headers["X-Request-Id"] = rid
+    response.headers["Server-Timing"] = f"core;dur={ms:.1f}"
+    if not request.url.path.startswith("/health"):
+        log.info("%s %s -> %s %.0fms rid=%s", request.method, request.url.path, response.status_code, ms, rid)
+    return response
+
+
+# --------------------------------------------------------------------- models
 
 class StormParams(BaseModel):
     """Optional Storm Lab sliders. Each omitted field takes KangriNAV's default."""
@@ -146,6 +182,15 @@ class OutlookRequest(BaseModel):
             "'neural (MLP)' to run the neural network candidate on the same levers."))
 
 
+class ImpactPlacesRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    storm_params: StormParams | None = Field(None, description="The designed storm; defaults to forecast as issued.")
+    lat: float | None = Field(None, ge=-90.0, le=90.0, description="Optional extra point to include.")
+    lng: float | None = Field(None, ge=-180.0, le=180.0, description="Optional extra point to include.")
+    has_chains: bool = Field(False, description="Chains-on what-if for the point simulations.")
+
+
 class StressState(BaseModel):
     """One limit state for the stress bench: P(target >= limit)."""
 
@@ -153,7 +198,7 @@ class StressState(BaseModel):
 
     id: str | None = Field(None, max_length=24)
     label: str | None = Field(None, max_length=80)
-    target: str = Field(..., description="One of the surrogate's heads except n_over_4h.")
+    target: str = Field(..., description="One of the surrogate's reported heads.")
     limit: float = Field(..., description="Limit-state threshold in the target's unit.")
     unit: str | None = Field(None, max_length=40)
 
@@ -199,20 +244,56 @@ class StressRequest(BaseModel):
     matrix: StressMatrix | None = Field(None, description="Critical-scenario matrix settings.")
 
 
-def _engine() -> GulmargEngine:
-    eng = STATE.get("engine")
-    if eng is None:  # pragma: no cover - only before startup completes
-        raise HTTPException(status_code=503, detail="Engine is still loading. Retry shortly.")
-    return eng
+class ScenarioRequest(BaseModel):
+    """A reproducible scenario record: canonical inputs, seed and sample size."""
 
+    model_config = ConfigDict(extra="ignore")
+
+    name: str | None = Field(None, max_length=80)
+    storm_params: StormParams | None = None
+    band: dict[str, float] | None = None
+    n: int = Field(800, ge=200, le=5000, description="Ensemble size stored with the scenario.")
+    seed: int = Field(7, ge=0, le=2_147_483_647)
+    model: str | None = None
+
+
+class ScenarioCompareRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    a: dict[str, Any] | str = Field(..., description="A stored scenario id, or a scenario spec ({storm_params, ...}).")
+    b: dict[str, Any] | str = Field(..., description="A stored scenario id, or a scenario spec ({storm_params, ...}).")
+
+
+def _core() -> KangriCore:
+    core = STATE.get("core")
+    if core is None:  # pragma: no cover - only before startup completes
+        raise HTTPException(status_code=503, detail="Kangri Core is still loading. Retry shortly.")
+    return core
+
+
+def _storm(req: Any) -> dict[str, Any] | None:
+    sp = getattr(req, "storm_params", None) if req is not None else None
+    return sp.model_dump(exclude_none=True) if sp else None
+
+
+# ------------------------------------------------------------------- registry
 
 @app.get("/", include_in_schema=False)
 def root() -> dict[str, Any]:
+    core = STATE.get("core")
+    endpoints = ["/health", "/meta", "/hubs", "/simulate", "/outlook", "/forecast",
+                 "/situation", "/terrain-grid", "/surrogate", "/surrogate/trace", "/stress",
+                 "/v1/health", "/v1/contracts", "/v1/meta", "/v1/forecast", "/v1/situation",
+                 "/v1/terrain-grid", "/v1/geo/terrain", "/v1/hubs", "/v1/surrogate", "/v1/model",
+                 "/v1/outlook", "/v1/outlook/trace", "/v1/simulate", "/v1/impact/places",
+                 "/v1/stress", "/v1/scenarios", "/v1/scenarios/compare"]
     return {
-        "name": "Gulmarg Winter Emergency Response API",
+        "name": f"{CORE_NAME} — winter emergency intelligence API",
+        "core_version": CORE_VERSION,
+        "schema": SCHEMA_ID,
+        "model_version": core.artifact_facts.get("model_version") if core else None,
         "docs": "/docs",
-        "endpoints": ["/health", "/meta", "/hubs", "/simulate", "/outlook", "/forecast",
-                      "/situation", "/terrain-grid", "/surrogate", "/surrogate/trace", "/stress"],
+        "endpoints": endpoints,
         "disclaimer": DISCLAIMER,
     }
 
@@ -222,133 +303,172 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/v1/health")
+def v1_health() -> dict[str, Any]:
+    return _core().health()
+
+
+@app.get("/v1/contracts")
+def v1_contracts() -> dict[str, Any]:
+    return _core().contracts()
+
+
+# ------------------------------------------------------------ data endpoints
+
 @app.get("/meta")
+@app.get("/v1/meta")
 def meta() -> dict[str, Any]:
     """Study area, graph/model metadata and the mapped hub list for the map."""
-    out = _engine().meta_public()
-    out["load_seconds"] = _engine().load_seconds
+    core = _core()
+    out = core.meta()
+    out["load_seconds"] = getattr(STATE.get("engine"), "load_seconds", None)
     out["disclaimer"] = DISCLAIMER
     return out
 
 
 @app.get("/forecast")
+@app.get("/v1/forecast")
 def forecast() -> dict[str, Any]:
-    """Cached Open-Meteo forecast snapshot at Gulmarg town: hourly series,
-    daily summary and the freezing-level snowline. Not live, not observed."""
-    return _engine().forecast_public()
+    """Cached forecast snapshot at Gulmarg town. Not live, not observed."""
+    return _core().forecast()
 
 
 @app.get("/situation")
+@app.get("/v1/situation")
 def situation() -> dict[str, Any]:
-    """The cached forecast as issued, with no what-if levers: forecast
-    conditions, road classes shut at the forecast snow depth, each reference
-    place's route and ETA, and the unmodified valley-wide outlook. The forecast
-    is a cached external product, not a live observation."""
-    return _engine().situation_public()
+    """The cached forecast as issued, with no what-if levers."""
+    return _core().situation()
 
 
 @app.get("/terrain-grid")
+@app.get("/v1/terrain-grid")
 def terrain_grid() -> dict[str, Any]:
-    """Downsampled Copernicus DEM grid (metres) for elevation-gated map overlay."""
-    return _engine().terrain_grid_public()
+    """Downsampled Copernicus DEM grid (metres) for the elevation-gated overlay."""
+    return _core().terrain_grid()
+
+
+@app.get("/v1/geo/terrain")
+def geo_terrain(
+    lat: float = Query(..., ge=-90.0, le=90.0, description="Latitude (WGS84)"),
+    lng: float = Query(..., ge=-180.0, le=180.0, description="Longitude (WGS84)"),
+) -> dict[str, Any]:
+    """Point terrain: elevation, slope and comparison with the forecast snowline."""
+    try:
+        return _core().terrain(lat, lng)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/hubs")
+@app.get("/v1/hubs")
 def hubs() -> dict[str, Any]:
-    eng = _engine()
-    return {
-        "hubs": eng.hubs_public(),
-        "note": (
-            "Mapped OpenStreetMap health facilities and police posts. Every record is "
-            "unverified: a marker means OSM records a feature there, not that it is open, "
-            "staffed or equipped. No fire station and no Ski Patrol base are mapped in this area."
-        ),
-    }
-
-
-@app.post("/outlook")
-def outlook(req: OutlookRequest | None = None) -> dict[str, Any]:
-    """Valley-wide outlook from the fitted gradient-boosting surrogate.
-
-    Given the five Storm Lab slider settings it returns the surrogate's
-    predicted fresh snow, valley snow/rain totals, median and 90th-percentile
-    travel times across the 132 mapped settlements, and how many settlements
-    lose vehicle access. A surrogate of full KangriNAV runs for the cached
-    forecast: not a weather forecast and not observed data."""
-    eng = _engine()
-    storm = req.storm_params.model_dump(exclude_none=True) if req and req.storm_params else None
-    out = eng.surrogate_predict(storm or None, model=req.model if req else None)
-    if out is None:
-        return {"available": False, "reason": "No surrogate model artifact is loaded."}
-    return {"available": True, **out, "disclaimer": DISCLAIMER}
+    return _core().hubs()
 
 
 @app.get("/surrogate")
+@app.get("/v1/surrogate")
 def surrogate(model: str | None = None) -> dict[str, Any]:
-    """What the fitted Storm Lab surrogate is made of, read from the loaded
-    artifact. For the selected boosted-tree model: the five inputs with their
-    standardiser, and per target head the number of trees, leaves, depth and
-    split counts per lever. Pass ?model=neural%20(MLP) for the fitted neural
-    network candidate: its layers, every weight and bias, and held-out scores.
-    Both were fitted at the same time; the boosted trees won the held-out
-    bake-off and are the model the outlook uses by default."""
-    return _engine().surrogate_structure(model=model)
+    """What the fitted surrogate is made of, read from the loaded artifact."""
+    return _core().structure(model=model)
+
+
+@app.get("/v1/surrogate/structure")
+def surrogate_structure(model: str | None = None) -> dict[str, Any]:
+    return _core().structure(model=model)
+
+
+@app.get("/v1/model")
+def model_card() -> dict[str, Any]:
+    """Model evaluation: selected family, candidate race and held-out head scores."""
+    return _core().model_card()
+
+
+# ------------------------------------------------------------- model endpoints
+
+@app.post("/outlook")
+@app.post("/v1/outlook")
+def outlook(req: OutlookRequest | None = None) -> dict[str, Any]:
+    """Valley-wide outlook from the fitted surrogate."""
+    return _core().outlook(_storm(req), model=req.model if req else None)
 
 
 @app.post("/surrogate/trace")
+@app.post("/v1/outlook/trace")
+@app.post("/v1/surrogate/trace")
 def surrogate_trace(req: OutlookRequest | None = None) -> dict[str, Any]:
-    """Live state of a fitted candidate for the given slider settings:
-    standardised inputs, clipped prediction, each boosted tree's leaf value (or
-    each MLP neuron's activation) for this setting, and a one-lever-at-a-time
-    response curve for every lever and target. Pass {"model": "neural (MLP)"}
-    to trace the neural network candidate; omitted, the selected model runs."""
-    eng = _engine()
-    storm = req.storm_params.model_dump(exclude_none=True) if req and req.storm_params else None
-    out = eng.surrogate_trace(storm or None, model=req.model if req else None)
-    if out is None:
-        return {"available": False, "reason": "No surrogate model artifact is loaded."}
-    return {"available": True, **out, "disclaimer": DISCLAIMER}
+    """Live state of a fitted candidate for the given slider settings."""
+    return _core().trace(_storm(req), model=req.model if req else None)
 
 
 @app.post("/stress")
+@app.post("/v1/stress")
 def stress(req: StressRequest | None = None) -> dict[str, Any]:
-    """Research stress test of the fitted surrogate around one storm setting.
-
-    One batched call to the fitted surrogate returns the Monte Carlo / Latin
-    hypercube ensemble summary, Wilson intervals on exceedance probabilities,
-    Sobol first-order and total sensitivity indices, partial rank correlations,
-    a GEV tail fit by L-moments with bootstrap return levels, reliability
-    indices with the minimum-norm failing scenario, fragility curves and a 2-D
-    critical-scenario matrix. Computed over the fitted surrogate's design box:
-    not weather probabilities and not observed data."""
-    eng = _engine()
+    """Research stress test of the fitted surrogate around one storm setting."""
     r = req or StressRequest()
-    storm = r.storm_params.model_dump(exclude_none=True) if r.storm_params else None
-    out = eng.stress(
-        storm or None,
-        band=r.band, n=r.n, method=r.method, seed=r.seed, model=r.model,
+    return _core().stress(
+        _storm(r), band=r.band, n=r.n, method=r.method, seed=r.seed, model=r.model,
         thresholds=r.thresholds,
         states=[s.model_dump() for s in r.states] if r.states else None,
         fragility_lever=r.fragility_lever, fragility_points=r.fragility_points,
         fragility_n=r.fragility_n, sobol_n=r.sobol_n,
         matrix=r.matrix.model_dump() if r.matrix else None,
     )
-    if out is None:
-        return {"available": False, "reason": "No surrogate model artifact is loaded."}
-    return {"available": True, **out, "disclaimer": DISCLAIMER}
 
+
+# ------------------------------------------------------------- impact endpoints
 
 @app.post("/simulate")
+@app.post("/v1/simulate")
 def simulate(req: SimulateRequest) -> dict[str, Any]:
     """Run one winter emergency scenario for a point in the Gulmarg study area."""
-    eng = _engine()
-    storm = req.storm_params.model_dump(exclude_none=True) if req.storm_params else None
     try:
-        return eng.simulate(
+        return _core().simulate(
             lat=req.lat, lng=req.lng, snowfall_cm=req.snowfall_cm,
-            has_chains=req.has_chains, storm_params=storm or None,
-            is_snowing=req.is_snowing,
+            has_chains=req.has_chains, storm_params=_storm(req), is_snowing=req.is_snowing,
         )
     except ValueError as exc:
         # Out-of-area clicks and unreachable points are client errors, not crashes.
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/v1/impact/places")
+def impact_places(req: ImpactPlacesRequest | None = None) -> dict[str, Any]:
+    """Geographical impact of a designed storm on each reference place."""
+    r = req or ImpactPlacesRequest()
+    if (r.lat is None) != (r.lng is None):
+        raise HTTPException(status_code=422, detail="Provide both lat and lng, or neither.")
+    return _core().impact_places(_storm(r), lat=r.lat, lng=r.lng, has_chains=r.has_chains)
+
+
+# ----------------------------------------------------------- scenario endpoints
+
+@app.post("/v1/scenarios")
+def scenario_create(req: ScenarioRequest | None = None) -> dict[str, Any]:
+    """Run and record a reproducible scenario; the same spec always returns the same id."""
+    r = req or ScenarioRequest()
+    body = r.model_dump(exclude_none=True)
+    return _core().scenario_create(body)
+
+
+@app.get("/v1/scenarios")
+def scenario_list() -> dict[str, Any]:
+    return _core().scenario_list()
+
+
+@app.get("/v1/scenarios/{scenario_id}")
+def scenario_get(scenario_id: str) -> dict[str, Any]:
+    out = _core().scenario_get(scenario_id)
+    if out is None:
+        raise HTTPException(status_code=404, detail=f"No scenario recorded under that id in this instance: {scenario_id}")
+    return out
+
+
+@app.post("/v1/scenarios/compare")
+def scenario_compare(req: ScenarioCompareRequest) -> dict[str, Any]:
+    """Compare two storms (stored ids or specs) on every reported outlook head."""
+    try:
+        return _core().scenario_compare(req.a, req.b)
+    except (KeyError, LookupError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

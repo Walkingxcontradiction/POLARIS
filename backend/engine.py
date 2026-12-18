@@ -1192,7 +1192,9 @@ class GulmargEngine:
                 else:
                     v1 = vt = 0.0
                 s1[f] = rnd(min(1.0, max(0.0, v1)), 4)
-                st[f] = rnd(min(1.0, max(0.0, vt)), 4)
+                # ST >= S1 holds in expectation; clip Monte Carlo noise so the
+                # reported total effect never falls below the first-order index.
+                st[f] = rnd(min(1.0, max(0.0, v1, vt)), 4)
             sobol[k] = {
                 "label": TARGET_LABELS.get(k, k), "s1": s1, "st": st,
                 "sum_s1": rnd(sum(s1.values()), 3), "sum_st": rnd(sum(st.values()), 3),
