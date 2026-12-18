@@ -198,7 +198,7 @@ function ScoreLine({ option, top }) {
     <p className="mt-1 font-mono text-[9px] leading-relaxed text-ink-mute">
       Score <span className="text-ink">{Number(option.score).toFixed(1)}</span> ={" "}
       {Number(option.snow_eta_min).toFixed(1)} min travel
-      {p.capability_min > 0 ? ` + ${p.capability_min} clinic` : ""}
+      {p.capability_min > 0 ? ` + ${p.capability_min} ${option.nursing_home ? "nursing home (not a hospital)" : "clinic"}` : ""}
       {p.walk_only_min > 0 ? ` + ${p.walk_only_min} walk-only` : ""}
       {!top && (
         <>
@@ -234,7 +234,8 @@ function CareTab({ result }) {
   const eta = fmtEta(rec.snow_eta_min);
   const base = fmtEta(rec.clear_eta_min);
   const alternatives = opts.filter((o) => o.rank !== rec.rank);
-  const hospitalOnly = opts.filter((o) => o.type === "Hospital");
+  // Nursing homes are not hospitals (even when their OSM tag says hospital).
+  const hospitalOnly = opts.filter((o) => o.type === "Hospital" && !o.nursing_home);
   return (
     <div data-care-choice>
       <p className="kicker">Hospital choice · scored, not guessed</p>
@@ -303,7 +304,7 @@ function CareTab({ result }) {
                     </span>
                   </div>
                   <p className="mt-0.5 font-mono text-[8.5px] uppercase tracking-[0.08em] text-ink-mute">
-                    {o.type}
+                    {o.nursing_home ? "Nursing home (not a hospital)" : o.type}
                     {o.capability ? ` · ${String(o.capability).split(" — ")[1] || o.capability}` : ""}
                     {o.vehicle_accessible ? "" : " · walk only"}
                   </p>
@@ -321,7 +322,8 @@ function CareTab({ result }) {
           Every mapped Hospital and Clinic is routed from this pin on the same snow road model used
           for the ETA (Dijkstra over the real road graph, road classes slowed or shut by the snow
           depth). Score = travel time under current snow + {Number(cc.clinic_penalty_min ?? 12)} min
-          for a Clinic (first aid, not definitive care) + {Number(cc.walk_only_penalty_min ?? 45)} min
+          for a Clinic (first aid, not definitive care) + {Number(cc.nursing_home_penalty_min ?? 60)} min
+          for a Nursing home (not a hospital, and always ranked last) + {Number(cc.walk_only_penalty_min ?? 45)} min
           if there is no vehicle access. Lowest score is recommended; ties go to the shorter time,
           then a Hospital. Police posts are excluded.
         </p>

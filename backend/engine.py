@@ -25,6 +25,7 @@ import datetime as dt
 import json
 import math
 import pickle
+import re
 import time
 from pathlib import Path
 from statistics import NormalDist
@@ -215,15 +216,32 @@ TARGET_LABELS = {
 #: over-snow foot speed. KangriNAV's graph has no driveways or building entrances.
 APPROACH_WALK_MIN_M = 40.0
 #: Hospital-choice scoring. Every mapped Hospital/Clinic is scored on the same
-#: road-model travel time the ETA uses, plus two transparent penalties:
+#: road-model travel time the ETA uses, plus transparent penalties:
 #:   score = travel time under current snow
 #:         + clinic penalty (a clinic is first aid/stabilisation, not definitive care)
+#:         + nursing-home penalty (a nursing home is not a hospital: lowest tier)
 #:         + walk-only penalty (no vehicle access: road class shut or off-road approach)
-#: Police posts are excluded: they are not medical facilities.
+#: Police posts are excluded: they are not medical facilities. Nursing homes
+#: are kept in the options (they are mapped medical places) but are ranked
+#: below every Hospital and Clinic whatever their travel time, and are never
+#: chosen as the nearest Hospital (SOS).
 HOSPITAL_CHOICE_CLINIC_PENALTY_MIN = 12.0
+HOSPITAL_CHOICE_NURSING_PENALTY_MIN = 60.0
 HOSPITAL_CHOICE_WALK_PENALTY_MIN = 45.0
 HOSPITAL_CHOICE_TOP_N = 6
 MEDICAL_HUB_TYPES = ("Hospital", "Clinic")
+
+
+def _is_nursing_home(hub: dict[str, Any]) -> bool:
+    """True when the mapped record names a nursing home (not a hospital).
+
+    OpenStreetMap tags these as hospital/clinic amenity, but by name they are
+    nursing homes — not a place for definitive emergency care. Classified from
+    the name/description only, so it is a transparent name rule, not a guess
+    from the road graph.
+    """
+    text = f"{hub.get('name', '')} {hub.get('description', '')}".lower()
+    return bool(re.search(r"\bnursing\s+home\b", text))
 LOW_CLASSES = ("tertiary", "unclassified", "residential", "track", "service")
 LINK_PARENT = {
     "motorway_link": "motorway", "trunk_link": "trunk", "primary_link": "primary",
@@ -1511,6 +1529,10 @@ class GulmargEngine:
             "elevation_m": round(float(hub["elevation_m"]), 0) if np.isfinite(hub["elevation_m"]) else None,
             "osm_id": hub["osm_id"], "operational_status": hub["operational_status"],
         }
+        if _is_nursing_home(hub):
+            # The OSM tag may say hospital/clinic, but a nursing home is not a
+            # hospital: say so on the record so every front end can too.
+            d["nursing_home"] = True
         if extra:
             d.update(extra)
         return d
@@ -1932,7 +1954,12 @@ class GulmargEngine:
             base_min = t_clr + approach_added_min
             veh_min = (t_veh + approach_added_min) if math.isfinite(t_veh) else None
             vehicle_ok = bool(veh_min is not None and not off_road)
-            capability_penalty = 0.0 if h["type"] == "Hospital" else HOSPITAL_CHOICE_CLINIC_PENALTY_MIN
+            nursing = _is_nursing_home(h)
+            capability_penalty = (
+                HOSPITAL_CHOICE_NURSING_PENALTY_MIN
+                if nursing
+                else (0.0 if h["type"] == "Hospital" else HOSPITAL_CHOICE_CLINIC_PENALTY_MIN)
+            )
             walk_penalty = 0.0 if vehicle_ok else HOSPITAL_CHOICE_WALK_PENALTY_MIN
             score = eta_min + capability_penalty + walk_penalty
             pid = str(h["id"])
@@ -1940,10 +1967,15 @@ class GulmargEngine:
             care_options.append({
                 "hub": self._hub_public(h),
                 "type": h["type"],
+                "nursing_home": nursing,
                 "capability": (
-                    "Hospital — definitive emergency care"
-                    if h["type"] == "Hospital"
-                    else "Clinic — first aid / stabilisation"
+                    "Nursing home — not a hospital; lowest priority"
+                    if nursing
+                    else (
+                        "Hospital — definitive emergency care"
+                        if h["type"] == "Hospital"
+                        else "Clinic — first aid / stabilisation"
+                    )
                 ),
                 "snow_eta_min": round(eta_min, 1),
                 "clear_eta_min": round(base_min, 1),
@@ -1959,7 +1991,11 @@ class GulmargEngine:
                 "vehicle_accessible": vehicle_ok,
                 "eta_mode": "vehicle" if vehicle_ok else "mixed_vehicle_and_foot",
             })
+        # Nursing homes sit in the lowest tier whatever their travel time: they
+        # are never recommended over a Hospital or Clinic, and never the SOS
+        # "nearest hospital". Within the other tiers, the score decides.
         care_options.sort(key=lambda o: (
+            1 if o.get("nursing_home") else 0,
             o["score"], o["snow_eta_min"],
             0 if o["type"] == "Hospital" else 1, o["hub"]["name"],
         ))
@@ -1978,7 +2014,11 @@ class GulmargEngine:
                         f"+{round(o['score'] - top['score'], 1)} score vs recommended: "
                         f"{o['snow_eta_min']} min travel (+{round(o['snow_eta_min'] - top['snow_eta_min'], 1)} min)"
                     ]
-                if o["penalty"]["capability_min"] > 0:
+                if o.get("nursing_home"):
+                    parts.append(
+                        f"nursing home, not a hospital (+{o['penalty']['capability_min']:.0f} min; lowest priority)"
+                    )
+                elif o["penalty"]["capability_min"] > 0:
                     parts.append(f"+{o['penalty']['capability_min']:.0f} min clinic, not a hospital")
                 if o["penalty"]["walk_only_min"] > 0:
                     parts.append(f"+{o['penalty']['walk_only_min']:.0f} min no vehicle access (walk only)")
@@ -1986,9 +2026,13 @@ class GulmargEngine:
             o["recommended"] = False
             top["recommended"] = True
 
+        # A real Hospital only: a nursing home is not a hospital, even when its
+        # OSM tag says amenity=hospital. Computed over every option (not the
+        # top-N cut), because nursing homes always sit after the cut-off.
+        real_hospitals = [o for o in all_options if o["type"] == "Hospital" and not o.get("nursing_home")]
         nearest_hospital = next(
-            (o for o in care_options if o["type"] == "Hospital" and o["vehicle_accessible"]), None
-        ) or next((o for o in care_options if o["type"] == "Hospital"), None)
+            (o for o in real_hospitals if o["vehicle_accessible"]), None
+        ) or (real_hospitals[0] if real_hospitals else None)
 
         recommended_care = care_options[0] if care_options else None
 
@@ -2032,17 +2076,25 @@ class GulmargEngine:
         # "care" (default) is the recommended place above and does not change
         # the ranking. "hospital" is the SOS destination: the mapped Hospital
         # with the shortest modelled journey under this snow (vehicle-accessible
-        # hospitals preferred). A facility id routes to that named medical
-        # facility. Police posts are never destinations for care.
+        # hospitals preferred). Nursing homes are NOT hospitals and are never
+        # the SOS destination while any Hospital or Clinic can be reached. A
+        # facility id routes to that named medical facility. Police posts are
+        # never destinations for care.
         opt_by_id = {str(o["hub"]["id"]): o for o in all_options}
         dest_req = "care" if destination in (None, "", "care") else str(destination)
         dest_kind = "care" if dest_req == "care" else ("hospital" if dest_req == "hospital" else "hub")
+        sos_fallback = False
         if dest_kind == "care":
             dest_option = recommended_care
         elif dest_kind == "hospital":
-            hospitals = [o for o in all_options if o["type"] == "Hospital"]
+            hospitals = [o for o in all_options if o["type"] == "Hospital" and not o.get("nursing_home")]
             if not hospitals:
-                raise ValueError("No mapped Hospital can be reached from this point on the drivable network.")
+                # No real Hospital is reachable: be explicit rather than call a
+                # nursing home a hospital. Prefer a Clinic, then other medical.
+                hospitals = [o for o in all_options if not o.get("nursing_home")]
+                sos_fallback = True
+            if not hospitals:
+                raise ValueError("No mapped Hospital or Clinic can be reached from this point on the drivable network.")
             with_vehicle = [o for o in hospitals if o["vehicle_accessible"]]
             dest_option = min(with_vehicle or hospitals, key=lambda o: (
                 o["snow_eta_min"], o["clear_eta_min"], 0 if o["vehicle_accessible"] else 1, o["hub"]["name"],
@@ -2079,8 +2131,17 @@ class GulmargEngine:
             }
             if dest_kind == "hospital":
                 destination_block["note"] = (
-                    "SOS destination: the mapped Hospital with the shortest modelled journey under this snow "
-                    "(vehicle-accessible hospitals preferred). Routing only: no call, alert or dispatch is made. "
+                    (
+                        "No mapped Hospital could be reached from this point, so this is the nearest mapped Clinic/"
+                        "medical facility instead. "
+                        if sos_fallback
+                        else (
+                            "SOS destination: the mapped Hospital with the shortest modelled journey under this snow "
+                            "(vehicle-accessible hospitals preferred; nursing homes are not hospitals and are ranked "
+                            "last). "
+                        )
+                    )
+                    + "Routing only: no call, alert or dispatch is made. "
                     "Facility records are unverified OpenStreetMap entries."
                 )
             elif dest_kind == "hub":
@@ -2225,11 +2286,14 @@ class GulmargEngine:
                     "Every mapped Hospital and Clinic is routed from this pin on the snow road model "
                     "and scored: score = travel time under current snow + "
                     f"{HOSPITAL_CHOICE_CLINIC_PENALTY_MIN:.0f} min if a Clinic (first aid, not definitive "
-                    f"care) + {HOSPITAL_CHOICE_WALK_PENALTY_MIN:.0f} min if there is no vehicle access "
-                    "(road class shut or off-road foot approach). Lowest score is recommended. Police "
-                    "posts are excluded. Ties prefer the shorter travel time, then a Hospital."
+                    f"care) + {HOSPITAL_CHOICE_NURSING_PENALTY_MIN:.0f} min if a Nursing home (not a hospital) "
+                    f"+ {HOSPITAL_CHOICE_WALK_PENALTY_MIN:.0f} min if there is no vehicle access "
+                    "(road class shut or off-road foot approach). Lowest score is recommended; nursing homes "
+                    "are always ranked last, whatever their travel time, and are never the nearest Hospital. "
+                    "Police posts are excluded. Ties prefer the shorter travel time, then a Hospital."
                 ),
                 "clinic_penalty_min": HOSPITAL_CHOICE_CLINIC_PENALTY_MIN,
+                "nursing_home_penalty_min": HOSPITAL_CHOICE_NURSING_PENALTY_MIN,
                 "walk_only_penalty_min": HOSPITAL_CHOICE_WALK_PENALTY_MIN,
                 "top_n": HOSPITAL_CHOICE_TOP_N,
                 "excluded_types": ["Police"],

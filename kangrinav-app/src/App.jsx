@@ -467,7 +467,7 @@ export default function App() {
     nextView({ mode: "route" });
     setReply({
       kind: "info",
-      text: `Routing to ${h.name} (${h.type}), the facility you picked on the map. It is an unverified OpenStreetMap record; the line is the modelled route under ${Math.round(
+      text: `Routing to ${h.name} (${h.nursing_home ? "nursing home, not a hospital" : h.type}), the facility you picked on the map. It is an unverified OpenStreetMap record; the line is the modelled route under ${Math.round(
         Number(effectiveDepth)
       )} cm of lying snow.`,
     });
@@ -510,7 +510,7 @@ export default function App() {
       nextView({ mode: "route" });
       setReply({
         kind: "info",
-        text: `Routing to ${h.name} (${h.type}). It is a mapped facility in the OpenStreetMap records (unverified); the line is the modelled route under ${cm} cm of lying snow.`,
+        text: `Routing to ${h.name} (${h.nursing_home ? "nursing home, not a hospital" : h.type}). It is a mapped facility in the OpenStreetMap records (unverified); the line is the modelled route under ${cm} cm of lying snow.`,
       });
       return;
     }

@@ -129,12 +129,11 @@ body,
   border-top-color: #101a2d;
 }
 
-/* Hillshade relief laid over the satellite textures: multiply lets the lit
-   slopes brighten the imagery and the shadowed ones deepen it, so the same
-   textures read as a lit 3D terrain surface. */
+/* Hillshade relief laid over the satellite textures. The shading is baked
+   into ordinary RGBA alpha (shadow veil, elevation tint, contour lines), so it
+   composites correctly inside its own Leaflet pane — no blend mode needed. */
 .leaflet-image-layer.relief-layer,
 .relief-layer {
-  mix-blend-mode: multiply;
   pointer-events: none;
 }
 

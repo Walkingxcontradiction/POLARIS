@@ -343,7 +343,7 @@ export function AlternativesList({ options, penaltyInfo }) {
                   {on && <span className="ml-2 rounded-full border border-glacier/60 px-1.5 py-0.5 font-mono text-[7px] font-semibold uppercase tracking-[0.1em] text-[#9ed9ff]">Recommended</span>}
                 </p>
                 <p className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.08em] text-ink-mute">
-                  {o.hub.type} · {o.vehicle_accessible ? "vehicle can reach" : "no vehicle access"}
+                  {o.nursing_home || o.hub.nursing_home ? "Nursing home · not a hospital · last priority" : o.hub.type} · {o.vehicle_accessible ? "vehicle can reach" : "no vehicle access"}
                   {o.hub.operational_status ? ` · ${o.hub.operational_status}` : ""}
                 </p>
               </div>
@@ -356,9 +356,10 @@ export function AlternativesList({ options, penaltyInfo }) {
         })}
       </ul>
       <p className="mt-2.5 text-[10.5px] leading-relaxed text-ink-mute">
-        Score = travel time in this snow + {clinic} min for a clinic (first aid, not definitive care) + {walk} min when no
-        vehicle can get through. Police posts are excluded. Ranking is simulation only, not medical advice. Every mapped
-        facility is an unverified OpenStreetMap record.
+        Score = travel time in this snow + {clinic} min for a clinic (first aid, not definitive care) + a nursing-home
+        penalty (a nursing home is not a hospital, so it is always ranked last) + {walk} min when no vehicle can get
+        through. Police posts are excluded. Ranking is simulation only, not medical advice. Every mapped facility is an
+        unverified OpenStreetMap record.
       </p>
     </section>
   );

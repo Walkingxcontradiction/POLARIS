@@ -153,7 +153,8 @@ export default function NavMap({
       {(hubs || []).map((h) => {
         const isDest = destHub && keyOf(destHub) === keyOf(h);
         const isCare = careHub && keyOf(careHub) === keyOf(h);
-        const hospital = h.type === "Hospital";
+        // A nursing home is not a hospital (whatever its OSM type says): draw it like a clinic.
+        const hospital = h.type === "Hospital" && !h.nursing_home;
         return (
           <CircleMarker
             key={keyOf(h)}
@@ -169,7 +170,7 @@ export default function NavMap({
             eventHandlers={interactive ? { click: () => onHub && onHub(h) } : undefined}
           >
             <Tooltip direction="top" offset={[0, -6]} className="nav-tip" opacity={1}>
-              <strong>{h.name}</strong> · {h.type}
+              <strong>{h.name}</strong> · {h.nursing_home ? "Nursing home (not a hospital)" : h.type}
               <br />
               {isDest ? "Destination · " : isCare ? "Best place for care · " : ""}
               tap to route here

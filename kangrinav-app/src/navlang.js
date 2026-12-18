@@ -102,7 +102,7 @@ export function bestMatch(qWords, items) {
 function facilityItems(hubs) {
   return (hubs || []).map((h) => ({
     name: h.name,
-    kind: h.type === "Hospital" ? "hospital" : "clinic",
+    kind: h.type === "Hospital" && !h.nursing_home ? "hospital" : "clinic",
     data: h,
   }));
 }

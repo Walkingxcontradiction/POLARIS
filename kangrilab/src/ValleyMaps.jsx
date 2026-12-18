@@ -82,7 +82,8 @@ function HubDots({ hubs }) {
   return (
     <>
       {hubs.map((h) => {
-        const hospital = h.type === "Hospital";
+        // A nursing home is not a hospital (whatever its OSM type says): draw it like a clinic.
+        const hospital = h.type === "Hospital" && !h.nursing_home;
         return (
           <CircleMarker
             key={h.id}
@@ -96,7 +97,7 @@ function HubDots({ hubs }) {
             }}
           >
             <Tooltip direction="top" offset={[0, -5]} className="lab-tip" opacity={1}>
-              <strong>{h.name}</strong> · {h.type}
+              <strong>{h.name}</strong> · {h.nursing_home ? "Nursing home (not a hospital)" : h.type}
               <br />
               {fmt0(h.elevation_m)} m · OSM record, unverified
             </Tooltip>

@@ -548,6 +548,32 @@ class KangriCoreTests(unittest.TestCase):
         self.assertEqual(r.status_code, 422)
         self.assertIn("not a mapped facility id", r.json()["detail"])
 
+    def test_nursing_home_is_never_the_nearest_hospital(self):
+        hubs = self.client.get("/v1/hubs", headers=CITIZEN).json()["hubs"]
+        nh = [h for h in hubs if "nursing home" in h["name"].lower()]
+        self.assertTrue(nh)
+        self.assertTrue(all(h.get("nursing_home") for h in nh))
+        # The care ranking puts nursing homes last whatever the travel time,
+        # and the nearest Hospital (SOS) is never a nursing home — even at the
+        # point right beside Altaf Nursing Home, where it used to win.
+        site = {"lat": 34.2065, "lng": 74.3412, "snowfall_cm": 5}
+        sos = self.post("/v1/simulate", {**site, "destination": "hospital"}, headers=CITIZEN).json()
+        self.assertEqual(sos["destination"]["kind"], "hospital")
+        self.assertNotIn("nursing home", sos["destination"]["hub"]["name"].lower())
+        self.assertEqual(sos["destination"]["hub"]["id"], sos["nearest_hospital"]["hub"]["id"])
+        self.assertNotIn("nursing home", sos["nearest_hospital"]["hub"]["name"].lower())
+        self.assertEqual(sos["nearest_hospital"]["type"], "Hospital")
+        opts = sos["care_options"]
+        tiers = [1 if o.get("nursing_home") else 0 for o in opts]
+        self.assertEqual(tiers, sorted(tiers), "nursing homes must rank after every hospital/clinic")
+        self.assertNotIn("nursing home", sos["recommended_care"]["hub"]["name"].lower())
+        self.assertIn("nursing homes are not hospitals", sos["destination"]["note"])
+        nh_opt = next((o for o in opts if o.get("nursing_home")), None)
+        if nh_opt is not None:
+            self.assertIn("lowest priority", nh_opt["capability"])
+            self.assertIn("not a hospital", nh_opt["why"])
+            self.assertEqual(nh_opt["penalty"]["capability_min"], 60.0)
+
     def test_forecast_conditions_and_what_ifs_are_labelled(self):
         sit = self.client.get("/v1/situation", headers=CITIZEN).json()
         self.assertEqual(sit["contract"]["audience"], "citizen")

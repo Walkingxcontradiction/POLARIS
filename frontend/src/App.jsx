@@ -520,7 +520,7 @@ function LayersPanel({
         <div className="flex flex-col">
           <LayerToggle
             label="Terrain surface"
-            hint="Hillshade relief from the elevation grid, multiplied over the satellite textures"
+            hint="Hillshade relief, elevation tint and 250 m contours from the elevation grid, laid over the satellite textures"
             color="#dbe5f3"
             on={layers.relief}
             onToggle={() => onToggle("relief")}
