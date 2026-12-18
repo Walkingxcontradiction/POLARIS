@@ -7,8 +7,8 @@ deployment, with no local setup.
 
 | Door | URL | Audience | For |
 |------|-----|----------|-----|
-| KangriLAB | https://kangrilab.vercel.app | research | Storm design, full road-network outlook, surrogate comparison, stress bench, validation, scenarios |
-| KangriNAV phone app | https://kangrinav.vercel.app | citizen | Forecast, places, route + care, valley outlook, Snow Lab hand-off |
+| KangriLAB | https://kangrilab.vercel.app | research | Storm design, full road-network outlook, four valley maps, surrogate comparison, stress bench, validation, scenarios |
+| KangriNAV phone app | https://kangrinav.vercel.app | citizen | "Where you are" map (tap or GPS), SOS route to the nearest hospital, plain-words nav bar, forecast, places, route + care, valley outlook, Snow Lab hand-off |
 | KangriNAV digital twin | https://kangrinav-twin.vercel.app | citizen (+ research Snow Lab) | Map-first dashboard, data tables, model internals |
 
 What is real, what is modelled, what the AI is and is not: every screen carries
@@ -32,10 +32,21 @@ issued:
   sentence out loud: *"the outlook is a graph calculation, not the AI; the fitted
   emulator sits next to it and we report where it disagrees."*
 
+Scroll to **Valley maps** in KangriLAB: four views of the same full road-network
+run, drawn settlement by settlement — journey to care, vehicle access, snow gate
+(terrain at or above the forecast snowline only), and change vs the forecast as
+issued. Tap **Blizzard** and they all redraw; the header links to the digital
+twin.
+
 In **KangriNAV phone app**, the same fresh-snow figure (18.5 cm) is in the valley
 outlook card. The map's **31 cm** default is the cached forecast's lying snow at
 Gulmarg town — a different quantity, preserved deliberately. Show both; explain
-*lying snow now* vs *fresh snow over the heaviest 24 h*.
+*lying snow now* vs *fresh snow over the heaviest 24 h*. On the opening map, tap
+where you are (or **Use my GPS**), then press **SOS**: it routes to the nearest
+mapped Hospital and says plainly that it only routes — no call, no alert. The
+ask bar understands place and facility names plus a few commands ("nearest
+hospital", "where am I", "reset"); it is a small on-device rule-based parser,
+not a language model.
 
 ### 2. Design the storm and show it is computed, not replayed (60 s)
 
@@ -67,8 +78,9 @@ rounded fresh-snow depth). In the phone app:
   what-if depth, not the forecast;
 * the `[data-basis]` line says *Hypothetical what-if: these conditions differ
   from the forecast as issued*;
-* tap a place or the map: the route, closures, ETA and recommended care come
-  from the **road graph at that depth**; the model provenance strip shows the
+* tap a place, the map, a facility dot, or press SOS: the route, closures, ETA
+  and recommended care come from the **road graph at that depth**; the model
+  provenance strip shows the
   model version and the audience boundary held (the phone never receives LAB's
   levers or diagnostics — a citizen call to `/v1/outlook` or `/v1/stress` is 403).
 
