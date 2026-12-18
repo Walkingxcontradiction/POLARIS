@@ -30,6 +30,38 @@ function inArea(lat, lng) {
   return lat >= BOUNDS.minLat && lat <= BOUNDS.maxLat && lng >= BOUNDS.minLng && lng <= BOUNDS.maxLng;
 }
 
+/**
+ * Rough coordinate check used only to word the "you are not in …" warning for
+ * a GPS position outside the mapped study area. It is a bounding box, not a
+ * border database — the message says so.
+ */
+function roughRegion(lat, lng) {
+  const inIndia = lat >= 6.5 && lat <= 37.6 && lng >= 68.0 && lng <= 97.5;
+  const inJk = lat >= 32.2 && lat <= 37.3 && lng >= 73.4 && lng <= 80.6;
+  return { inIndia, inJk };
+}
+
+/** Plain-words warning for a real GPS position outside the Gulmarg study area. */
+function outsideGpsText(lat, lng) {
+  const km = metresBetween({ lat, lng }, { lat: 34.04897, lng: 74.39212 }) / 1000;
+  const kmTxt = km >= 10 ? `${Math.round(km).toLocaleString("en-GB")} km` : `${Math.round(km)} km`;
+  const { inIndia, inJk } = roughRegion(lat, lng);
+  const where = !inIndia
+    ? "That is outside India"
+    : !inJk
+      ? "That is in India but outside Jammu & Kashmir"
+      : "That is in Jammu & Kashmir but outside the Gulmarg–Baramulla–Tangmarg study area";
+  return `Your device's GPS position is ${lat.toFixed(3)}, ${lng.toFixed(3)} — about ${kmTxt} from Gulmarg Market. ${where} (a rough check from the coordinates), and outside the mapped study area the model covers, so there is no mapped road to route from.`;
+}
+
+/** Why the browser could not give a position. */
+function gpsFailText(reason) {
+  if (reason === "unsupported") return "This browser has no location (GPS) support.";
+  if (reason === "denied") return "Location permission was declined, so GPS could not place you.";
+  if (reason === "timeout") return "GPS timed out without a position.";
+  return "GPS could not get a position on this device.";
+}
+
 /** Read a hand-off from KangriLAB or the twin: ?lat=…&lng=…&cm=… */
 function readLink() {
   try {
@@ -253,6 +285,10 @@ export default function App() {
   // or a named facility id). While a new destination is still loading this is
   // null, so nothing from the previous destination is shown as if it answered.
   const destInfo = result?.destination && result.destination.requested === navDest ? result.destination : null;
+  // A pin the user tapped on the map and still has selected: SOS routes from it.
+  // (A pin set by "Use my GPS", a shared link or a preset place is not a tapped pin,
+  // so SOS reads real GPS instead.)
+  const tappedPin = customPoint && customPoint.id === "pin" && customPoint.source === "tap" && placeId === "pin" ? customPoint : null;
 
   // ---- map + plain-words navigation handlers -------------------------------
   const nearestPlace = useCallback(
@@ -283,7 +319,9 @@ export default function App() {
         source === "gps" ? `from this device's GPS${Number.isFinite(accuracyM) ? ` ±${Math.round(accuracyM)} m` : ""}` : "tapped on the map",
       ];
       if (close && near.place) bits.push(`${fmtDistance(near.metres)} from ${near.place.name}`);
-      setCustomPoint({ id: "pin", name, note: bits.join(" · "), lat, lng });
+      // `source` records HOW the point was set: SOS routes from a point the
+      // user tapped, but always re-reads real GPS when there is no tapped pin.
+      setCustomPoint({ id: "pin", name, note: bits.join(" · "), lat, lng, source });
       setPlaceId("pin");
       setFromLink(false);
       // Fit the route from this point once the model has answered it; until
@@ -294,11 +332,15 @@ export default function App() {
     [nearestPlace, nextView]
   );
 
-  /** Ask the browser for a position; calls onOk(info, lat, lng, accuracy) or onFail(message). */
+  /**
+   * Ask the browser for a position. Calls onOk(info, lat, lng, accuracy) when
+   * the device is inside the mapped area, or onFail({ reason, lat, lng }) with
+   * reason "outside" | "denied" | "timeout" | "unavailable" | "unsupported".
+   */
   const gpsLocate = useCallback(
     (onOk, onFail) => {
       if (typeof navigator === "undefined" || !navigator.geolocation) {
-        onFail("This browser has no location (GPS) support.");
+        onFail({ reason: "unsupported" });
         return;
       }
       setLocating(true);
@@ -309,27 +351,19 @@ export default function App() {
           const lng = Number(pos.coords.longitude);
           const acc = Number(pos.coords.accuracy);
           if (!inArea(lat, lng)) {
-            const m = metresBetween({ lat, lng }, { lat: 34.04897, lng: 74.39212 });
-            onFail(
-              `Your device reports ${lat.toFixed(3)}, ${lng.toFixed(3)} — about ${fmtDistance(m)} from Gulmarg Market, outside the mapped study area (Gulmarg and the Baramulla–Tangmarg corridor), so the model cannot route from there. Tap the map where you are instead.`
-            );
+            onFail({ reason: "outside", lat, lng });
             return;
           }
           const info = acceptPoint(lat, lng, "gps", acc);
           if (info) onOk(info, lat, lng, acc);
-          else onFail("That position is outside the mapped study area.");
+          else onFail({ reason: "outside", lat, lng });
         },
         (err) => {
           setLocating(false);
-          onFail(
-            err?.code === 1
-              ? "Location permission was declined, so GPS could not place you. Tap the map where you are instead."
-              : err?.code === 3
-                ? "GPS timed out without a position. Tap the map where you are instead."
-                : "GPS could not get a position on this device. Tap the map where you are instead."
-          );
+          onFail({ reason: err?.code === 1 ? "denied" : err?.code === 3 ? "timeout" : "unavailable" });
         },
-        { enableHighAccuracy: true, timeout: 9000, maximumAge: 30000 }
+        // maximumAge 0: always ask for the device's current position, never a cached one.
+        { enableHighAccuracy: true, timeout: 9000, maximumAge: 0 }
       );
     },
     [acceptPoint]
@@ -344,7 +378,14 @@ export default function App() {
             Number.isFinite(acc) ? ` (±${Math.round(acc)} m)` : ""
           }${info.close ? `, at ${info.near.place.name}` : info.near.place ? `, ${fmtDistance(info.near.metres)} from ${info.near.place.name}` : ""}. The model now routes from there.`,
         }),
-      (msg) => setReply({ kind: "error", text: msg })
+      (fail) =>
+        setReply({
+          kind: "error",
+          text:
+            fail.reason === "outside"
+              ? `${outsideGpsText(fail.lat, fail.lng)} Tap the map where you are instead.`
+              : `${gpsFailText(fail.reason)} Tap the map where you are instead.`,
+        })
     );
   };
 
@@ -378,20 +419,46 @@ export default function App() {
     });
   };
 
+  /**
+   * SOS routing. A point the user tapped on the map is honoured ("route from
+   * that location"); with no tapped pin SOS ALWAYS reads the device's real
+   * GPS position. If the device is outside the mapped area (for example not in
+   * India, or not in Jammu & Kashmir) SOS says so and leaves the route alone —
+   * it does not quietly route from the place shown in Step 2.
+   */
   const onSos = () => {
-    const cmNote = `under ${Math.round(Number(effectiveDepth))} cm of lying snow`;
-    if (customPoint) {
-      gotoHospital(`${customPoint.name} (${Number(customPoint.lat).toFixed(4)}, ${Number(customPoint.lng).toFixed(4)})`, "");
+    if (tappedPin) {
+      gotoHospital(
+        `the point you tapped (${Number(tappedPin.lat).toFixed(4)}, ${Number(tappedPin.lng).toFixed(4)})`,
+        ""
+      );
       return;
     }
-    // No point chosen yet: try GPS first, and fall back to the selected place.
+    // The optional follow-up chip names the preset place (Gulmarg Market by
+    // default), never "Your GPS position": it is an explicit what-if from a
+    // chosen place, not a silent stand-in for the user's real location.
+    const fallbackPlace = places.find((p) => p.id === placeId && p.id !== "pin") || places[0];
+    const fallback = fallbackPlace ? [`Route from ${fallbackPlace.name} instead`] : [];
     gpsLocate(
-      (info, lat, lng) => gotoHospital(`your GPS position (${lat.toFixed(4)}, ${lng.toFixed(4)}), ${cmNote}`, ""),
-      (msg) =>
-        gotoHospital(
-          `${place?.name || "the selected place"}`,
-          `${msg.replace(" Tap the map where you are instead.", "")} So this routes from ${place?.name || "the selected place"}, the place selected above — tap the map where you are if that is not you.`
-        )
+      (info, lat, lng) => gotoHospital(`your GPS position (${lat.toFixed(4)}, ${lng.toFixed(4)})`, ""),
+      (fail) => {
+        const chipNote = fallbackPlace
+          ? `, or route from ${fallbackPlace.name} instead (a what-if from a chosen place, not your location).`
+          : ".";
+        if (fail.reason === "outside") {
+          setReply({
+            kind: "sos",
+            text: `${outsideGpsText(fail.lat, fail.lng)} SOS has not changed the route. If this is a real emergency, call local emergency services — 112 in India. You can tap the map where you are, then press SOS again${chipNote}`,
+            suggestions: fallback,
+          });
+          return;
+        }
+        setReply({
+          kind: "sos",
+          text: `SOS needs your location to route from where you really are. ${gpsFailText(fail.reason)} Tap the map where you are, then press SOS again${chipNote}`,
+          suggestions: fallback,
+        });
+      }
     );
   };
 
@@ -410,12 +477,31 @@ export default function App() {
     const command = String(text || "").trim();
     if (!command) return;
     setAsk("");
+    // Follow-up chip shown by an SOS GPS warning: "Route from <place> instead".
+    const fromMatch = /^route from (.+?) instead$/i.exec(command);
+    if (fromMatch) {
+      const wanted = fromMatch[1].trim().toLowerCase();
+      const target = places.find((p) => p.name.toLowerCase() === wanted);
+      if (target) {
+        setPlaceId(target.id);
+        setNavDest("hospital");
+        setFromLink(false);
+        nextView({ mode: "route" });
+        setReply({
+          kind: "info",
+          text: `Routing from ${target.name} — the place you selected, not your GPS — to the nearest mapped hospital under ${Math.round(
+            Number(effectiveDepth)
+          )} cm of lying snow. This is a what-if from a chosen place; SOS itself uses your real position unless you tap a point on the map.`,
+        });
+        return;
+      }
+    }
     const res = interpretNav(command, { places, hubs, currentName: place?.name || "" });
     const cm = Math.round(Number(effectiveDepth));
     if (res.type === "sos" || res.type === "hospital") {
-      // SOS / nearest hospital always means the Hospital, never a clinic.
-      if (customPoint) gotoHospital(`${customPoint.name} (${Number(customPoint.lat).toFixed(4)}, ${Number(customPoint.lng).toFixed(4)})`, "");
-      else onSos();
+      // "Nearest hospital" / SOS: same rule as the button — from a tapped pin
+      // if there is one, otherwise from real GPS, never a clinic.
+      onSos();
       return;
     }
     if (res.type === "hub") {

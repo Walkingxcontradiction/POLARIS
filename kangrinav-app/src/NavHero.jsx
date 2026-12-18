@@ -112,7 +112,7 @@ export default function NavHero({
           onClick={onSos}
           disabled={locating}
           data-sos-button
-          aria-label="SOS: route to the nearest mapped hospital from your position"
+          aria-label="SOS: route to the nearest mapped hospital from your GPS position, or from the point you tapped"
           className="absolute bottom-2 right-2 z-[600] inline-flex min-h-[54px] items-center gap-2 rounded-[12px] border-2 border-white/75 bg-[#e11d48] px-3.5 text-white shadow-[0_14px_30px_-10px_rgba(225,29,72,0.9)] transition hover:bg-[#f43f5e] disabled:opacity-70"
         >
           <span className="font-display text-[22px] font-bold leading-none tracking-[0.04em]">SOS</span>
@@ -248,7 +248,10 @@ export default function NavHero({
       <p className="mt-2.5 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
         The bar reads place and facility names plus a few commands — nearest hospital, where am I, snow
         depth, reset — with a small rule-based parser on this device, not an AI model. Tap a facility dot
-        to route to it. Facility positions are unverified OpenStreetMap records; the line is the
+        to route to it. <strong className="text-ink-soft">SOS routes from a point you tapped on the map;
+        with no tapped point it reads your device&apos;s real GPS</strong> and warns if you are outside the
+        mapped area (for example not in India, or not in Jammu &amp; Kashmir). It only draws a route — no
+        call or alert is made. Facility positions are unverified OpenStreetMap records; the line is the
         modelled route at this depth, not live road status.
       </p>
     </section>
