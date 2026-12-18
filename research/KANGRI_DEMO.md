@@ -20,6 +20,11 @@ ETAs, modelled delay, hypothetical chains, surrogate never routes you.
 
 ## The 60-second run
 
+**Recorded video:** [`kangrinav-60-second-run.mp4`](kangrinav-60-second-run.mp4) —
+the live production apps driven end to end (KangriLAB bench → Twin 19 cm to
+extreme → phone GPS/SOS and the shared 65 cm link), 1600 × 900, 30 fps, burned-in
+captions, no audio. The script below is what the video follows.
+
 **Before the clock — three tabs open, phone tab in device mode (390 × 844):**
 
 | Tab | URL | Why |
