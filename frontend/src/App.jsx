@@ -942,6 +942,17 @@ function Overview({
                 Simulation only
               </span>
             </div>
+            {result?.contract && (
+              <p
+                className="relative mt-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute"
+                data-core-provenance
+              >
+                Kangri Core {result.contract.core_version} · {result.contract.source_label} · model{" "}
+                {result.contract.model_version}
+                {result.contract.forecast?.fingerprint ? ` · forecast ${result.contract.forecast.fingerprint}` : ""}
+                {result.contract.cached ? " · cached" : ""}
+              </p>
+            )}
           </header>
 
           <section className="sheet p-4">
@@ -1369,7 +1380,7 @@ export default function App() {
     let retryTimer = null;
     (async () => {
       try {
-        const res = await fetch(`${API_URL}/meta`);
+        const res = await fetch(`${API_URL}/v1/meta`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (cancelled) return;
@@ -1406,8 +1417,8 @@ export default function App() {
     (async () => {
       try {
         const [fRes, gRes] = await Promise.all([
-          fetch(`${API_URL}/forecast`),
-          fetch(`${API_URL}/terrain-grid`),
+          fetch(`${API_URL}/v1/forecast`),
+          fetch(`${API_URL}/v1/terrain-grid`),
         ]);
         if (!fRes.ok) throw new Error(`forecast HTTP ${fRes.status}`);
         if (!gRes.ok) throw new Error(`terrain grid HTTP ${gRes.status}`);
@@ -1463,7 +1474,7 @@ export default function App() {
         snowfall_cm: Number(snowfall),
       };
       try {
-        const res = await fetch(`${API_URL}/simulate`, {
+        const res = await fetch(`${API_URL}/v1/simulate`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),

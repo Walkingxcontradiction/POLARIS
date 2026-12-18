@@ -923,7 +923,7 @@ export default function StressBench({ lab, specs, features, active }) {
           fragility_lever: fragLever,
           ...(model ? { model } : {}),
         };
-        const data = await postJson("/stress", body, ctrl.signal);
+        const data = await postJson("/v1/stress", body, ctrl.signal);
         if (!data || data.available === false) throw new Error(data?.reason || "Surrogate is not loaded");
         if (seq !== seqRef.current) return;
         setState({ loading: false, error: null, data, clientMs: Math.round(performance.now() - t0), stale: false });

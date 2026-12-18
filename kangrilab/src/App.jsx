@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getJson, postJson } from "./api.js";
 import StressBench from "./StressBench.jsx";
+import CoreBench from "./CoreBench.jsx";
 
 /** The citizen app this lab feeds. A shared scenario link opens it on the map. */
 const NAV_URL = "https://kangrinav.vercel.app";
@@ -290,7 +291,7 @@ export default function App() {
     setMetaError(null);
     const load = async () => {
       try {
-        const data = await getJson("/meta");
+        const data = await getJson("/v1/meta");
         if (!cancelled) setMeta(data);
       } catch (e) {
         if (!cancelled) setMetaError(e.message || "Could not reach the KangriNAV API");
@@ -346,7 +347,7 @@ export default function App() {
     const timer = window.setTimeout(async () => {
       setTraceState({ loading: true, error: null });
       try {
-        const data = await postJson("/surrogate/trace", { storm_params: activeRef.current }, ctrl.signal);
+        const data = await postJson("/v1/outlook/trace", { storm_params: activeRef.current }, ctrl.signal);
         if (!data || data.available === false) throw new Error(data?.reason || "Model is not loaded");
         setTrace(data);
         setTraceState({ loading: false, error: null });
@@ -378,7 +379,7 @@ export default function App() {
       try {
         const points = await Promise.all(
           xs.map(async (x) => {
-            const r = await postJson("/outlook", { storm_params: { ...activeRef.current, [SWEEP_LEVER]: x } }, ctrl.signal);
+            const r = await postJson("/v1/outlook", { storm_params: { ...activeRef.current, [SWEEP_LEVER]: x } }, ctrl.signal);
             if (!r || r.available === false) throw new Error(r?.reason || "Model is not loaded");
             return { x, ...r.prediction };
           })
@@ -403,7 +404,7 @@ export default function App() {
 
   if (metaError) {
     return (
-      <Shell>
+      <Shell core={meta?.contract}>
         <section className="sheet p-6">
           <p className="kicker text-signal">KangriLAB cannot reach the model</p>
           <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">{metaError}</p>
@@ -416,7 +417,7 @@ export default function App() {
   }
   if (!lab) {
     return (
-      <Shell>
+      <Shell core={meta?.contract}>
         <section className="sheet p-6">
           <p className="kicker">KangriLAB</p>
           <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">Waking the shared KangriNAV model…</p>
@@ -467,7 +468,7 @@ export default function App() {
   const fmtSweep = (v) => (sweepMetric === "n_losing_access" ? `${Math.round(v)}` : Number(v).toFixed(1));
 
   return (
-    <Shell>
+    <Shell core={meta?.contract}>
       {/* ------------------------------- hero ------------------------------- */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-stretch">
         <section className="sheet relative flex flex-col overflow-hidden px-5 pb-5 pt-6 sm:px-6" data-lab-hero>
@@ -666,6 +667,9 @@ export default function App() {
       {/* ------------------------ research stress bench ---------------------- */}
       <StressBench lab={lab} specs={specs} features={features} active={active} />
 
+      {/* ----------- Kangri Core: geographic outcomes, scenarios, evaluation ---------- */}
+      <CoreBench active={active} features={features} defaults={defaults} />
+
       {/* ----------------------------- model race ---------------------------- */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start">
         <section className="sheet px-5 pb-5 pt-5 sm:px-6" data-model-race>
@@ -832,7 +836,7 @@ export default function App() {
 
 /* ------------------------------------------------------------------ shell */
 
-function Shell({ children }) {
+function Shell({ children, core }) {
   return (
     <div className="lab-bg relative min-h-screen overflow-x-hidden font-sans text-ink">
       <div className="lab-grid pointer-events-none absolute inset-x-0 top-0 h-[420px]" aria-hidden="true" />
@@ -849,7 +853,7 @@ function Shell({ children }) {
               Kangri<span className="bg-gradient-to-r from-[#c4b5fd] to-[#a78bfa] bg-clip-text text-transparent">LAB</span>
             </span>
             <span className="mt-1 font-mono text-[7.5px] font-medium uppercase leading-none tracking-[0.16em] text-[#8b9cb5]">
-              Research stress-test bench · Gulmarg · shares the KangriNAV model
+              Research interface · Gulmarg · one shared engine, Kangri Core
             </span>
           </span>
         </a>
@@ -872,7 +876,14 @@ function Shell({ children }) {
         Simulation only · surrogate of full KangriNAV road-network runs on the cached Open-Meteo forecast ·
         stress-bench statistics are computed over the fitted surrogate&apos;s design box, not weather or climate
         probabilities · cached forecast, not an observation · not operational advice · KangriLAB and KangriNAV
-        share one API
+        share one API (Kangri Core)
+        {core ? (
+          <>
+            <br />
+            Kangri Core {core.core_version} · model {core.model_version} · artifact built{" "}
+            {String(core.artifact_generated_at_utc || "").replace("T", " ").replace("+00:00", " UTC")}
+          </>
+        ) : null}
       </footer>
     </div>
   );

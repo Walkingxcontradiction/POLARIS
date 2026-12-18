@@ -169,7 +169,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
     let t2 = null;
     (async () => {
       try {
-        const res = await fetch(`${API_URL}/situation`);
+        const res = await fetch(`${API_URL}/v1/situation`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const j = await res.json();
         if (cancelled) return;
@@ -185,7 +185,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
     })();
     (async () => {
       try {
-        const res = await fetch(`${API_URL}/surrogate`);
+        const res = await fetch(`${API_URL}/v1/surrogate`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const j = await res.json();
         if (cancelled) return;
@@ -306,12 +306,12 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
             </h2>
           </div>
           <div className="mt-1 flex flex-wrap gap-1.5">
-            <RawLink path="/meta" />
-            <RawLink path="/forecast" />
-            <RawLink path="/situation" />
-            <RawLink path="/hubs" />
-            <RawLink path="/surrogate" />
-            <RawLink path="/terrain-grid" />
+            <RawLink path="/v1/meta" />
+            <RawLink path="/v1/forecast" />
+            <RawLink path="/v1/situation" />
+            <RawLink path="/v1/hubs" />
+            <RawLink path="/v1/surrogate" />
+            <RawLink path="/v1/terrain-grid" />
             <RawLink path="/docs" />
           </div>
         </div>
@@ -363,7 +363,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
                 title={`Download all ${hourly.length} hourly rows as CSV`}
               />
             )}
-            <RawLink path="/forecast" />
+            <RawLink path="/v1/forecast" />
           </div>
         }
       >
@@ -479,7 +479,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
         kicker="Cached forecast · daily summary"
         title="Day by day"
         note="Snowfall, precipitation, temperature range, peak wind, peak freezing level and weather text for each forecast day."
-        right={<RawLink path="/forecast" />}
+        right={<RawLink path="/v1/forecast" />}
       >
         {daily.length > 0 ? (
           <Scroll min={760}>
@@ -543,7 +543,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
                 Retry
               </button>
             )}
-            <RawLink path="/situation" />
+            <RawLink path="/v1/situation" />
           </div>
         }
       >
@@ -615,7 +615,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
         kicker="Real situation · road classes"
         title="Which road classes are shut at the forecast's lying snow"
         note="KangriNAV planning thresholds applied to the cached forecast's own snow depth — not published road-authority criteria and not a live closure report."
-        right={<RawLink path="/situation" />}
+        right={<RawLink path="/v1/situation" />}
       >
         {roadClasses.length > 0 ? (
           <Scroll min={560}>
@@ -665,8 +665,8 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
         note="Road graph statistics and elevation-grid statistics from /meta and /terrain-grid. High tracks are excluded from the drivable network as snow-season non-drivable."
         right={
           <div className="flex flex-wrap gap-1.5">
-            <RawLink path="/meta" />
-            <RawLink path="/terrain-grid" />
+            <RawLink path="/v1/meta" />
+            <RawLink path="/v1/terrain-grid" />
           </div>
         }
       >
@@ -753,7 +753,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
                 title="Download the shown hub records as CSV"
               />
             )}
-            <RawLink path="/hubs" />
+            <RawLink path="/v1/hubs" />
           </div>
         }
       >
@@ -828,7 +828,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
         kicker="Snow Lab · storm lever specifications"
         title="The five levers fed to the AI surrogate"
         note="Parameter ranges, defaults and the scaler (mean, scale) applied before the gradient-boosting surrogate. Defaults are the forecast as issued."
-        right={<RawLink path="/meta" />}
+        right={<RawLink path="/v1/meta" />}
       >
         {specList.length > 0 ? (
           <Scroll min={760}>
@@ -890,7 +890,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
                 Retry
               </button>
             )}
-            <RawLink path="/surrogate" />
+            <RawLink path="/v1/surrogate" />
           </div>
         }
       >
@@ -1027,12 +1027,12 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
         </p>
         <div className="mt-4 flex flex-wrap gap-1.5 border-t border-ink/15 pt-4">
           <RawLink path="/health" />
-          <RawLink path="/meta" />
-          <RawLink path="/hubs" />
-          <RawLink path="/forecast" />
-          <RawLink path="/situation" />
-          <RawLink path="/surrogate" />
-          <RawLink path="/terrain-grid" />
+          <RawLink path="/v1/meta" />
+          <RawLink path="/v1/hubs" />
+          <RawLink path="/v1/forecast" />
+          <RawLink path="/v1/situation" />
+          <RawLink path="/v1/surrogate" />
+          <RawLink path="/v1/terrain-grid" />
           <RawLink path="/docs" />
         </div>
         <p className="mt-3 text-[10.5px] leading-relaxed text-ink-mute">

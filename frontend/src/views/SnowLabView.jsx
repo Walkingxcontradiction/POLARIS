@@ -147,7 +147,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
     const timer = window.setTimeout(async () => {
       setOutlookState((s) => ({ ...s, loading: true, error: null }));
       try {
-        const data = await postJson("/outlook", { storm_params: active }, controller.signal);
+        const data = await postJson("/v1/outlook", { storm_params: active }, controller.signal);
         if (!data || data.available === false) {
           throw new Error(data?.reason || "The surrogate model is not loaded on the backend.");
         }
@@ -175,7 +175,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
         // No snowfall_cm: the backend uses the surrogate's fresh-snow prediction
         // as the lying snow for this point.
         const data = await postJson(
-          "/simulate",
+          "/v1/simulate",
           { lat: point.lat, lng: point.lng, storm_params: active },
           controller.signal
         );

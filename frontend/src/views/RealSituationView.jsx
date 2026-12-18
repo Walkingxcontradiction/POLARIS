@@ -487,7 +487,7 @@ export default function RealSituationView({ onOpenLab, grid }) {
     let retryTimer = null;
     (async () => {
       try {
-        const res = await fetch(`${API_URL}/situation`);
+        const res = await fetch(`${API_URL}/v1/situation`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
         if (cancelled) return;
@@ -569,7 +569,7 @@ export default function RealSituationView({ onOpenLab, grid }) {
     setCustomStatus("loading");
     setCustomError(null);
     try {
-      const res = await fetch(`${API_URL}/simulate`, {
+      const res = await fetch(`${API_URL}/v1/simulate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

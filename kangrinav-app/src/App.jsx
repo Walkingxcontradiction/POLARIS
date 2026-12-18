@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJson, postJson } from "./api.js";
+import { cacheSituation, forecastLine, fmtUtc, provenanceLine, readCachedSituation } from "./core.js";
 import RouteMap from "./RouteMap.jsx";
 import {
   AiCard,
@@ -101,19 +102,33 @@ export default function App() {
   // ---- shared situation (cached forecast + fixed reference places) ----
   const [situation, setSituation] = useState(null);
   const [sitError, setSitError] = useState(null);
+  const [sitCached, setSitCached] = useState(null);
   const [sitSeq, setSitSeq] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     setSitError(null);
-    getJson("/situation")
+    setSitCached(null);
+    getJson("/v1/situation")
       .then((d) => {
         if (cancelled) return;
         if (!d || d.available === false) throw new Error(d?.reason || "Situation is not available");
         setSituation(d);
+        cacheSituation(d);
       })
       .catch((e) => {
-        if (!cancelled) setSitError(e.message || "Could not reach the KangriNAV API");
+        if (cancelled) return;
+        // Core unreachable: fall back to the last situation cached on this
+        // device, clearly labelled. Never fabricate a prediction.
+        if (e?.network) {
+          const cached = readCachedSituation();
+          if (cached) {
+            setSituation(cached.data);
+            setSitCached({ savedAt: cached.savedAt });
+            return;
+          }
+        }
+        setSitError(e.message || "Could not reach Kangri Core");
       });
     return () => {
       cancelled = true;
@@ -167,7 +182,7 @@ export default function App() {
       setSimState({ loading: true, error: null });
       try {
         const data = await postJson(
-          "/simulate",
+          "/v1/simulate",
           { lat: place.lat, lng: place.lng, snowfall_cm: Math.round(Number(effectiveDepth)), has_chains: chains },
           ctrl.signal
         );
@@ -175,6 +190,9 @@ export default function App() {
         setSimState({ loading: false, error: null });
       } catch (e) {
         if (e.name === "AbortError") return;
+        // Do not leave a previous scenario's numbers on screen as if they
+        // answered this one: clear them and say what happened.
+        setResult(null);
         setSimState({ loading: false, error: e.message || "Simulation failed" });
       }
     }, 220);
@@ -212,7 +230,7 @@ export default function App() {
     return (
       <Frame>
         <section className="sheet mt-6 px-5 py-6" data-phone-error>
-          <p className="kicker text-signal">KangriNAV cannot reach the model</p>
+          <p className="kicker text-signal">KangriNAV cannot reach Kangri Core</p>
           <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">{sitError}</p>
           <button type="button" onClick={() => setSitSeq((s) => s + 1)} className="btn mt-4 w-full border-glacier bg-glacier text-[#04121e]">
             Try again
@@ -238,7 +256,13 @@ export default function App() {
   const snowingNow = Number(forecast?.current?.snowfall_cm) > 0;
   const careRoute = result?.care_route || null;
   const hub = careRoute?.hub || result?.recommended_care?.hub || null;
-  const etaText = result?.recommended_care ? `${fmtBig(result.recommended_care.snow_eta_min)} min to ${result.recommended_care.hub.name}` : "Loading the result…";
+  const etaText = result?.recommended_care
+    ? `${fmtBig(result.recommended_care.snow_eta_min)} min to ${result.recommended_care.hub.name}`
+    : sitCached
+      ? "Cached forecast — no new simulation"
+      : simState.error
+        ? "No result — Kangri Core unreachable"
+        : "Loading the result…";
 
   return (
     <Frame
@@ -264,6 +288,17 @@ export default function App() {
       }
     >
       <ForecastCard forecast={forecast} snowingNow={snowingNow} stale={Boolean(forecast?.is_stale)} />
+
+      {sitCached && (
+        <section className="sheet border-[#fbbf24]/40 px-4 py-3" data-core-degraded role="status">
+          <p className="kicker text-[#fbbf24]">Cached on this device</p>
+          <p className="mt-1 text-[12px] leading-relaxed text-ink-soft">
+            Kangri Core is unreachable right now, so this is the last situation saved on this device (
+            {fmtUtc(sitCached.savedAt)}). The forecast and place numbers may be out of date; no new prediction has been
+            made.
+          </p>
+        </section>
+      )}
 
       <PlacePicker
         places={places}
@@ -332,6 +367,8 @@ export default function App() {
 
           <AiCard result={result} chainsOn={chains} />
 
+          <CoreSource contract={result.contract} />
+
           <p className="px-1 pb-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-[#5d6f89]">
             {result.disclaimer ||
               "Simulation only. Travel times are free-flow model estimates from mapped roads and assumed speeds, with no traffic, ploughing progress or driver behaviour. Not a guarantee of response time. In an emergency call the local authorities."}
@@ -349,6 +386,31 @@ export default function App() {
         </section>
       )}
     </Frame>
+  );
+}
+
+/** Provenance block: where the numbers on this screen came from (Kangri Core contract). */
+function CoreSource({ contract }) {
+  if (!contract) return null;
+  const fLine = forecastLine(contract);
+  const assumptions = Array.isArray(contract.assumptions) ? contract.assumptions.slice(0, 4) : [];
+  return (
+    <section className="sheet px-4 py-3" data-core-provenance>
+      <p className="kicker text-[#8fd8ff]">Where these numbers come from</p>
+      <p className="mt-1.5 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.08em] text-ink-soft">
+        {provenanceLine(contract)}
+      </p>
+      {fLine && (
+        <p className="mt-1 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">{fLine}</p>
+      )}
+      {assumptions.length > 0 && (
+        <ul className="mt-2 list-disc space-y-0.5 pl-4 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+          {assumptions.map((a) => (
+            <li key={a}>{a}</li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

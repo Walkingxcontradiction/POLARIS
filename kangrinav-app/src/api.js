@@ -22,8 +22,20 @@ function extractError(data, status) {
   return `Request failed (HTTP ${status})`;
 }
 
+/** fetch() rejects on network failure; tag that case so screens can degrade honestly. */
+async function request(url, options) {
+  try {
+    return await fetch(url, options);
+  } catch (e) {
+    if (e?.name === "AbortError") throw e;
+    const err = new Error("Kangri Core is unreachable right now. Check your connection and try again.");
+    err.network = true;
+    throw err;
+  }
+}
+
 export async function getJson(path, signal) {
-  const res = await fetch(`${API_URL}${path}`, { signal });
+  const res = await request(`${API_URL}${path}`, { signal });
   let data = null;
   try {
     data = await res.json();
@@ -35,7 +47,7 @@ export async function getJson(path, signal) {
 }
 
 export async function postJson(path, body, signal) {
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await request(`${API_URL}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body ?? {}),

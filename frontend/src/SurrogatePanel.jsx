@@ -1059,7 +1059,7 @@ export default function SurrogatePanel({ active, paramKey }) {
     const load = async () => {
       try {
         const url =
-          `${API_URL}/surrogate` + (modelName ? `?model=${encodeURIComponent(modelName)}` : "");
+          `${API_URL}/v1/surrogate` + (modelName ? `?model=${encodeURIComponent(modelName)}` : "");
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
@@ -1095,7 +1095,7 @@ export default function SurrogatePanel({ active, paramKey }) {
       try {
         const body = { storm_params: active };
         if (modelName) body.model = modelName;
-        const data = await postJson("/surrogate/trace", body, controller.signal);
+        const data = await postJson("/v1/outlook/trace", body, controller.signal);
         if (!data || data.available === false) {
           throw new Error(data?.reason || "The live model state is not available.");
         }
