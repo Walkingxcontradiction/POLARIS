@@ -2,9 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getJson, postJson } from "./api.js";
 import StressBench from "./StressBench.jsx";
 import CoreBench from "./CoreBench.jsx";
+import ValleyMaps from "./ValleyMaps.jsx";
 
 /** The citizen app this lab feeds. A shared scenario link opens it on the map. */
 const NAV_URL = "https://kangrinav.vercel.app";
+/** The map-first KangriNAV dashboard: the same engine and forecast, as a live twin. */
+const TWIN_URL = "https://kangrinav-twin.vercel.app";
 const NAV_POINT = { lat: 34.049, lng: 74.3921, label: "Gulmarg Market" };
 
 /** Lever that the breaking-point sweep pushes through its whole trained range. */
@@ -748,6 +751,9 @@ export default function App() {
         </div>
       </section>
 
+      {/* ------------------- valley maps: the outlook, drawn ------------------ */}
+      <ValleyMaps outlook={outlook} baseOutlook={baseOutlook} loading={outlookState.loading} />
+
       {/* ------------------------ research stress bench ---------------------- */}
       <StressBench lab={lab} specs={specs} features={features} active={active} />
 
@@ -948,9 +954,19 @@ function Shell({ children, core }) {
             Simulation only · not a weather forecast
           </span>
           <a
+            href={TWIN_URL}
+            target="_blank"
+            rel="noreferrer"
+            data-lab-twin-link
+            className="btn border-violet/50 text-[#c4b5fd] hover:border-violet hover:bg-violet hover:text-[#140a2e]"
+          >
+            Digital twin ↗
+          </a>
+          <a
             href={NAV_URL}
             target="_blank"
             rel="noreferrer"
+            data-lab-nav-link
             className="btn border-glacier/50 text-[#9ed9ff] hover:border-glacier hover:bg-glacier hover:text-[#04121e]"
           >
             KangriNAV app ↗

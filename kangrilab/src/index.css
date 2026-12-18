@@ -115,6 +115,44 @@ input[type="range"].lever::-moz-range-thumb {
   border: 2px solid #38bdf8;
 }
 
+/* ---------- Leaflet maps (ValleyMaps), dark-lab theming ---------- */
+.leaflet-container {
+  background: #070c18;
+  font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  outline: none;
+}
+/* Satellite base map: Esri World Imagery, graded darker and cooler so the
+   settlement dots and the snow shading read over it. Only the tile pane is
+   filtered — markers and the snow overlay sit in other panes. */
+.lab-map-tiles,
+.leaflet-container .leaflet-tile-pane {
+  filter: saturate(0.72) brightness(0.66) contrast(1.08);
+}
+.leaflet-container .leaflet-tile {
+  background: #070c18;
+}
+.leaflet-tooltip.lab-tip {
+  background: rgba(10, 18, 32, 0.96);
+  color: #e8eef7;
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  border-radius: 6px;
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  font-size: 9.5px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  padding: 5px 8px;
+  white-space: normal;
+  max-width: 240px;
+  box-shadow: 0 14px 28px -14px rgba(0, 0, 0, 0.85);
+}
+.leaflet-tooltip-top.lab-tip::before {
+  border-top-color: rgba(10, 18, 32, 0.96);
+}
+.leaflet-tooltip.lab-tip strong {
+  color: #ffffff;
+  font-weight: 600;
+}
+
 .load-bar {
   width: 40%;
   height: 100%;
