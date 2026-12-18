@@ -43,7 +43,10 @@ outlook card. The map's **31 cm** default is the cached forecast's lying snow at
 Gulmarg town — a different quantity, preserved deliberately. Show both; explain
 *lying snow now* vs *fresh snow over the heaviest 24 h*. On the opening map, tap
 where you are (or **Use my GPS**), then press **SOS**: it routes to the nearest
-mapped Hospital and says plainly that it only routes — no call, no alert. The
+mapped Hospital and says plainly that it only routes — no call, no alert. SOS
+routes from a point you tapped; with no tapped point it always reads the
+device's real GPS, and if you are outside India / Jammu & Kashmir it warns and
+leaves the route unchanged (never silently routes from a preset place). The
 ask bar understands place and facility names plus a few commands ("nearest
 hospital", "where am I", "reset"); it is a small on-device rule-based parser,
 not a language model.
