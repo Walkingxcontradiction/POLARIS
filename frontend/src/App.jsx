@@ -489,15 +489,35 @@ function LayersPanel({
   onExaggeration,
   surfaceOpacity,
   onSurfaceOpacity,
+  open,
+  onToggleOpen,
 }) {
   const exPct = ((exaggeration - EXAGGERATION_MIN) / (EXAGGERATION_MAX - EXAGGERATION_MIN)) * 100;
   return (
-    <section className="sheet flex min-h-0 flex-col overflow-hidden" aria-label="Map layers">
-      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-3">
-        <p className="px-1.5 font-mono text-[8.5px] font-medium uppercase tracking-[0.22em] text-[#8ea2bd]">
-          Layers
-        </p>
-        <div className="mt-1.5 flex flex-col">
+    <div className="flex flex-col items-start gap-2">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label="Map layers"
+        onClick={onToggleOpen}
+        className={`sheet flex items-center gap-2 px-3 py-2 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] transition ${
+          open ? "text-white" : "text-[#b9c8dc] hover:text-white"
+        }`}
+      >
+        <span className="flex flex-col gap-[3px]" aria-hidden="true">
+          <span className="block h-[2px] w-3.5 rounded-full bg-glacier" />
+          <span className="block h-[2px] w-3.5 rounded-full bg-glacier/70" />
+          <span className="block h-[2px] w-3.5 rounded-full bg-glacier/45" />
+        </span>
+        Layers
+        <span className="text-[8px] text-ink-mute" aria-hidden="true">
+          {open ? "▾" : "▸"}
+        </span>
+      </button>
+      {open && (
+    <section className="sheet flex max-h-[calc(100svh-220px)] min-h-0 w-[212px] flex-col overflow-hidden" aria-label="Map layers">
+      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-2.5 pb-2.5 pt-2">
+        <div className="flex flex-col">
           <LayerToggle
             label="Terrain surface"
             hint="Hillshade relief from the elevation grid, multiplied over the satellite textures"
@@ -578,9 +598,6 @@ function LayersPanel({
             style={{ "--pct": `${exPct}%` }}
             aria-label="Vertical exaggeration"
           />
-          <p className="px-1.5 text-[8.5px] leading-snug text-[#71839c]">
-            How hard the relief shading exaggerates each slope. Display only.
-          </p>
         </div>
 
         <div className="mt-2.5 border-t border-white/10 pt-2.5">
@@ -602,17 +619,17 @@ function LayersPanel({
             style={{ "--pct": `${surfaceOpacity}%` }}
             aria-label="Surface opacity"
           />
-          <p className="px-1.5 text-[8.5px] leading-snug text-[#71839c]">
-            Opacity of the terrain relief over the satellite textures.
-          </p>
         </div>
       </div>
     </section>
+      )}
+    </div>
   );
 }
 
 /** "Reading this view" legend card: how the route, snow and dots on the map are drawn. */
 function MapLegend({ snowlineM, snowPossible, result }) {
+  const [open, setOpen] = useState(false);
   const snowText =
     snowPossible === true && snowlineM != null
       ? `Snow cover only above the ${Math.round(snowlineM).toLocaleString("en-GB")} m forecast snowline`
@@ -629,11 +646,22 @@ function MapLegend({ snowlineM, snowPossible, result }) {
   );
   const Dot = ({ color }) => <span className="h-[9px] w-[9px] rounded-full" style={{ background: color }} />;
   return (
-    <section className="sheet pointer-events-auto p-4" aria-label="Reading this view">
-      <p className="font-mono text-[8.5px] font-medium uppercase tracking-[0.22em] text-[#8ea2bd]">
+    <section className="sheet pointer-events-auto p-1.5" aria-label="Reading this view">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label="Reading this view"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 font-mono text-[8.5px] font-medium uppercase tracking-[0.22em] text-[#8ea2bd] transition hover:text-white"
+      >
         Reading this view
-      </p>
-      <ul className="mt-2.5 flex flex-col gap-1.5 text-[11.5px] leading-snug text-ink-soft">
+        <span className="text-[8px] text-ink-mute" aria-hidden="true">
+          {open ? "▾" : "▸"}
+        </span>
+      </button>
+      {open && (
+      <div className="px-2.5 pb-2.5 pt-1">
+      <ul className="flex flex-col gap-1.5 text-[11.5px] leading-snug text-ink-soft">
         <Row
           swatch={
             <span className="flex h-[9px] w-4 overflow-hidden rounded-[2px]">
@@ -673,6 +701,8 @@ function MapLegend({ snowlineM, snowPossible, result }) {
       <p className="mt-2.5 border-t border-white/10 pt-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.1em] text-[#71839c]">
         Simulation only · modelled delay, not live traffic · free-flow assumptions
       </p>
+      </div>
+      )}
     </section>
   );
 }
@@ -732,6 +762,7 @@ function Overview({
   });
   const [exaggeration, setExaggeration] = useState(EXAGGERATION_DEFAULT);
   const [surfaceOpacity, setSurfaceOpacity] = useState(100);
+  const [layersOpen, setLayersOpen] = useState(false);
   const toggleLayer = useCallback((key) => setLayers((l) => ({ ...l, [key]: !l[key] })), []);
 
   // Health facilities (hospital, clinic) and emergency services (police) are
@@ -1005,9 +1036,9 @@ function Overview({
               ) : (
                 <>
                   {hasSnow
-                    ? `The real forecast snow for the current hour${snowAt ? ` (${snowAt})` : ""}: the cached Open-Meteo forecast's modelled snow depth at Gulmarg town (2,650 m) — a forecast, not a measured gauge reading. `
-                    : "Waiting for the cached forecast's snow depth for the current hour. "}
-                  Read-only here; it can only be changed in Snow Lab (04).
+                    ? `Cached Open-Meteo forecast depth at Gulmarg town (2,650 m)${snowAt ? `, ${snowAt}` : ""} — modelled, not a gauge reading. `
+                    : "Waiting for the cached forecast's snow depth. "}
+                  Read-only here; change it in Snow Lab (04).
                 </>
               )}
             </p>
@@ -1019,16 +1050,10 @@ function Overview({
               <span>Change the snow in Snow Lab</span>
               <span aria-hidden="true">→</span>
             </button>
-            {extreme ? (
+            {extreme && (
               <p className="mt-3 rounded-md border-l-2 border-signal bg-signal-soft/70 px-3 py-2 text-[11px] leading-snug text-signal-dark">
-                Extreme depth: the model treats every road class as overwhelmed. The blizzard on the
-                map is on the ground above the forecast snowline only.
-              </p>
-            ) : (
-              <p className="mt-3 text-[10.5px] leading-relaxed text-ink-mute">
-                Lying snow on the ground — the number the road-closure and response model reacts to.
-                The snowfall animation only covers ground above the forecast snowline, so it stays
-                off the valley floor when the snowline is high.
+                Extreme depth: every road class is modelled as overwhelmed. Snow on the map stays
+                above the forecast snowline only.
               </p>
             )}
             {forecastError && (
@@ -1052,6 +1077,8 @@ function Overview({
             onExaggeration={setExaggeration}
             surfaceOpacity={surfaceOpacity}
             onSurfaceOpacity={setSurfaceOpacity}
+            open={layersOpen}
+            onToggleOpen={() => setLayersOpen((v) => !v)}
           />
         </aside>
 
@@ -1114,12 +1141,20 @@ function Overview({
           )}
 
           {/* ---------- where the AI is, and is not ---------- */}
-          <section className="sheet pointer-events-auto p-4" data-ai-role>
+          <section className="sheet pointer-events-auto p-3.5" data-ai-role>
             <p className="kicker text-glacier-dark">Where the AI is — and isn&apos;t</p>
-            <h2 className="mt-1 font-display text-[19px] font-semibold leading-tight tracking-[-0.01em] text-white">
+            <h2 className="mt-1 font-display text-[17px] font-semibold leading-tight tracking-[-0.01em] text-white">
               Snow Lab is the only place the AI runs
             </h2>
-            <ul className="mt-2.5 flex flex-col gap-2">
+            <p className="mt-1.5 text-[11.5px] leading-snug text-ink-soft">
+              This map runs on the real forecast snow and the road graph — no AI. Forecast (03) is
+              the cached Open-Meteo forecast, shown as issued.
+            </p>
+            <details className="group mt-2">
+              <summary className="cursor-pointer list-none font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#8ea2bd] transition hover:text-white">
+                What the AI does in Snow Lab <span className="text-ink-mute" aria-hidden="true">▸</span>
+              </summary>
+            <ul className="mt-2 flex flex-col gap-2">
               <li className="flex items-start gap-2">
                 <span className="mt-px w-[46px] shrink-0 rounded border border-glacier/50 bg-glacier-soft px-1 py-0.5 text-center font-mono text-[7.5px] font-semibold uppercase leading-none tracking-[0.1em] text-glacier-dark">
                   AI
@@ -1151,10 +1186,7 @@ function Overview({
                 </span>
               </li>
             </ul>
-            <p className="mt-2.5 border-t border-white/10 pt-2 text-[10px] leading-snug text-ink-mute">
-              The only thing that can cross from the AI to this map is the snow depth it predicts —
-              send it over with &ldquo;Show … on the Overview map&rdquo; in Snow Lab.
-            </p>
+            </details>
             <button
               type="button"
               onClick={onOpenLab}
