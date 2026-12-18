@@ -1,0 +1,14 @@
+{
+  "name": "KangriNAV — Gulmarg winter help",
+  "short_name": "KangriNAV",
+  "description": "Phone-first Gulmarg winter help: best mapped place for care, time in snow, route and delay — on the shared KangriNAV model. Simulation only.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070c18",
+  "theme_color": "#070c18",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

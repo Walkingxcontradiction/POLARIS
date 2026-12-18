@@ -256,9 +256,20 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
               Change the storm, not the map
             </h2>
           </div>
-          <span className="mt-1 border border-ink/25 px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-glacier-dark">
-            AI surrogate
-          </span>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <span className="border border-ink/25 px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-glacier-dark">
+              AI surrogate
+            </span>
+            <a
+              href="https://kangrilab.vercel.app"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 border border-violet/50 bg-violet/10 px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#e4dcff] transition hover:border-violet hover:bg-violet hover:text-[#12082b]"
+              data-lab-link
+            >
+              Open KangriLAB ↗
+            </a>
+          </div>
         </div>
         <p className="mt-3 max-w-[78ch] text-[13px] leading-relaxed text-ink-soft">
           This is where the AI is used. Five levers shift the cached forecast — more precipitation, a
@@ -273,6 +284,19 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
           to: in the route check below, and on the Overview map if you send it there. This is the only
           place the Overview&apos;s snow amount can be changed — otherwise Overview shows the real
           forecast snow for the current hour.
+        </p>
+        <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
+          Want the bigger lab?{" "}
+          <a
+            href="https://kangrilab.vercel.app"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-[#c4b5fd] underline decoration-[#c4b5fd]/40 underline-offset-2 hover:text-white"
+          >
+            KangriLAB
+          </a>{" "}
+          runs the same model on more levers: a breaking-point sweep across precipitation, a boosted-trees vs
+          neural-network race, response curves for every lever, and a one-tap hand-off to the citizen phone app.
         </p>
       </section>
 

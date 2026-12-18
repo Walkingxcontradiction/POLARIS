@@ -58,6 +58,23 @@ function PaletteButton({ onOpenPalette, className = "" }) {
   );
 }
 
+/** External link row for the sibling apps that share this model and API. */
+function LinkRow({ label, hint, href }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="flex w-full shrink-0 items-center justify-between gap-2 rounded-md px-3 py-[6px] text-left text-[12.5px] font-medium leading-snug text-[#b6c5da] transition hover:bg-white/[0.06] hover:text-white"
+    >
+      <span className="min-w-0 truncate">{label}</span>
+      <span className="shrink-0 font-mono text-[8.5px] tracking-[0.08em] text-[#63758f]" aria-hidden="true">
+        {hint}
+      </span>
+    </a>
+  );
+}
+
 function ToolRow({ label, hint, onClick }) {
   return (
     <button
@@ -203,6 +220,12 @@ export default function TopNav({
             <ToolRow label="Pin this scenario" hint="P" onClick={act(onPin)} />
           )}
           <ToolRow label="Copy share link" onClick={act(onCopyLink)} />
+
+          <p className="mb-1 mt-5 px-3 text-[11.5px] font-semibold tracking-[0.01em] text-[#dbe5f3]">
+            Same model, two branches
+          </p>
+          <LinkRow label="KangriNAV phone app" hint="↗" href="https://kangrinav.vercel.app" />
+          <LinkRow label="KangriLAB storm designer" hint="↗" href="https://kangrilab.vercel.app" />
         </nav>
 
         <div className="border-t border-white/[0.07] px-4 py-3">

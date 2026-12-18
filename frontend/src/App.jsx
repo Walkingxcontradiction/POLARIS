@@ -1005,7 +1005,7 @@ function Overview({
             <div
               className="mt-3 h-[6px] w-full overflow-hidden rounded-full bg-white/10"
               role="img"
-              aria-label={hasSnow ? `${snowfall} centimetres of lying snow: ${snowOrigin === "lab" ? "set in Snow Lab" : snowOrigin === "shared" ? "from a shared link" : "the real forecast snow"}` : "Snow depth loading"}
+              aria-label={hasSnow ? `${snowfall} centimetres of lying snow: ${snowOrigin === "lab" ? "set in Snow Lab" : snowOrigin === "shared" ? "from a shared link, KangriLAB or Snow Lab" : "the real forecast snow"}` : "Snow depth loading"}
             >
               <div
                 className="h-full rounded-full"
@@ -1025,7 +1025,7 @@ function Overview({
                 {snowOrigin === "lab"
                   ? "Set in Snow Lab · AI surrogate prediction"
                   : snowOrigin === "shared"
-                    ? "Set in Snow Lab · restored from a shared link"
+                    ? "From a shared link · KangriLAB or Snow Lab"
                     : "Real forecast snow · current hour"}
               </span>
               <br />
@@ -1036,8 +1036,18 @@ function Overview({
                 </>
               ) : snowOrigin === "shared" ? (
                 <>
-                  This depth came in the link, set from Snow Lab. Change it in Snow Lab (04) — the
-                  only place the snow amount can be changed.
+                  This depth came in the link — a storm designed in KangriLAB or Snow Lab, the same
+                  model. It is a what-if depth, not the forecast. Change it in Snow Lab (04), or
+                  design a different storm in{" "}
+                  <a
+                    href="https://kangrilab.vercel.app"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-[#c4b5fd] underline decoration-[#c4b5fd]/40 underline-offset-2 hover:text-white"
+                  >
+                    KangriLAB ↗
+                  </a>
+                  .
                 </>
               ) : (
                 <>

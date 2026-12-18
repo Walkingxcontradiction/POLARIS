@@ -1,0 +1,138 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+  background: #070c18;
+  color: #e8eef7;
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  .sheet {
+    @apply rounded-[12px] border border-white/10 text-ink;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0) 38%),
+      linear-gradient(160deg, rgba(22, 35, 58, 0.92) 0%, rgba(15, 24, 41, 0.9) 55%, rgba(11, 19, 34, 0.92) 100%);
+    box-shadow: 0 28px 60px -30px rgba(0, 0, 0, 0.92);
+  }
+  .kicker {
+    @apply font-mono text-[9.5px] font-medium uppercase tracking-[0.22em] text-ink-mute;
+  }
+  .btn {
+    @apply rounded-md border px-3 py-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.13em] transition;
+  }
+}
+
+.lab-bg {
+  background:
+    radial-gradient(70% 50% at 15% 0%, rgba(56, 189, 248, 0.16) 0%, rgba(56, 189, 248, 0) 60%),
+    radial-gradient(60% 45% at 95% 10%, rgba(167, 139, 250, 0.14) 0%, rgba(167, 139, 250, 0) 60%),
+    radial-gradient(50% 40% at 50% 100%, rgba(240, 86, 58, 0.1) 0%, rgba(240, 86, 58, 0) 70%),
+    #070c18;
+}
+.lab-grid {
+  background-image:
+    linear-gradient(rgba(125, 211, 252, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(125, 211, 252, 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0) 70%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0) 70%);
+}
+.hero-num {
+  background: linear-gradient(180deg, #ffffff 0%, #cfe6ff 55%, #7dd3fc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 26px rgba(56, 189, 248, 0.28));
+}
+.hero-num-signal {
+  background: linear-gradient(180deg, #ffd9cf 0%, #ff8b72 55%, #f0563a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 26px rgba(240, 86, 58, 0.35));
+}
+.brand-mark {
+  background: linear-gradient(150deg, #38bdf8 0%, #2563eb 55%, #0e2c44 100%);
+  box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.45), 0 8px 22px -8px rgba(56, 189, 248, 0.8);
+}
+.violet-mark {
+  background: linear-gradient(150deg, #c4b5fd 0%, #7c3aed 55%, #2e1065 100%);
+  box-shadow: 0 0 0 1px rgba(196, 181, 253, 0.45), 0 8px 22px -8px rgba(124, 58, 237, 0.8);
+}
+
+/* Range slider, matching the KangriNAV dark controls. */
+input[type="range"].lever {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"].lever::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8 var(--pct, 50%), rgba(255, 255, 255, 0.14) var(--pct, 50%));
+}
+input[type="range"].lever::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #f2f7ff;
+  border: 2px solid #38bdf8;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.18), 0 4px 12px rgba(0, 0, 0, 0.6);
+}
+input[type="range"].lever::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+input[type="range"].lever::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: #38bdf8;
+}
+input[type="range"].lever::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #f2f7ff;
+  border: 2px solid #38bdf8;
+}
+
+.load-bar {
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, #38bdf8, transparent);
+  animation: load-slide 1.2s ease-in-out infinite;
+}
+@keyframes load-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .load-bar {
+    animation: none;
+    width: 100%;
+    opacity: 0.5;
+  }
+}

@@ -1,0 +1,52 @@
+/**
+ * Shared KangriNAV API client.
+ *
+ * Production builds default to the public KangriNAV API; local dev/preview
+ * talks to the backend on this machine. VITE_API_URL overrides both.
+ */
+const LOCAL_API = "http://127.0.0.1:7860";
+const PUBLIC_API = "https://kangrinav-api.vercel.app";
+const isLocalHost =
+  typeof window !== "undefined" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
+
+export const API_URL = (import.meta.env.VITE_API_URL || (isLocalHost ? LOCAL_API : PUBLIC_API)).replace(/\/+$/, "");
+
+function extractError(data, status) {
+  const detail = data?.detail;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((d) => `${(d.loc || []).slice(1).join(".") || "request"}: ${d.msg}`)
+      .join("; ");
+  }
+  return `Request failed (HTTP ${status})`;
+}
+
+export async function getJson(path, signal) {
+  const res = await fetch(`${API_URL}${path}`, { signal });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    /* non-JSON error body */
+  }
+  if (!res.ok) throw new Error(extractError(data, res.status));
+  return data;
+}
+
+export async function postJson(path, body, signal) {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body ?? {}),
+    signal,
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    /* non-JSON error body */
+  }
+  if (!res.ok) throw new Error(extractError(data, res.status));
+  return data;
+}

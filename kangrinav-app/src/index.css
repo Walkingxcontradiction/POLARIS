@@ -1,0 +1,169 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+  background: #070c18;
+  color: #e8eef7;
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  overscroll-behavior-y: none;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  .sheet {
+    @apply rounded-[14px] border border-white/10 text-ink;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0) 36%),
+      linear-gradient(160deg, rgba(22, 35, 58, 0.92) 0%, rgba(15, 24, 41, 0.92) 55%, rgba(11, 19, 34, 0.94) 100%);
+    box-shadow: 0 24px 50px -30px rgba(0, 0, 0, 0.92);
+  }
+  .kicker {
+    @apply font-mono text-[9px] font-medium uppercase tracking-[0.2em] text-ink-mute;
+  }
+  .btn {
+    @apply inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border px-3.5 py-2 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] transition;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[8.5px] font-medium uppercase tracking-[0.1em];
+  }
+}
+
+.phone-bg {
+  background:
+    radial-gradient(80% 40% at 15% 0%, rgba(56, 189, 248, 0.18) 0%, rgba(56, 189, 248, 0) 62%),
+    radial-gradient(60% 34% at 100% 8%, rgba(167, 139, 250, 0.13) 0%, rgba(167, 139, 250, 0) 62%),
+    radial-gradient(70% 30% at 50% 100%, rgba(240, 86, 58, 0.08) 0%, rgba(240, 86, 58, 0) 70%),
+    #070c18;
+}
+
+.hero-num {
+  background: linear-gradient(180deg, #ffffff 0%, #cfe6ff 55%, #7dd3fc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 22px rgba(56, 189, 248, 0.28));
+}
+.hero-num-signal {
+  background: linear-gradient(180deg, #ffd9cf 0%, #ff8b72 55%, #f0563a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 22px rgba(240, 86, 58, 0.35));
+}
+.brand-mark {
+  background: linear-gradient(150deg, #38bdf8 0%, #2563eb 55%, #0e2c44 100%);
+  box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.45), 0 8px 22px -8px rgba(56, 189, 248, 0.8);
+}
+
+/* Range slider, matching the shared KangriNAV dark controls. */
+input[type="range"].lever {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 30px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+input[type="range"].lever::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8 var(--pct, 50%), rgba(255, 255, 255, 0.14) var(--pct, 50%));
+}
+input[type="range"].lever::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -8.5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #f2f7ff;
+  border: 2px solid #38bdf8;
+  box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.18), 0 4px 12px rgba(0, 0, 0, 0.6);
+}
+input[type="range"].lever::-moz-range-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+input[type="range"].lever::-moz-range-progress {
+  height: 5px;
+  border-radius: 999px;
+  background: #38bdf8;
+}
+input[type="range"].lever::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #f2f7ff;
+  border: 2px solid #38bdf8;
+}
+
+/* Forecast-only snow: the component renders only when the cached forecast says it is snowing. */
+.snow-flake {
+  position: absolute;
+  top: -8px;
+  border-radius: 999px;
+  background: #dbeafe;
+  opacity: 0;
+  animation: snow-fall linear infinite;
+  pointer-events: none;
+}
+@keyframes snow-fall {
+  0% {
+    transform: translate3d(0, -10px, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(var(--drift, -14px), 150px, 0);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snow-flake {
+    display: none;
+  }
+}
+
+.map-tiles {
+  background: #0a1424;
+}
+.leaflet-container {
+  font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  background: #0a1424;
+}
+
+details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details > summary .chev {
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+details[open] > summary .chev {
+  transform: rotate(90deg);
+}
