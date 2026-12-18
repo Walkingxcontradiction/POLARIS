@@ -264,7 +264,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
           This is where the AI is used. Five levers shift the cached forecast — more precipitation, a
           warmer column, a longer window. A fitted{" "}
           <strong className="font-semibold text-ink">{model.family || "gradient boosting"}</strong>{" "}
-          surrogate, trained on {model.n_samples ?? "—"} full road-network runs of GEOFF, turns the
+          surrogate, trained on {model.n_samples ?? "—"} full road-network runs of KangriNAV, turns the
           lever settings into a valley-wide outlook in milliseconds. It does not forecast the weather —
           the forecast is the cached Open-Meteo snapshot the levers modify. A neural network (an MLP)
           was trained on the same runs and scored lower on held-out runs, so the outlook keeps the
@@ -542,7 +542,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
               Five storm levers go in; eight valley-wide numbers come out (fresh snow, valley snow and
               rain, the median and slowest-tenth journey to care, and two settlement counts). It is a{" "}
               {model.family || "gradient boosting"} surrogate fitted to {model.n_samples ?? "—"} full
-              GEOFF road-network runs. Mean held-out R² {meanR2 != null ? meanR2.toFixed(3) : "—"}: it
+              KangriNAV road-network runs. Mean held-out R² {meanR2 != null ? meanR2.toFixed(3) : "—"}: it
               reproduces those runs, not the real world.
             </p>
           </div>

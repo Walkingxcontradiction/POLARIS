@@ -86,7 +86,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
 class StormParams(BaseModel):
-    """Optional Storm Lab sliders. Each omitted field takes GEOFF's default."""
+    """Optional Storm Lab sliders. Each omitted field takes KangriNAV's default."""
 
     model_config = ConfigDict(extra="ignore")
 
@@ -104,7 +104,7 @@ class StormParams(BaseModel):
         description="Share of the 7-day forecast window the storm may use.")
     orographic_gradient_pct_per_km: float | None = Field(
         None, ge=0.0, le=60.0,
-        description="Precipitation increase per km of elevation, percent (0 = GEOFF baseline).")
+        description="Precipitation increase per km of elevation, percent (0 = KangriNAV baseline).")
 
 
 class SimulateRequest(BaseModel):
@@ -124,7 +124,7 @@ class SimulateRequest(BaseModel):
         None,
         description=(
             "Whether snow is falling right now. Defaults to true when snowfall_cm >= 1. "
-            "Only matters below 1 cm, where GEOFF distinguishes clear from snowing-with-no-lying-snow."
+            "Only matters below 1 cm, where KangriNAV distinguishes clear from snowing-with-no-lying-snow."
         ))
     storm_params: StormParams | None = Field(
         None, description="Optional Storm Lab slider overrides for the valley-wide outlook.")
@@ -136,7 +136,7 @@ class OutlookRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     storm_params: StormParams | None = Field(
-        None, description="Storm Lab slider settings; omitted fields take GEOFF's defaults.")
+        None, description="Storm Lab slider settings; omitted fields take KangriNAV's defaults.")
     model: str | None = Field(
         None, description=(
             "Which fitted candidate to run: the selected one by default, or e.g. "
@@ -217,7 +217,7 @@ def outlook(req: OutlookRequest | None = None) -> dict[str, Any]:
     Given the five Storm Lab slider settings it returns the surrogate's
     predicted fresh snow, valley snow/rain totals, median and 90th-percentile
     travel times across the 132 mapped settlements, and how many settlements
-    lose vehicle access. A surrogate of full GEOFF runs for the cached
+    lose vehicle access. A surrogate of full KangriNAV runs for the cached
     forecast: not a weather forecast and not observed data."""
     eng = _engine()
     storm = req.storm_params.model_dump(exclude_none=True) if req and req.storm_params else None

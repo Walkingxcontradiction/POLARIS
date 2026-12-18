@@ -7,7 +7,7 @@ import { fmtLever } from "./ui.js";
  *
  * Draws what the backend actually loaded (GET /surrogate) and its live state
  * at the current lever settings (POST /surrogate/trace). Two real fitted models
- * were trained on the same 131 GEOFF runs:
+ * were trained on the same 131 KangriNAV runs:
  *  - gradient-boosted trees: the selected model (mean held-out R² 0.881). The
  *    panel shows the five standardised lever inputs, one head per target of
  *    boosted trees with each tree's leaf value at this setting.
@@ -1212,7 +1212,7 @@ export default function SurrogatePanel({ active, paramKey }) {
               <strong className="font-semibold text-ink">neural network — a multilayer perceptron</strong>{" "}
               with {inputs.length} standardised lever inputs, two hidden layers ({mlpHidden} ReLU neurons)
               and {arch.n_outputs ?? 8} linear outputs: {Number(structure.n_weights || totals.weights || 0).toLocaleString("en-GB")}{" "}
-              weights trained on the same {structure.n_samples} full GEOFF runs as the boosted trees. It
+              weights trained on the same {structure.n_samples} full KangriNAV runs as the boosted trees. It
               scored mean held-out R² {Number(structure.mean_heldout_r2).toFixed(3)} against{" "}
               {Number(otherCand?.mean_heldout_r2 ?? 0).toFixed(3)} for the boosted trees, so{" "}
               <strong className="font-semibold text-ink">it is not the model the outlook uses</strong> —
@@ -1355,7 +1355,7 @@ export default function SurrogatePanel({ active, paramKey }) {
                   fitted value from the artifact; the hidden-to-hidden and hidden-to-output links drawn are
                   the ten–twelve strongest per neuron, because all{" "}
                   {Number(structure.n_weights || totals.weights || 0).toLocaleString("en-GB")} would be a
-                  solid block. Trained on {structure.n_samples} full GEOFF runs
+                  solid block. Trained on {structure.n_samples} full KangriNAV runs
                   {trainedLabel(structure.trained_at_utc) ? ` (artifact trained ${trainedLabel(structure.trained_at_utc)})` : ""}
                   , mean held-out R² {Number(structure.mean_heldout_r2).toFixed(3)} — lower than the boosted
                   trees, so it is shown for comparison and the outlook does not use it. Output values are
@@ -1401,7 +1401,7 @@ export default function SurrogatePanel({ active, paramKey }) {
                 <p className="mt-2 max-w-[98ch] text-[10.5px] leading-relaxed text-ink-mute">
                   Each head is scaled to its own largest leaf at this setting. Baseline plus all leaf values is
                   the raw prediction; the number shown is that sum clipped to the range seen in training. The
-                  model was fitted on {structure.n_samples} full GEOFF runs
+                  model was fitted on {structure.n_samples} full KangriNAV runs
                   {trainedLabel(structure.trained_at_utc) ? ` (artifact trained ${trainedLabel(structure.trained_at_utc)})` : ""}
                   , mean held-out R² {Number(structure.mean_heldout_r2).toFixed(3)}. The hidden eighth head
                   predicts a count that is zero in every training run and is not shown.

@@ -1,17 +1,17 @@
-"""Gulmarg Winter Emergency Response engine (self-contained, no GEOFF import).
+"""Gulmarg Winter Emergency Response engine (self-contained, no KangriNAV import).
 
-Everything here reproduces GEOFF's rules and constants exported into
+Everything here reproduces KangriNAV's rules and constants exported into
 ``artifacts/meta.json`` by ``build_artifacts.py``; it does not depend on the
 parent POLARIS repository, so ``backend/`` can be deployed to Hugging Face
 Spaces on its own.
 
 What is rule-based and what is machine-learned
 -----------------------------------------------
-* Road slowdown and closure: GEOFF's deterministic class thresholds and speed
+* Road slowdown and closure: KangriNAV's deterministic class thresholds and speed
   factors (``RoadCondition.from_snow``). These are planning assumptions, not
   measurements.
 * Valley-wide outlook: the Storm Lab surrogate (gradient boosting or MLP
-  fitted to full GEOFF runs for the cached forecast), loaded once at startup.
+  fitted to full KangriNAV runs for the cached forecast), loaded once at startup.
 * The 4x4 + snow-chain toggle is a *hypothetical scenario lever* layered on
   the rule-based condition, clearly labelled in every response. It raises
   the closure threshold of low-class (last-cleared) roads by 50 % and assigns
@@ -53,7 +53,7 @@ TARGET_LABELS = {
 }
 #: Pins closer than this to a mapped road are treated as "at the road" (no
 #: separate walking leg); farther than this the final hop is walked at the
-#: over-snow foot speed. GEOFF's graph has no driveways or building entrances.
+#: over-snow foot speed. KangriNAV's graph has no driveways or building entrances.
 APPROACH_WALK_MIN_M = 40.0
 #: Hospital-choice scoring. Every mapped Hospital/Clinic is scored on the same
 #: road-model travel time the ETA uses, plus two transparent penalties:
@@ -107,14 +107,14 @@ DISCLAIMER = (
     "Simulation only. Travel times are free-flow model estimates from mapped "
     "roads and assumed speeds, with no traffic, ploughing progress or driver "
     "behaviour. They are not a guarantee of response time. Road closures are "
-    "GEOFF planning thresholds, not orders from any road authority. All mapped "
+    "KangriNAV planning thresholds, not orders from any road authority. All mapped "
     "facilities are unverified OpenStreetMap records. In an emergency call the "
     "local authorities."
 )
 
 
 def _bearing(a: tuple[float, float], b: tuple[float, float]) -> float:
-    """Planar approximation of the squared-degree distance, as GEOFF uses."""
+    """Planar approximation of the squared-degree distance, as KangriNAV uses."""
     return ((a[0] - b[0]) * math.cos(math.radians(b[1]))) ** 2 + (a[1] - b[1]) ** 2
 
 
@@ -445,7 +445,7 @@ class GulmargEngine:
                 "n_samples": self.surrogate["n_samples"],
                 "mean_heldout_r2": round(float(r2), 3) if r2 is not None else round(self.surrogate["mean_r2"], 3),
                 "default_family": self.surrogate["family"],
-                "basis": "surrogate fitted to full GEOFF runs for the cached 7-day forecast",
+                "basis": "surrogate fitted to full KangriNAV runs for the cached 7-day forecast",
             },
             "candidates": self._candidates_public(),
             "note": "Valley-wide outlook from the Storm Lab surrogate; individual route times below use the road graph directly.",
@@ -1130,7 +1130,7 @@ class GulmargEngine:
                 route_legs.append("approach")
                 route_coords.append([end_lat, end_lng])
 
-        # The last metres from the mapped road to the pin. GEOFF's road graph
+        # The last metres from the mapped road to the pin. KangriNAV's road graph
         # has no driveways, forecourts or building entrances, so when the pin
         # is more than a few metres off the carriageway the hop is walked at
         # the over-snow foot speed instead of being drawn as a free beeline.
@@ -1140,7 +1140,7 @@ class GulmargEngine:
         core_path: list[int] = []
         approach_added_min = 0.0
         if off_road:
-            # ---- off-road: road head -> foot approach (GEOFF trail network) ---
+            # ---- off-road: road head -> foot approach (KangriNAV trail network) ---
             # Foot route over the full core graph (includes the high summer
             # tracks), chosen by length rather than travel time.
             if core_node != drv_node:
@@ -1496,9 +1496,9 @@ class GulmargEngine:
                     ),
                 },
                 "assumptions": [
-                    "Closure thresholds and speed factors are GEOFF planning assumptions, not published road-authority criteria.",
+                    "Closure thresholds and speed factors are KangriNAV planning assumptions, not published road-authority criteria.",
                     "Travel times are free-flow: no traffic, turn restrictions, one-way streets or ploughing progress.",
-                    f"Movement over a closed road is on foot at {self.over_snow_kph:.0f} km/h (GEOFF's over-snow speed).",
+                    f"Movement over a closed road is on foot at {self.over_snow_kph:.0f} km/h (KangriNAV's over-snow speed).",
                 ],
             },
             "valley_context": surro,
@@ -1824,7 +1824,7 @@ class GulmargEngine:
 
 def _risk_level(snow_eta_min: float, eta_mode: str, baseline_eta_min: float,
                 snow_cm: float = 0.0) -> str:
-    """Risk bands aligned with GEOFF's TTES bands (15, 30, 60, 120, 240 min).
+    """Risk bands aligned with KangriNAV's TTES bands (15, 30, 60, 120, 240 min).
 
     Lying snow at or above 100 cm is classed critical on its own: at that
     depth even the ploughed high-class roads are modelled as overwhelmed.
@@ -1920,7 +1920,7 @@ def _advice(snow_cm: float, has_chains: bool, cond: "Condition", eta_mode: str, 
 
 
 class Condition:
-    """GEOFF's RoadCondition.from_snow plus the labelled chains scenario lever."""
+    """KangriNAV's RoadCondition.from_snow plus the labelled chains scenario lever."""
 
     def __init__(self, name: str, factors: dict[str, float], closed: set[str], snow_depth_cm: float,
                  basis: str, eng: GulmargEngine):
@@ -1941,7 +1941,7 @@ class Condition:
     @classmethod
     def from_snow(cls, snow_depth_cm: float, has_chains: bool, is_snowing: bool,
                   eng: GulmargEngine) -> "Condition":
-        # Base rule: GEOFF's RoadCondition.from_snow, reproduced exactly.
+        # Base rule: KangriNAV's RoadCondition.from_snow, reproduced exactly.
         factors: dict[str, float] = {}
         closed: set[str] = set()
         for road_class, threshold in eng.closure_cm.items():
@@ -1962,7 +1962,7 @@ class Condition:
         # not ploughed first (LOW_CLASSES), and are within the multiplier
         # window are reopened, at the assumed CHAINS_LOW_SPEED_FACTOR. Roads
         # that were already open keep their base factor, so enabling chains
-        # never makes a low-snow road look better than GEOFF's base rule.
+        # never makes a low-snow road look better than KangriNAV's base rule.
         reopened: list[str] = []
         if has_chains:
             for road_class in LOW_CLASSES:
@@ -1981,7 +1981,7 @@ class Condition:
             name=name, factors=factors, closed=closed, snow_depth_cm=float(snow_depth_cm),
             basis=(
                 f"{snow_depth_cm:.0f} cm lying snow. Closure thresholds are per road class and are "
-                "GEOFF planning assumptions, not published criteria from any road authority."
+                "KangriNAV planning assumptions, not published criteria from any road authority."
                 + (f" Snow chains lever reopened: {', '.join(sorted(reopened))} (assumed multipliers)."
                    if reopened else
                    (" Snow chains selected but no low-class road is in the window where they help." if has_chains else ""))

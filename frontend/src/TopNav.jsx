@@ -1,5 +1,5 @@
 /**
- * Left navigation rail (the G.E.O.F.F. digital-twin sidebar): brand and the
+ * Left navigation rail (the KangriNAV digital-twin sidebar): brand and the
  * command-palette button on top, the six dashboard views, a short list of
  * workspace actions, and the simulation-only footer. On small screens the rail
  * slides in as a drawer and a compact top bar carries the brand and the menu
@@ -15,16 +15,14 @@ export const VIEWS = [
   { id: "data", n: "06", label: "Sources & limits" },
 ];
 
-const BRAND_ARIA = "GEOFF — Gulmarg winter emergency simulator. Back to Overview";
+const BRAND_ARIA = "KangriNAV — Gulmarg winter emergency simulator. Back to Overview";
 
 function Brand() {
   return (
     <span className="flex min-w-0 flex-col items-start">
-      <span className="font-display text-[15px] font-semibold leading-none tracking-[0.2em] text-[#e6eefb]">
-        G.E.O.F.F
-        <span className="text-glacier" aria-hidden="true">
-          .
-        </span>
+      <span className="font-display text-[15px] font-semibold leading-none tracking-[0.14em] text-[#e6eefb]">
+        Kangri
+        <span className="text-glacier">NAV</span>
       </span>
       <span className="mt-1.5 font-mono text-[7.5px] font-medium uppercase leading-none tracking-[0.16em] text-[#7f92ad]">
         Gulmarg winter emergency simulator
@@ -196,7 +194,7 @@ export default function TopNav({
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-signal" aria-hidden="true" />
               Simulation only
             </span>
-            <span className="text-[#5d6f89]">G.E.O.F.F.</span>
+            <span className="text-[#5d6f89]">KangriNAV</span>
           </div>
           <p className="mt-1.5 text-[9.5px] leading-snug text-[#5d6f89]">
             Gulmarg · Baramulla · Jammu &amp; Kashmir

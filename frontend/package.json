@@ -1,9 +1,9 @@
 {
-  "name": "geoff-gulmarg-dashboard",
+  "name": "kangrinav-gulmarg-dashboard",
   "private": true,
   "version": "1.1.0",
   "type": "module",
-  "description": "GEOFF — Gulmarg winter emergency simulator frontend",
+  "description": "KangriNAV — Gulmarg winter emergency simulator frontend",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

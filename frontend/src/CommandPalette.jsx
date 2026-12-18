@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 /**
- * GEOFF command palette: jump to any tab, pick a reference place, set a snow
+ * KangriNAV command palette: jump to any tab, pick a reference place, set a snow
  * depth, or run an action (share link, pin scenario, export, shortcuts).
  * Opens with Ctrl/⌘+K or the TopNav button.
  */
@@ -137,7 +137,7 @@ export default function CommandPalette({ open, onClose, commands, apiStatus }) {
       >
         <div className="flex items-center gap-2.5 border-b border-ink/15 px-4 py-3">
           <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-signal">
-            GEOFF
+            KangriNAV
           </span>
           <input
             ref={inputRef}

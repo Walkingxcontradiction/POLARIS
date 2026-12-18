@@ -607,14 +607,14 @@ export default function Telemetry({ result, loading, lastUpdated, pinned, onPin,
               aria-selected={on}
               aria-controls="telemetry-panel"
               onClick={() => setTab(t.id)}
-              className={`flex min-h-[46px] flex-col items-start justify-center gap-0.5 border-r border-ink/15 px-2.5 py-1.5 text-left transition last:border-r-0 sm:px-3 ${
+              className={`flex min-h-[46px] flex-col items-start justify-center gap-0.5 border-r border-ink/15 px-2 py-1.5 text-left transition last:border-r-0 sm:px-2.5 ${
                 on ? "bg-ink text-paper" : "text-ink-mute hover:bg-paper-dark/60 hover:text-ink"
               }`}
             >
               <span className={`font-mono text-[8px] tracking-[0.2em] ${on ? "text-paper/55" : "text-ink-mute/70"}`}>
                 {t.n}
               </span>
-              <span className="font-mono text-[8px] font-medium uppercase leading-[1.25] tracking-[0.1em] sm:text-[9px] sm:tracking-[0.13em]">
+              <span className="font-mono text-[8px] font-medium uppercase leading-[1.25] tracking-[0.06em] sm:text-[9px] sm:tracking-[0.08em]">
                 {t.label}
               </span>
             </button>

@@ -946,7 +946,7 @@ export default function RealSituationView({ onOpenLab, grid }) {
           </table>
         </div>
         <p className="mt-3 text-[10.5px] leading-relaxed text-ink-mute">
-          Closure thresholds are GEOFF planning assumptions applied to the forecast snow depth,
+          Closure thresholds are KangriNAV planning assumptions applied to the forecast snow depth,
           not published criteria from any road authority, and not a live road-closure report.
         </p>
       </section>
@@ -1037,7 +1037,7 @@ export default function RealSituationView({ onOpenLab, grid }) {
           <div>
             <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">No live road closures</h4>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
-              Which road classes are shut comes from GEOFF snow-depth thresholds applied to the
+              Which road classes are shut comes from KangriNAV snow-depth thresholds applied to the
               forecast depth — not from a road-authority advisory or police report.
             </p>
           </div>

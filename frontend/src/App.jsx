@@ -734,7 +734,6 @@ function Overview({
   onPin,
   onUnpin,
   onOpenLab,
-  terrainSource,
 }) {
   const [map, setMap] = useState(null);
   const hasSnow = snowfall != null;
@@ -817,14 +816,10 @@ function Overview({
     [grid, exaggeration, layers.relief]
   );
 
-  const reliefSource = /Copernicus DEM GLO-30/i.test(String(terrainSource || ""))
-    ? "Copernicus DEM GLO-30"
-    : terrainSource || "elevation grid";
-
   return (
-    <main className="relative min-h-0 flex-1">
+    <main className="relative flex min-h-0 flex-1 flex-col lg:h-full lg:flex-row lg:overflow-hidden">
       {/* ============================== MAP ============================== */}
-      <div className="relative z-0 h-[52svh] min-h-[340px] w-full overflow-hidden bg-[#070c18] lg:absolute lg:inset-0 lg:h-full lg:min-h-0">
+      <div className="relative z-0 order-1 h-[52svh] min-h-[340px] w-full overflow-hidden bg-[#070c18] lg:order-2 lg:h-full lg:min-h-0 lg:w-auto lg:min-w-0 lg:flex-1">
         <div className="h-full w-full transition-[filter] duration-500" style={{ filter: mapFilter }}>
           <MapContainer
             ref={handleMapRef}
@@ -901,24 +896,20 @@ function Overview({
 
         {/* top kicker strip: what the layers on this map actually are */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-[846] flex items-center justify-center gap-x-2 overflow-hidden whitespace-nowrap bg-gradient-to-b from-[#070c18]/95 via-[#070c18]/70 to-transparent px-3 pb-5 pt-1.5 font-mono text-[8px] font-medium uppercase tracking-[0.16em] text-[#9fb2cb]">
-          <span className="text-[#e2ebf7]">G.E.O.F.F.</span>
+          <span className="text-[#e2ebf7]">KangriNAV</span>
           <span className="text-[#54698a]" aria-hidden="true">|</span>
           <span>Gulmarg digital twin</span>
           <span className="hidden text-[#54698a] sm:inline" aria-hidden="true">|</span>
-          <span className="hidden sm:inline">Textures: Esri World Imagery</span>
-          <span className="hidden text-[#54698a] md:inline" aria-hidden="true">|</span>
-          <span className="hidden md:inline">Relief: {reliefSource}</span>
-          <span className="hidden text-[#54698a] xl:inline" aria-hidden="true">|</span>
-          <span className="hidden text-[#f0b45a] xl:inline">Snow: forecast-driven · simulation</span>
+          <span className="hidden text-[#f0b45a] sm:inline">Snow: forecast-driven · simulation</span>
         </div>
 
         <MapControls map={map} point={point} />
       </div>
 
-      {/* ============================== OVERLAY COLUMNS ============================== */}
-      <div className="relative z-[1000] mx-auto flex w-full max-w-[1700px] flex-col gap-3 p-3 sm:gap-3.5 sm:p-4 lg:pointer-events-none lg:absolute lg:inset-0 lg:mx-0 lg:max-w-none lg:flex-row lg:items-start lg:gap-2.5 lg:p-0">
+      {/* ============================== SIDE COLUMNS ============================== */}
+      <div className="contents">
         {/* ---------- SCENARIO / CONTROLS ---------- */}
-        <aside className="thin-scroll pointer-events-auto order-1 flex w-full flex-col gap-3 sm:gap-3.5 lg:order-2 lg:mt-9 lg:max-h-[calc(100%-48px)] lg:w-[256px] lg:shrink-0 lg:gap-2.5 lg:overflow-y-auto lg:pb-1 xl:w-[300px] 2xl:w-[316px]">
+        <aside className="thin-scroll order-2 flex w-full flex-col gap-3 px-3 pt-3 sm:gap-3.5 sm:px-4 sm:pt-4 lg:order-1 lg:h-full lg:max-h-full lg:w-[300px] lg:shrink-0 lg:gap-2.5 lg:overflow-y-auto lg:border-r lg:border-white/[0.07] lg:bg-[#0a1120] lg:p-3 xl:w-[316px] 2xl:w-[340px]">
           <header className="sheet px-4 py-4">
             <p className="font-mono text-[8.5px] font-medium uppercase tracking-[0.2em] text-signal">
               Gulmarg · Baramulla · Jammu &amp; Kashmir
@@ -932,7 +923,7 @@ function Overview({
             <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/10 pt-2.5 font-mono text-[8px] font-medium uppercase tracking-[0.1em] text-ink-mute">
               <span className="flex items-center gap-1.5">
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-moss" aria-hidden="true" />
-                GEOFF · winter emergency simulator
+                KangriNAV · winter emergency simulator
               </span>
               <span className="text-signal">Simulation only</span>
             </div>
@@ -1063,11 +1054,7 @@ function Overview({
             )}
           </section>
 
-          <MapLegend snowlineM={snowlineM} snowPossible={snowPossible} result={shownResult} />
-        </aside>
-
-        {/* ---------- LAYERS PANEL ---------- */}
-        <aside className="pointer-events-auto order-2 flex w-full flex-col lg:order-1 lg:ml-3 lg:mt-9 lg:max-h-[calc(100%-80px)] lg:w-[178px] lg:shrink-0 xl:w-[212px]">
+          {/* ---------- LAYERS PANEL (opens in the column, never over the map) ---------- */}
           <LayersPanel
             layers={layers}
             onToggle={toggleLayer}
@@ -1080,10 +1067,12 @@ function Overview({
             open={layersOpen}
             onToggleOpen={() => setLayersOpen((v) => !v)}
           />
+
+          <MapLegend snowlineM={snowlineM} snowPossible={snowPossible} result={shownResult} />
         </aside>
 
         {/* ---------- TELEMETRY ---------- */}
-        <aside className="thin-scroll pointer-events-auto order-3 flex w-full flex-col gap-3 sm:gap-3.5 lg:ml-auto lg:mr-3 lg:mt-9 lg:max-h-[calc(100%-48px)] lg:w-[304px] lg:shrink-0 lg:gap-2.5 lg:overflow-y-auto lg:pb-1 xl:w-[366px]">
+        <aside className="thin-scroll order-3 flex w-full flex-col gap-3 px-3 pb-6 pt-3 sm:gap-3.5 sm:px-4 sm:pt-4 lg:h-full lg:max-h-full lg:w-[366px] lg:shrink-0 lg:gap-2.5 lg:overflow-y-auto lg:border-l lg:border-white/[0.07] lg:bg-[#0a1120] lg:p-3 xl:w-[400px]">
           {metaError && (
             <div className="pointer-events-auto rounded-lg border border-signal bg-paper px-4 py-3 text-[11.5px] leading-snug text-ink shadow-sheet">
               <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-signal">
@@ -1162,7 +1151,7 @@ function Overview({
                 <span className="text-[11.5px] leading-snug text-ink-soft">
                   <strong className="font-semibold text-ink">Snow Lab (04)</strong> — five storm levers go
                   in; fresh snow and a valley-wide outlook come out. A gradient-boosting surrogate fitted
-                  to full GEOFF road-network runs — not a weather forecast. A neural network was trained
+                  to full KangriNAV road-network runs — not a weather forecast. A neural network was trained
                   on the same runs, scored lower, and is shown for comparison in Snow Lab.
                 </span>
               </li>
@@ -1254,7 +1243,7 @@ export default function App() {
   // Point selections and Snow Lab sends run immediately; other snow changes are debounced 300 ms.
   const immediateRef = useRef(true);
 
-  // ---- GEOFF command layer: palette, shortcuts, pinned scenario, status -----
+  // ---- KangriNAV command layer: palette, shortcuts, pinned scenario, status -----
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -1587,10 +1576,10 @@ export default function App() {
       }
       const cmVal = Number(result.request?.snowfall_cm ?? snowfall);
       const stamp = `${Math.round(cmVal)}cm-${point.lat.toFixed(4)}_${point.lng.toFixed(4)}`;
-      const base = `geoff-scenario-${safeFilename(stamp)}`;
+      const base = `kangrinav-scenario-${safeFilename(stamp)}`;
       if (kind === "json") {
         const payload = {
-          app: "GEOFF",
+          app: "KangriNAV",
           scope: "Gulmarg winter emergency simulator",
           generated_at: new Date().toISOString(),
           note: "Simulation only — a free-flow estimate from mapped roads, not a live dispatch time or operational advice.",
@@ -1608,7 +1597,7 @@ export default function App() {
         const rs = result.route_summary || {};
         const rows = [
           ["field", "value", "unit"],
-          ["app", "GEOFF", ""],
+          ["app", "KangriNAV", ""],
           ["scope", "Gulmarg winter emergency simulator", ""],
           ["generated_at", new Date().toISOString(), "ISO 8601"],
           ["point_label", point.label, ""],
@@ -1817,7 +1806,6 @@ export default function App() {
           onPin={pinScenario}
           onUnpin={unpinScenario}
           onOpenLab={() => navigate("lab")}
-          terrainSource={meta?.terrain?.source}
         />
       )}
 

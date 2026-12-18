@@ -30,7 +30,7 @@ const CLOSURE = [
 const CHAIN = [
   ["A", "Forecast snowline", "The cached Open-Meteo forecast's freezing level becomes the snowline. Ground above it is where snow can fall."],
   ["B", "Terrain mask", "The 30 m Copernicus elevation grid is cut at the snowline, so flakes and accumulation only cover high ground."],
-  ["C", "AI surrogate (Snow Lab)", "The only AI in GEOFF. Five levers on the forecast feed a fitted gradient-boosting surrogate - boosted trees, with a lower-scoring neural network (MLP) kept as a comparison candidate in the panel - which predicts fresh snow and the valley-wide outlook. It is not used on the Overview or Real situation maps."],
+  ["C", "AI surrogate (Snow Lab)", "The only AI in KangriNAV. Five levers on the forecast feed a fitted gradient-boosting surrogate - boosted trees, with a lower-scoring neural network (MLP) kept as a comparison candidate in the panel - which predicts fresh snow and the valley-wide outlook. It is not used on the Overview or Real situation maps."],
   ["D", "Road graph", "The lying snow — the real forecast snow by default, or the AI surrogate's predicted fresh snow after you send it from Snow Lab — sets which road classes close. Dijkstra over the OSM graph returns the route, split into driven, walked and approach legs."],
 ];
 
@@ -125,7 +125,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
         </h2>
         <p className="mt-3 max-w-[74ch] text-[13px] leading-relaxed text-ink-soft">
           Open map data, a satellite base map, a public elevation model, a cached weather forecast
-          and one AI — a surrogate fitted to the GEOFF road-network runs, used in Snow Lab only.
+          and one AI — a surrogate fitted to the KangriNAV road-network runs, used in Snow Lab only.
           Every piece is listed here with its limits, so a number on the dashboard can be traced to
           where it came from.
         </p>
@@ -229,11 +229,11 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
                   AI surrogate (Snow Lab only)
                 </th>
                 <td className="py-3 pr-5 align-top">
-                  The only AI in GEOFF: valley-wide outlook and predicted fresh snow from five storm
+                  The only AI in KangriNAV: valley-wide outlook and predicted fresh snow from five storm
                   levers. Never used for the map&apos;s point response times.
                 </td>
                 <td className="py-3 align-top font-mono text-[10.5px]">
-                  {surro ? `${surro.family} · ${surro.n_samples} full GEOFF runs · mean held-out R² ${fmt(surro.mean_heldout_r2, 3)}` : "not loaded"}
+                  {surro ? `${surro.family} · ${surro.n_samples} full KangriNAV runs · mean held-out R² ${fmt(surro.mean_heldout_r2, 3)}` : "not loaded"}
                 </td>
               </tr>
             </tbody>
@@ -331,7 +331,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
             </table>
             <p className="mt-2 text-[10.5px] leading-relaxed text-ink-mute">
               Higher classes are assumed cleared first, so they tolerate more snow. A road shut at the
-              chosen depth is not removed from the route: it is walked at {FOOT_KPH} km/h (GEOFF&apos;s
+              chosen depth is not removed from the route: it is walked at {FOOT_KPH} km/h (KangriNAV&apos;s
               over-snow speed).
             </p>
           </div>
@@ -350,7 +350,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
               unchanged. It is an illustrative lever, not a validated intervention.
             </p>
             <p>
-              <strong className="font-semibold text-ink">Risk bands.</strong> Aligned with GEOFF&apos;s TTES bands
+              <strong className="font-semibold text-ink">Risk bands.</strong> Aligned with KangriNAV&apos;s TTES bands
               (15, 30, 60, 120, 240 min): low up to 30 min by vehicle; moderate 30–60 min; high above
               60 min or whenever any part is on foot; critical above 120 min or at 100 cm or more of
               lying snow, where every road class is treated as overwhelmed.
@@ -374,7 +374,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
           </h3>
           <p className="mt-2 max-w-[72ch] text-[12px] leading-relaxed text-ink-soft">
             {surro.family} model, {surro.n_samples} runs, mean held-out R²{" "}
-            {fmt(surro.mean_heldout_r2, 3)}. R² compares the prediction with the full GEOFF run on runs
+            {fmt(surro.mean_heldout_r2, 3)}. R² compares the prediction with the full KangriNAV run on runs
             the model did not train on; MAE is in the target&apos;s own units. Low R² means the target
             is effectively constant in the training data.
           </p>
@@ -424,7 +424,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
             "Facilities are unverified OpenStreetMap records. Similarly named places can be duplicated, and no fire station or Ski Patrol base is mapped.",
             "Ski runs, ropeways, informal tracks and helicopter access are not in the routing graph; the off-road approach is a foot party on mapped tracks only.",
             "Avalanche hazard, slope stability, bridge condition and building safety are not assessed.",
-            "The AI surrogate is a regression fit to GEOFF runs on the cached forecast; the outlook runs boosted trees (a neural network was trained on the same runs, scored lower, and is kept as a comparison candidate), it is not a weather model, and it does not predict outside the settings it was trained on.",
+            "The AI surrogate is a regression fit to KangriNAV runs on the cached forecast; the outlook runs boosted trees (a neural network was trained on the same runs, scored lower, and is kept as a comparison candidate), it is not a weather model, and it does not predict outside the settings it was trained on.",
           ].map((t, i) => (
             <li key={i} className="flex gap-2 text-[11.5px] leading-relaxed text-ink-soft">
               <span className="mt-[6px] h-[5px] w-[5px] shrink-0 bg-signal" aria-hidden="true" />

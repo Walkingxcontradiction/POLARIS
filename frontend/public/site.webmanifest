@@ -1,6 +1,6 @@
 {
-  "name": "GEOFF — Gulmarg winter emergency simulator",
-  "short_name": "GEOFF",
+  "name": "KangriNAV — Gulmarg winter emergency simulator",
+  "short_name": "KangriNAV",
   "description": "Pick a point in Gulmarg, set the lying snow depth and see what it does to road access and the time help takes. A simulation only.",
   "start_url": "/",
   "display": "standalone",

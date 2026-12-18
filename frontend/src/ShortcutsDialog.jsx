@@ -47,7 +47,7 @@ export default function ShortcutsDialog({ open, onClose }) {
       >
         <div className="flex items-start justify-between gap-3 border-b border-ink/15 px-4 py-3.5 sm:px-5">
           <div>
-            <p className="kicker text-signal">GEOFF · keyboard</p>
+            <p className="kicker text-signal">KangriNAV · keyboard</p>
             <h2 className="mt-1 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em]">
               Shortcuts
             </h2>

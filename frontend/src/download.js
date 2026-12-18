@@ -5,7 +5,7 @@ export function safeFilename(value) {
     String(value || "")
       .replace(/[^a-z0-9._-]+/gi, "-")
       .replace(/^-+|-+$/g, "")
-      .slice(0, 80) || "geoff"
+      .slice(0, 80) || "kangrinav"
   );
 }
 

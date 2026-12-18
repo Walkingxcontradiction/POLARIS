@@ -178,7 +178,7 @@
     "max": 60.0,
     "step": 1.0,
     "default": 0.0,
-    "help": "How much precipitation increases per kilometre of elevation, in percent. 0 %/km is GEOFF's baseline because it has no calibrated gradient here; 40 %/km makes rain and snow roughly 40 % heavier a kilometre higher up."
+    "help": "How much precipitation increases per kilometre of elevation, in percent. 0 %/km is KangriNAV's baseline because it has no calibrated gradient here; 40 %/km makes rain and snow roughly 40 % heavier a kilometre higher up."
    }
   },
   "features": [
@@ -439,7 +439,7 @@
     "OpenStreetMap is volunteer-contributed. In this valley the main highway is well mapped, but village link roads and mountain tracks are less complete, so accessibility results are optimistic where unmapped roads exist and pessimistic where mapped tracks are impassable in winter.",
     "A mapped health facility is not a verified operating hospital. 9 hospitals and 36 clinics are mapped features, with no confirmation of beds, staffing, opening hours or winter operation.",
     "Only 2 of 52 settlements carry a population tag; the rest are estimated from settlement class.",
-    "No OSM tag records winter maintenance priority, which is what actually determines whether a mountain road stays open. GEOFF's closure model therefore infers passability from road class and snow depth, which is an assumption and not an observation."
+    "No OSM tag records winter maintenance priority, which is what actually determines whether a mountain road stays open. KangriNAV's closure model therefore infers passability from road class and snow depth, which is an assumption and not an observation."
    ],
    "steps": []
   }

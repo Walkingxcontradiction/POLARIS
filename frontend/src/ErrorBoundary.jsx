@@ -16,7 +16,7 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     // Kept in the console for debugging; the UI stays calm.
-    console.error("GEOFF UI error:", error, info);
+    console.error("KangriNAV UI error:", error, info);
   }
 
   render() {
@@ -26,7 +26,7 @@ export default class ErrorBoundary extends Component {
       <div className="flex min-h-full w-full items-center justify-center bg-[#070c18] p-4 font-sans">
         <section className="w-full max-w-[440px] border border-ink/20 bg-paper px-5 py-5 text-ink shadow-sheet">
           <p className="font-mono text-[9px] font-medium uppercase tracking-[0.24em] text-signal">
-            GEOFF · interface error
+            KangriNAV · interface error
           </p>
           <h1 className="mt-2 font-display text-[26px] font-semibold leading-[1.05] tracking-[-0.02em]">
             Something in the dashboard broke

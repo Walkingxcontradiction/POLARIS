@@ -283,7 +283,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
     for (const r of hourly) {
       rows.push([r.time, ...HOUR_COLS.map((c) => r[c.key]), r.weather_code, wmo(r.weather_code)]);
     }
-    downloadFile("geoff-forecast-hourly.csv", toCsv(rows), "text/csv");
+    downloadFile("kangrinav-forecast-hourly.csv", toCsv(rows), "text/csv");
   };
   const downloadHubsCsv = () => {
     if (!shownHubs.length) return;
@@ -291,7 +291,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
     for (const h of shownHubs) {
       rows.push([h.id, h.name, h.type, h.lat, h.lng, h.elevation_m, h.osm_id, h.operational_status]);
     }
-    downloadFile("geoff-hubs.csv", toCsv(rows), "text/csv");
+    downloadFile("kangrinav-hubs.csv", toCsv(rows), "text/csv");
   };
 
   return (
@@ -614,7 +614,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
       <Section
         kicker="Real situation · road classes"
         title="Which road classes are shut at the forecast's lying snow"
-        note="GEOFF planning thresholds applied to the cached forecast's own snow depth — not published road-authority criteria and not a live closure report."
+        note="KangriNAV planning thresholds applied to the cached forecast's own snow depth — not published road-authority criteria and not a live closure report."
         right={<RawLink path="/situation" />}
       >
         {roadClasses.length > 0 ? (
