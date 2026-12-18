@@ -1722,7 +1722,8 @@ class GulmargEngine:
 
     def simulate(self, lat: float, lng: float, snowfall_cm: float | None = None,
                  has_chains: bool = False, storm_params: dict[str, Any] | None = None,
-                 is_snowing: bool | None = None) -> dict[str, Any]:
+                 is_snowing: bool | None = None,
+                 destination: str | None = "care") -> dict[str, Any]:
         pad = 0.02
         if not (self.w - pad <= lng <= self.e + pad and self.s - pad <= lat <= self.n + pad):
             raise ValueError(
@@ -1962,6 +1963,7 @@ class GulmargEngine:
             o["score"], o["snow_eta_min"],
             0 if o["type"] == "Hospital" else 1, o["hub"]["name"],
         ))
+        all_options = care_options  # every mapped medical facility, before the top-N cut
         care_options = care_options[:HOSPITAL_CHOICE_TOP_N]
         for i, o in enumerate(care_options):
             o["rank"] = i + 1
@@ -1989,35 +1991,103 @@ class GulmargEngine:
         ) or next((o for o in care_options if o["type"] == "Hospital"), None)
 
         recommended_care = care_options[0] if care_options else None
+
+        # ---- the route to one chosen facility -------------------------------
+        # The same Dijkstra tree (pred_eff, rooted at the pin) answers every
+        # mapped medical facility, so a route to any of them is the same graph
+        # calculation as the dispatch route, only ending at another hub.
+        def _route_to(node: int | None, hub_public: dict[str, Any]) -> dict[str, Any] | None:
+            if node is None:
+                return None
+            if int(node) == hub_node:
+                return {
+                    "hub": hub_public,
+                    "route_coords": route_coords,
+                    "route_legs": route_legs,
+                    "closed_on_path": closed_on_path,
+                    "vehicle_on_route_m": round(vehicle_on_route_m, 1),
+                    "foot_on_route_m": round(foot_on_route_m, 1),
+                    "distance_km": round(drive_km + (foot_total_m if off_road else approach_m) / 1000.0, 2),
+                    "road_classes": hub_path_len["classes"],
+                    "bridges": int(hub_path_len["bridges"]),
+                    "delay_segments": hub_delay["segments"],
+                    "route_delay": hub_delay["summary"],
+                }
+            path_ = self._reconstruct(pred_eff, target_node, int(node))[::-1]
+            if len(path_) < 1:
+                return None
+            asm = self._assemble_route(
+                path_, cond, core_path if off_road else [], off_road,
+                end_lat, end_lng,
+                approach_min=approach_added_min, approach_m=approach_charge_m,
+                trail_charge_m=(foot_total_m - float((off_info or {}).get("nearest_trail_distance_m", 0.0))) if off_road else None,
+            )
+            return {"hub": hub_public, **asm}
+
         care_route = None
         if recommended_care is not None:
-            rec_id = str(recommended_care["hub"]["id"])
-            rec_node = care_nodes.get(rec_id)
-            if rec_node is not None:
-                if int(rec_node) == hub_node:
-                    care_route = {
-                        "hub": recommended_care["hub"],
-                        "route_coords": route_coords,
-                        "route_legs": route_legs,
-                        "closed_on_path": closed_on_path,
-                        "vehicle_on_route_m": round(vehicle_on_route_m, 1),
-                        "foot_on_route_m": round(foot_on_route_m, 1),
-                        "distance_km": round(drive_km + (foot_total_m if off_road else approach_m) / 1000.0, 2),
-                        "road_classes": hub_path_len["classes"],
-                        "bridges": int(hub_path_len["bridges"]),
-                        "delay_segments": hub_delay["segments"],
-                        "route_delay": hub_delay["summary"],
-                    }
-                else:
-                    care_path = self._reconstruct(pred_eff, target_node, rec_node)[::-1]
-                    if len(care_path) >= 1:
-                        asm = self._assemble_route(
-                            care_path, cond, core_path if off_road else [], off_road,
-                            end_lat, end_lng,
-                            approach_min=approach_added_min, approach_m=approach_charge_m,
-                            trail_charge_m=(foot_total_m - float((off_info or {}).get("nearest_trail_distance_m", 0.0))) if off_road else None,
-                        )
-                        care_route = {"hub": recommended_care["hub"], **asm}
+            care_route = _route_to(care_nodes.get(str(recommended_care["hub"]["id"])), recommended_care["hub"])
+
+        # ---- the active destination ------------------------------------------
+        # "care" (default) is the recommended place above and does not change
+        # the ranking. "hospital" is the SOS destination: the mapped Hospital
+        # with the shortest modelled journey under this snow (vehicle-accessible
+        # hospitals preferred). A facility id routes to that named medical
+        # facility. Police posts are never destinations for care.
+        opt_by_id = {str(o["hub"]["id"]): o for o in all_options}
+        dest_req = "care" if destination in (None, "", "care") else str(destination)
+        dest_kind = "care" if dest_req == "care" else ("hospital" if dest_req == "hospital" else "hub")
+        if dest_kind == "care":
+            dest_option = recommended_care
+        elif dest_kind == "hospital":
+            hospitals = [o for o in all_options if o["type"] == "Hospital"]
+            if not hospitals:
+                raise ValueError("No mapped Hospital can be reached from this point on the drivable network.")
+            with_vehicle = [o for o in hospitals if o["vehicle_accessible"]]
+            dest_option = min(with_vehicle or hospitals, key=lambda o: (
+                o["snow_eta_min"], o["clear_eta_min"], 0 if o["vehicle_accessible"] else 1, o["hub"]["name"],
+            ))
+        else:
+            dest_option = opt_by_id.get(dest_req)
+            if dest_option is None:
+                known = next((h for h in self.hubs if str(h.get("id")) == dest_req), None)
+                if known is None:
+                    raise ValueError(f"destination '{dest_req}' is not a mapped facility id (use 'care', 'hospital' or e.g. 'hub-04').")
+                if str(known.get("type")) not in MEDICAL_HUB_TYPES:
+                    raise ValueError(
+                        f"destination '{dest_req}' is a {known.get('type')} post, not a medical facility; "
+                        "police posts are excluded from care routing."
+                    )
+                raise ValueError(f"destination '{dest_req}' cannot be reached from this point on the drivable network.")
+        destination_block = None
+        if dest_option is not None:
+            d_hub = dest_option["hub"]
+            d_route = care_route if dest_kind == "care" else _route_to(care_nodes.get(str(d_hub["id"])), d_hub)
+            destination_block = {
+                "kind": dest_kind,
+                "requested": dest_req,
+                "hub": d_hub,
+                "type": dest_option["type"],
+                "capability": dest_option["capability"],
+                "snow_eta_min": dest_option["snow_eta_min"],
+                "clear_eta_min": dest_option["clear_eta_min"],
+                "delay_min": dest_option["delay_min"],
+                "vehicle_accessible": dest_option["vehicle_accessible"],
+                "eta_mode": dest_option["eta_mode"],
+                "score": dest_option["score"],
+                "route": d_route,
+            }
+            if dest_kind == "hospital":
+                destination_block["note"] = (
+                    "SOS destination: the mapped Hospital with the shortest modelled journey under this snow "
+                    "(vehicle-accessible hospitals preferred). Routing only: no call, alert or dispatch is made. "
+                    "Facility records are unverified OpenStreetMap entries."
+                )
+            elif dest_kind == "hub":
+                destination_block["note"] = (
+                    "Route to the named mapped facility requested by the caller. "
+                    "Facility records are unverified OpenStreetMap entries."
+                )
 
         # ---- advisory text ---------------------------------------------------
         closed_labels = [CLASS_LABELS.get(c, c) for c in sorted(cond.closed)]
@@ -2146,6 +2216,10 @@ class GulmargEngine:
             "recommended_care": recommended_care,
             "nearest_hospital": nearest_hospital,
             "care_route": care_route,
+            # The route the caller asked for: the recommended place for care
+            # ("care", default), the nearest mapped Hospital ("hospital", SOS)
+            # or a named medical facility id. The ranking above is unchanged.
+            "destination": destination_block,
             "care_choice": {
                 "method": (
                     "Every mapped Hospital and Clinic is routed from this pin on the snow road model "

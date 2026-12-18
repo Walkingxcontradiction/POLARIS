@@ -507,6 +507,47 @@ class KangriCoreTests(unittest.TestCase):
         self.assertTrue(c["hypothetical"])
         self.assertEqual(c["basis"], "user_what_if")
 
+    def test_destination_routes_sos_to_the_nearest_hospital(self):
+        site = {"lat": 34.04897, "lng": 74.39212, "snowfall_cm": 31}
+        care = self.post("/v1/simulate", site, headers=CITIZEN).json()
+        self.assertEqual(care["destination"]["kind"], "care")
+        self.assertEqual(care["destination"]["hub"]["id"], care["recommended_care"]["hub"]["id"])
+        self.assertEqual(care["destination"]["route"]["route_coords"], care["care_route"]["route_coords"])
+
+        sos = self.post("/v1/simulate", {**site, "destination": "hospital"}, headers=CITIZEN).json()
+        self.assertContract(sos, kind="simulate")
+        d = sos["destination"]
+        self.assertEqual(d["kind"], "hospital")
+        self.assertEqual(d["hub"]["type"], "Hospital")
+        # The SOS destination is the nearest mapped Hospital by modelled travel
+        # time; the best-place-for-care ranking is not changed by asking for it.
+        self.assertEqual(d["hub"]["id"], sos["nearest_hospital"]["hub"]["id"])
+        self.assertEqual(sos["recommended_care"]["hub"]["id"], care["recommended_care"]["hub"]["id"])
+        self.assertLessEqual(d["snow_eta_min"], sos["nearest_hospital"]["snow_eta_min"])
+        route = d["route"]
+        self.assertGreaterEqual(len(route["route_coords"]), 2)
+        self.assertEqual(len(route["route_legs"]), len(route["route_coords"]) - 1)
+        self.assertEqual(route["route_coords"][-1], [site["lat"], site["lng"]])
+        self.assertIn("no call", d["note"])
+        self.assertEqual(sos["contract"]["basis"], care["contract"]["basis"])
+
+        # A named medical facility id routes to that facility ...
+        named = self.post("/v1/simulate", {**site, "destination": "hub-04"}, headers=CITIZEN).json()
+        self.assertEqual(named["destination"]["kind"], "hub")
+        self.assertEqual(named["destination"]["hub"]["id"], "hub-04")
+        self.assertGreaterEqual(len(named["destination"]["route"]["route_coords"]), 2)
+
+        # ... while a police post, an unknown id or an unknown destination word
+        # fail cleanly instead of being offered as a place for care.
+        hubs = self.client.get("/v1/hubs", headers=CITIZEN).json()["hubs"]
+        police = next(h for h in hubs if h["type"] == "Police")
+        r = self.post("/v1/simulate", {**site, "destination": police["id"]}, headers=CITIZEN)
+        self.assertEqual(r.status_code, 422)
+        self.assertIn("not a medical facility", r.json()["detail"])
+        r = self.post("/v1/simulate", {**site, "destination": "hub-99"}, headers=CITIZEN)
+        self.assertEqual(r.status_code, 422)
+        self.assertIn("not a mapped facility id", r.json()["detail"])
+
     def test_forecast_conditions_and_what_ifs_are_labelled(self):
         sit = self.client.get("/v1/situation", headers=CITIZEN).json()
         self.assertEqual(sit["contract"]["audience"], "citizen")

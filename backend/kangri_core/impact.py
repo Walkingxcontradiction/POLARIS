@@ -39,10 +39,12 @@ class ImpactService:
         has_chains: bool = False,
         storm_params: dict[str, Any] | None = None,
         is_snowing: bool | None = None,
+        destination: str | None = "care",
     ) -> dict[str, Any]:
         return self.engine.simulate(
             lat=lat, lng=lng, snowfall_cm=snowfall_cm, has_chains=has_chains,
             storm_params=storm_params or None, is_snowing=is_snowing,
+            destination=destination,
         )
 
     def situation(self) -> dict[str, Any]:

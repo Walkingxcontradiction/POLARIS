@@ -153,6 +153,41 @@ input[type="range"].lever::-moz-range-thumb {
   background: #0a1424;
 }
 
+/* ---------- "Where you are" map: tap-to-place, dark-glass tooltips ---------- */
+.leaflet-container.nav-map,
+.leaflet-container.nav-map.leaflet-grab {
+  cursor: crosshair;
+}
+.leaflet-container.nav-map.leaflet-dragging {
+  cursor: grabbing;
+}
+.leaflet-tooltip.nav-tip {
+  background: rgba(10, 18, 32, 0.96);
+  color: #e8eef7;
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  border-radius: 6px;
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  font-size: 9px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  padding: 4px 7px;
+  white-space: normal;
+  max-width: 210px;
+  box-shadow: 0 14px 28px -14px rgba(0, 0, 0, 0.85);
+}
+.leaflet-tooltip-top.nav-tip::before {
+  border-top-color: rgba(10, 18, 32, 0.96);
+}
+.leaflet-tooltip.nav-tip strong {
+  color: #ffffff;
+  font-weight: 600;
+}
+.leaflet-tooltip.nav-tip-you {
+  padding: 2px 6px;
+  font-size: 8.5px;
+  white-space: nowrap;
+}
+
 details > summary {
   list-style: none;
   cursor: pointer;

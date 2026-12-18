@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJson, postJson } from "./api.js";
 import { basisLine, cacheSituation, forecastLine, fmtUtc, provenanceLine, readCachedSituation } from "./core.js";
 import RouteMap from "./RouteMap.jsx";
+import NavHero from "./NavHero.jsx";
+import { interpretNav, metresBetween } from "./navlang.js";
+import { fmtDistance } from "./ui.js";
 import {
   AiCard,
   AlternativesList,
@@ -19,6 +22,13 @@ import {
 /** Accepted area for shared links (same bounds as the KangriNAV twin). */
 const BOUNDS = { minLat: 33.92, maxLat: 34.27, minLng: 74.21, maxLng: 74.55 };
 const MAX_DEPTH = 100;
+
+/** Which mapped destination the returned route leads to: "care" | "hospital" | hub id. */
+const DEFAULT_DEST = "care";
+
+function inArea(lat, lng) {
+  return lat >= BOUNDS.minLat && lat <= BOUNDS.maxLat && lng >= BOUNDS.minLng && lng <= BOUNDS.maxLng;
+}
 
 /** Read a hand-off from KangriLAB or the twin: ?lat=…&lng=…&cm=… */
 function readLink() {
@@ -170,10 +180,39 @@ export default function App() {
   const place = allPlaces.find((p) => p.id === placeId) || allPlaces[0] || null;
   const effectiveDepth = depth == null ? forecastCm : depth;
 
-  // ---- simulate: one scenario for the chosen place and depth ----
+  // ---- the map: where you are, mapped health facilities, and the route ----
+  const [hubs, setHubs] = useState([]);
+  const [navDest, setNavDest] = useState(DEFAULT_DEST);
+  const [ask, setAsk] = useState("");
+  const [reply, setReply] = useState(null);
+  const [view, setView] = useState({ mode: "home", key: 0 });
+  const [locating, setLocating] = useState(false);
+  const viewSeq = useRef(1);
+  const nextView = useCallback((v) => {
+    viewSeq.current += 1;
+    setView({ ...v, key: viewSeq.current });
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    getJson("/v1/hubs")
+      .then((d) => {
+        if (cancelled) return;
+        // Only medical facilities are drawn and routable; police posts are not places for care.
+        setHubs((d?.hubs || []).filter((h) => h.type === "Hospital" || h.type === "Clinic"));
+      })
+      .catch(() => {
+        /* the map still works without facility dots */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sitSeq]);
+
+  // ---- simulate: one scenario for the chosen place, depth and destination ----
   const [result, setResult] = useState(null);
   const [simState, setSimState] = useState({ loading: false, error: null });
-  const simKey = place && effectiveDepth != null ? `${place.lat}|${place.lng}|${Math.round(effectiveDepth)}|${chains ? 1 : 0}` : null;
+  const simKey = place && effectiveDepth != null ? `${place.lat}|${place.lng}|${Math.round(effectiveDepth)}|${chains ? 1 : 0}|${navDest}` : null;
 
   useEffect(() => {
     if (simKey == null) return undefined;
@@ -183,7 +222,13 @@ export default function App() {
       try {
         const data = await postJson(
           "/v1/simulate",
-          { lat: place.lat, lng: place.lng, snowfall_cm: Math.round(Number(effectiveDepth)), has_chains: chains },
+          {
+            lat: place.lat,
+            lng: place.lng,
+            snowfall_cm: Math.round(Number(effectiveDepth)),
+            has_chains: chains,
+            destination: navDest,
+          },
           ctrl.signal
         );
         setResult(data);
@@ -203,6 +248,277 @@ export default function App() {
     // simKey captures every input to /simulate.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [simKey]);
+
+  // The destination block for the route the user asked for ("care", "hospital"
+  // or a named facility id). While a new destination is still loading this is
+  // null, so nothing from the previous destination is shown as if it answered.
+  const destInfo = result?.destination && result.destination.requested === navDest ? result.destination : null;
+
+  // ---- map + plain-words navigation handlers -------------------------------
+  const nearestPlace = useCallback(
+    (lat, lng) => {
+      let best = null;
+      let bestM = Infinity;
+      for (const p of places) {
+        const m = metresBetween({ lat, lng }, { lat: p.lat, lng: p.lng });
+        if (m < bestM) {
+          bestM = m;
+          best = p;
+        }
+      }
+      return { place: best, metres: bestM };
+    },
+    [places]
+  );
+
+  /** Set "you" to a tapped or GPS point. Returns what was set, or null if outside the mapped area. */
+  const acceptPoint = useCallback(
+    (lat, lng, source, accuracyM) => {
+      if (!inArea(lat, lng)) return null;
+      const near = nearestPlace(lat, lng);
+      const close = Boolean(near.place && near.metres < 260);
+      const name = source === "gps" ? "Your GPS position" : close ? near.place.name : "Tapped on the map";
+      const bits = [
+        `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+        source === "gps" ? `from this device's GPS${Number.isFinite(accuracyM) ? ` ±${Math.round(accuracyM)} m` : ""}` : "tapped on the map",
+      ];
+      if (close && near.place) bits.push(`${fmtDistance(near.metres)} from ${near.place.name}`);
+      setCustomPoint({ id: "pin", name, note: bits.join(" · "), lat, lng });
+      setPlaceId("pin");
+      setFromLink(false);
+      // Fit the route from this point once the model has answered it; until
+      // then leave the view where it is so no stale route is framed.
+      nextView({ mode: "route" });
+      return { name, near, close };
+    },
+    [nearestPlace, nextView]
+  );
+
+  /** Ask the browser for a position; calls onOk(info, lat, lng, accuracy) or onFail(message). */
+  const gpsLocate = useCallback(
+    (onOk, onFail) => {
+      if (typeof navigator === "undefined" || !navigator.geolocation) {
+        onFail("This browser has no location (GPS) support.");
+        return;
+      }
+      setLocating(true);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setLocating(false);
+          const lat = Number(pos.coords.latitude);
+          const lng = Number(pos.coords.longitude);
+          const acc = Number(pos.coords.accuracy);
+          if (!inArea(lat, lng)) {
+            const m = metresBetween({ lat, lng }, { lat: 34.04897, lng: 74.39212 });
+            onFail(
+              `Your device reports ${lat.toFixed(3)}, ${lng.toFixed(3)} — about ${fmtDistance(m)} from Gulmarg Market, outside the mapped study area (Gulmarg and the Baramulla–Tangmarg corridor), so the model cannot route from there. Tap the map where you are instead.`
+            );
+            return;
+          }
+          const info = acceptPoint(lat, lng, "gps", acc);
+          if (info) onOk(info, lat, lng, acc);
+          else onFail("That position is outside the mapped study area.");
+        },
+        (err) => {
+          setLocating(false);
+          onFail(
+            err?.code === 1
+              ? "Location permission was declined, so GPS could not place you. Tap the map where you are instead."
+              : err?.code === 3
+                ? "GPS timed out without a position. Tap the map where you are instead."
+                : "GPS could not get a position on this device. Tap the map where you are instead."
+          );
+        },
+        { enableHighAccuracy: true, timeout: 9000, maximumAge: 30000 }
+      );
+    },
+    [acceptPoint]
+  );
+
+  const onGps = () => {
+    gpsLocate(
+      (info, lat, lng, acc) =>
+        setReply({
+          kind: "info",
+          text: `GPS placed you at ${lat.toFixed(4)}, ${lng.toFixed(4)}${
+            Number.isFinite(acc) ? ` (±${Math.round(acc)} m)` : ""
+          }${info.close ? `, at ${info.near.place.name}` : info.near.place ? `, ${fmtDistance(info.near.metres)} from ${info.near.place.name}` : ""}. The model now routes from there.`,
+        }),
+      (msg) => setReply({ kind: "error", text: msg })
+    );
+  };
+
+  const onPick = (latlng) => {
+    const { lat, lng } = latlng;
+    if (!inArea(lat, lng)) {
+      setReply({
+        kind: "error",
+        text: "That spot is outside the mapped study area (Gulmarg and the Baramulla–Tangmarg corridor), so the model cannot route from it.",
+      });
+      return;
+    }
+    const info = acceptPoint(lat, lng, "tap");
+    if (!info) return;
+    setReply({
+      kind: "info",
+      text: info.close
+        ? `You are at ${info.near.place.name} (${lat.toFixed(4)}, ${lng.toFixed(4)}). The model snaps the pin to the nearest mapped road and routes to the best mapped place for care.`
+        : `Tapped point ${lat.toFixed(4)}, ${lng.toFixed(4)} — ${fmtDistance(info.near.metres)} from ${info.near.place.name}. The model snaps the pin to the nearest mapped road and routes to the best mapped place for care.`,
+    });
+  };
+
+  const gotoHospital = (fromLabel, extra, kind = "sos") => {
+    setNavDest("hospital");
+    nextView({ mode: "route" });
+    setReply({
+      kind,
+      text: `SOS is routing only: it does not call or alert anyone.${extra ? ` ${extra}` : ""} The line on the map is the modelled drive-and-walk route from ${fromLabel} to the nearest mapped hospital under ${Math.round(
+        Number(effectiveDepth)
+      )} cm of lying snow; times are in Step 4 and Step 5 below. In a real emergency call the local authorities.`,
+    });
+  };
+
+  const onSos = () => {
+    const cmNote = `under ${Math.round(Number(effectiveDepth))} cm of lying snow`;
+    if (customPoint) {
+      gotoHospital(`${customPoint.name} (${Number(customPoint.lat).toFixed(4)}, ${Number(customPoint.lng).toFixed(4)})`, "");
+      return;
+    }
+    // No point chosen yet: try GPS first, and fall back to the selected place.
+    gpsLocate(
+      (info, lat, lng) => gotoHospital(`your GPS position (${lat.toFixed(4)}, ${lng.toFixed(4)}), ${cmNote}`, ""),
+      (msg) =>
+        gotoHospital(
+          `${place?.name || "the selected place"}`,
+          `${msg.replace(" Tap the map where you are instead.", "")} So this routes from ${place?.name || "the selected place"}, the place selected above — tap the map where you are if that is not you.`
+        )
+    );
+  };
+
+  const onHub = (h) => {
+    setNavDest(h.id);
+    nextView({ mode: "route" });
+    setReply({
+      kind: "info",
+      text: `Routing to ${h.name} (${h.type}), the facility you picked on the map. It is an unverified OpenStreetMap record; the line is the modelled route under ${Math.round(
+        Number(effectiveDepth)
+      )} cm of lying snow.`,
+    });
+  };
+
+  const onAsk = (text) => {
+    const command = String(text || "").trim();
+    if (!command) return;
+    setAsk("");
+    const res = interpretNav(command, { places, hubs, currentName: place?.name || "" });
+    const cm = Math.round(Number(effectiveDepth));
+    if (res.type === "sos" || res.type === "hospital") {
+      // SOS / nearest hospital always means the Hospital, never a clinic.
+      if (customPoint) gotoHospital(`${customPoint.name} (${Number(customPoint.lat).toFixed(4)}, ${Number(customPoint.lng).toFixed(4)})`, "");
+      else onSos();
+      return;
+    }
+    if (res.type === "hub") {
+      const h = res.hub;
+      setNavDest(h.id);
+      nextView({ mode: "route" });
+      setReply({
+        kind: "info",
+        text: `Routing to ${h.name} (${h.type}). It is a mapped facility in the OpenStreetMap records (unverified); the line is the modelled route under ${cm} cm of lying snow.`,
+      });
+      return;
+    }
+    if (res.type === "care") {
+      setNavDest(DEFAULT_DEST);
+      nextView({ mode: "route" });
+      setReply({
+        kind: "info",
+        text: `Routing to the best mapped place for care at ${cm} cm lying snow — the recommendation is in Step 3 below.`,
+      });
+      return;
+    }
+    if (res.type === "place") {
+      const p = res.place;
+      setPlaceId(p.id);
+      setNavDest(DEFAULT_DEST);
+      setFromLink(false);
+      nextView({ mode: "route" });
+      setReply({
+        kind: "info",
+        text: `You are at ${p.name}. The model now routes from there to the best mapped place for care.`,
+      });
+      return;
+    }
+    if (res.type === "locate") {
+      const onPin = Boolean(customPoint && placeId === customPoint.id);
+      const near = nearestPlace(place.lat, place.lng);
+      const nearTxt =
+        near.place && (!onPin || near.metres > 30)
+          ? ` Nearest mapped place: ${near.place.name}, ${fmtDistance(near.metres)} away in a straight line.`
+          : "";
+      setReply({
+        kind: "info",
+        text: `You are at ${place.name} (${Number(place.lat).toFixed(4)}, ${Number(place.lng).toFixed(4)}).${nearTxt}${
+          onPin && customPoint.name !== "Your GPS position" ? " This point was set by tapping the map, not a preset place." : ""
+        }${onPin && customPoint.name === "Your GPS position" ? " This point came from this device's GPS." : ""}`,
+      });
+      return;
+    }
+    if (res.type === "depth") {
+      const isForecast = forecastCm != null && Math.abs(Number(effectiveDepth) - Number(forecastCm)) < 0.05;
+      setReply({
+        kind: "info",
+        text: `The model is running at ${cm} cm of lying snow — ${
+          fromLink
+            ? "the depth from a shared KangriLAB link"
+            : isForecast
+              ? "the cached forecast's modelled depth at Gulmarg town (not a gauge reading)"
+              : "a what-if depth you set"
+        }. Change it in Step 2.`,
+      });
+      return;
+    }
+    if (res.type === "eta") {
+      const target = navDest === DEFAULT_DEST ? result?.recommended_care : destInfo;
+      const chosen = target?.hub || target;
+      if (chosen?.name && target?.snow_eta_min != null) {
+        setReply({
+          kind: "info",
+          text: `${fmtBig(target.snow_eta_min)} min to ${chosen.name} under ${cm} cm lying snow (free-flow simulation; clear weather ${fmtBig(
+            target.clear_eta_min
+          )} min). ${target.vehicle_accessible === false ? "No vehicle route at this depth — part of it is walked." : ""}`,
+        });
+      } else {
+        setReply({ kind: "info", text: "The model is still working out the route; ask again in a moment." });
+      }
+      return;
+    }
+    if (res.type === "reset") {
+      const back = forecastCm != null ? Math.round(Number(forecastCm)) : cm;
+      setDepth(forecastCm);
+      setChains(false);
+      setFromLink(false);
+      setNavDest(DEFAULT_DEST);
+      nextView({ mode: "route" });
+      setReply({
+        kind: "info",
+        text: `Back to forecast conditions: ${back} cm lying snow at Gulmarg town, chains off, route to the best mapped place for care.`,
+      });
+      return;
+    }
+    if (res.type === "help") {
+      setReply({
+        kind: "info",
+        text: "Try: “nearest hospital”, “nearest clinic”, “I am at Gondola Phase 1”, “route to Sub District Hospital”, “where am I”, “how deep is the snow”, “how long”, “reset” — or press SOS to route to the nearest mapped hospital from your position.",
+      });
+      return;
+    }
+    setReply({
+      kind: "error",
+      text: `I could not match “${command}” to a mapped place, a mapped hospital or clinic, or one of the commands. This is a small rule-based parser on this device, not a language model.`,
+      suggestions: res.suggestions,
+    });
+  };
 
   // ---- share this scenario ----
   const [copied, setCopied] = useState(false);
@@ -256,13 +572,25 @@ export default function App() {
   const snowingNow = Number(forecast?.current?.snowfall_cm) > 0;
   const careRoute = result?.care_route || null;
   const hub = careRoute?.hub || result?.recommended_care?.hub || null;
-  const etaText = result?.recommended_care
-    ? `${fmtBig(result.recommended_care.snow_eta_min)} min to ${result.recommended_care.hub.name}`
-    : sitCached
-      ? "Cached forecast — no new simulation"
-      : simState.error
-        ? "No result — Kangri Core unreachable"
-        : "Loading the result…";
+  // What the map and Step 4 draw: the route to the active destination.
+  const activeRoute = navDest === DEFAULT_DEST ? careRoute : destInfo?.route || null;
+  const activeHub = navDest === DEFAULT_DEST ? hub : destInfo?.hub || null;
+  const stickyLabel =
+    navDest === "hospital"
+      ? "SOS route · nearest hospital · simulation"
+      : navDest !== DEFAULT_DEST
+        ? "Route to the facility you picked · simulation"
+        : "Best place for care · simulation";
+  const etaText =
+    navDest !== DEFAULT_DEST && destInfo
+      ? `${fmtBig(destInfo.snow_eta_min)} min to ${destInfo.hub.name}`
+      : result?.recommended_care
+        ? `${fmtBig(result.recommended_care.snow_eta_min)} min to ${result.recommended_care.hub.name}`
+        : sitCached
+          ? "Cached forecast — no new simulation"
+          : simState.error
+            ? "No result — Kangri Core unreachable"
+            : "Loading the result…";
 
   return (
     <Frame
@@ -270,7 +598,7 @@ export default function App() {
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[950] px-3.5 pb-[max(10px,env(safe-area-inset-bottom))]">
           <div className="pointer-events-auto mx-auto flex w-full max-w-[492px] items-center justify-between gap-2 rounded-[14px] border border-white/12 bg-[#0b1426]/95 px-3 py-2 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.95)] backdrop-blur-md" data-sticky-result>
             <div className="min-w-0">
-              <p className="font-mono text-[7.5px] font-medium uppercase tracking-[0.14em] text-ink-mute">Best place for care · simulation</p>
+              <p className="font-mono text-[7.5px] font-medium uppercase tracking-[0.14em] text-ink-mute">{stickyLabel}</p>
               <p className="truncate text-[12.5px] font-semibold text-white" data-sticky-text>
                 {etaText}
               </p>
@@ -300,12 +628,35 @@ export default function App() {
         </section>
       )}
 
+      <NavHero
+        hubs={hubs}
+        place={place}
+        route={simState.loading ? null : activeRoute}
+        routeLoading={simState.loading}
+        destHub={activeHub}
+        careHub={hub}
+        view={view}
+        onPick={onPick}
+        onHub={onHub}
+        locating={locating}
+        onGps={onGps}
+        onSos={onSos}
+        ask={ask}
+        setAsk={setAsk}
+        onAsk={onAsk}
+        reply={reply}
+        navDest={navDest}
+        destInfo={destInfo}
+      />
+
       <PlacePicker
         places={places}
         value={placeId}
         onChange={(id) => {
           setPlaceId(id);
           setFromLink(false);
+          setNavDest(DEFAULT_DEST);
+          nextView({ mode: "route" });
         }}
         customPoint={customPoint}
       />
@@ -335,28 +686,30 @@ export default function App() {
           <section className="sheet px-4 pb-4 pt-4" data-route-card>
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="kicker text-[#8fd8ff]">Step 4 · The route</p>
+                <p className="kicker text-[#8fd8ff]">
+                  Step 5 · The route{navDest === "hospital" ? " · SOS to the nearest hospital" : navDest !== DEFAULT_DEST ? " · to the facility you picked" : ""}
+                </p>
                 <h2 className="mt-1 font-display text-[19px] font-semibold leading-tight tracking-[-0.01em] text-white">How the model gets there</h2>
               </div>
               {simState.loading && <span className="mt-1 font-mono text-[8px] uppercase tracking-[0.12em] text-glacier">Updating…</span>}
             </div>
             <div className="mt-3">
               <RouteMap
-                coords={careRoute?.route_coords || result.route_coords}
-                legs={careRoute?.route_legs || result.route_legs}
+                coords={activeRoute?.route_coords || result.route_coords}
+                legs={activeRoute?.route_legs || result.route_legs}
                 origin={{ lat: place.lat, lng: place.lng }}
-                hub={hub}
-                fitKey={`${place.id}-${Math.round(Number(effectiveDepth))}-${chains ? 1 : 0}-${hub?.id || ""}`}
+                hub={activeHub}
+                fitKey={`${place.id}-${Math.round(Number(effectiveDepth))}-${chains ? 1 : 0}-${navDest}-${activeHub?.id || ""}`}
               />
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[8px] uppercase tracking-[0.08em] text-ink-mute">
               <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full bg-glacier" aria-hidden="true" /> You are here</span>
-              <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full bg-signal" aria-hidden="true" /> {hub?.name || "Place for care"}</span>
+              <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full bg-signal" aria-hidden="true" /> {activeHub?.name || "Place for care"}</span>
               <span className="flex items-center gap-1"><span className="h-[2px] w-4 rounded bg-glacier" aria-hidden="true" /> driven</span>
               <span className="flex items-center gap-1"><span className="h-[2px] w-4 rounded bg-[#e879f9]" aria-hidden="true" /> walked</span>
               <span className="flex items-center gap-1"><span className="h-[2px] w-4 rounded bg-moss" aria-hidden="true" /> foot approach</span>
             </div>
-            <DelayCard careRoute={careRoute} delayModel={result.delay_model} hubName={hub?.name || "the recommended place"} />
+            <DelayCard careRoute={activeRoute} delayModel={result.delay_model} hubName={activeHub?.name || "the recommended place"} />
           </section>
 
           <AlternativesList options={result.care_options} penaltyInfo={result.care_choice} />

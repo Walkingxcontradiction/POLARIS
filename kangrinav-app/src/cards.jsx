@@ -131,7 +131,7 @@ export function PlacePicker({ places, value, onChange, customPoint }) {
     ...(customPoint ? [customPoint] : [])];
   return (
     <section className="sheet px-4 pb-4 pt-4" data-place-picker>
-      <p className="kicker text-[#c4b5fd]">Step 1 · Where are you?</p>
+      <p className="kicker text-[#c4b5fd]">Step 2 · Or pick a known place</p>
       <h2 className="mt-1 font-display text-[19px] font-semibold leading-tight tracking-[-0.01em] text-white">Pick the closest place</h2>
       <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Places">
         {items.map((p) => {
@@ -178,7 +178,7 @@ export function DepthControl({ value, forecastCm, onChange, chains, onChains, fr
   return (
     <section className="sheet px-4 pb-4 pt-4" data-depth-control>
       <div className="flex items-center justify-between gap-3">
-        <p className="kicker text-[#8fd8ff]">Step 2 · How deep is the snow?</p>
+        <p className="kicker text-[#8fd8ff]">Step 3 · How deep is the snow?</p>
         <span className={`chip shrink-0 ${isForecast ? "border-moss/50 text-moss" : "border-glacier/60 text-[#9ed9ff]"}`}>
           {fromLink ? "From a shared link" : isForecast ? "Forecast depth" : "What-if depth"}
         </span>
@@ -264,7 +264,7 @@ export function CareCard({ result, loading, who = "you" }) {
     <section className="sheet relative overflow-hidden px-4 pb-4 pt-5" data-care-card>
       <span className={`pointer-events-none absolute inset-x-0 top-0 h-[3px] ${closed ? "bg-gradient-to-r from-signal via-[#fb923c] to-violet" : "bg-gradient-to-r from-moss via-glacier to-violet"}`} aria-hidden="true" />
       <div className="flex items-start justify-between gap-3">
-        <p className="kicker text-signal">Step 3 · Best mapped place for care</p>
+        <p className="kicker text-signal">Step 4 · Best mapped place for care</p>
         {loading && <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-glacier">Updating…</span>}
       </div>
       <div className="mt-2 flex items-end justify-between gap-3">

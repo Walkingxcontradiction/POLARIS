@@ -490,12 +490,15 @@ class KangriCore:
         storm_params: dict[str, Any] | None = None,
         is_snowing: bool | None = None,
         audience: str = RESEARCH,
+        destination: str | None = "care",
     ) -> dict[str, Any]:
+        dest_req = "care" if destination in (None, "", "care") else str(destination)
         key = {
             "lat": round(float(lat), 5), "lng": round(float(lng), 5),
             "snowfall_cm": None if snowfall_cm is None else round(float(snowfall_cm), 2),
             "has_chains": bool(has_chains), "is_snowing": is_snowing,
             "storm": self._storm_key(storm_params, None),
+            "destination": dest_req,
         }
 
         def build() -> dict[str, Any]:
@@ -518,6 +521,7 @@ class KangriCore:
             out = self.impact.simulate(
                 lat=lat, lng=lng, snowfall_cm=depth, has_chains=has_chains,
                 storm_params=storm_params or None, is_snowing=is_snowing,
+                destination=dest_req,
             )
             out = _prune_hidden(out)
             out["valley_context"] = outlook
@@ -546,6 +550,7 @@ class KangriCore:
                 "point": [round(float(lat), 5), round(float(lng), 5)],
                 "depth_source": depth_source,
                 "outlook_method": outlook.get("method"),
+                "destination": dest_req,
             }, uncertainty=unc, mode=mode)
         try:
             full = self._cached("simulate", key, build)

@@ -173,6 +173,14 @@ class SimulateRequest(BaseModel):
         ))
     storm_params: StormParams | None = Field(
         None, description="Optional Storm Lab slider overrides for the valley-wide outlook.")
+    destination: str | None = Field(
+        None, max_length=24,
+        description=(
+            "Which mapped facility the returned route leads to: 'care' (default, the recommended place "
+            "for care), 'hospital' (the nearest mapped Hospital under this snow — what the citizen SOS "
+            "button uses) or a mapped medical facility id such as 'hub-04'. Does not change the ranking; "
+            "the block is returned as 'destination'. Routing only — no call or dispatch is made."
+        ))
 
 
 class OutlookRequest(BaseModel):
@@ -486,7 +494,7 @@ def simulate(req: SimulateRequest, request: Request) -> dict[str, Any]:
         return _core().simulate(
             lat=req.lat, lng=req.lng, snowfall_cm=req.snowfall_cm,
             has_chains=req.has_chains, storm_params=storm, is_snowing=req.is_snowing,
-            audience=aud,
+            audience=aud, destination=req.destination,
         )
     except ValueError as exc:
         # Out-of-area clicks and unreachable points are client errors, not crashes.
