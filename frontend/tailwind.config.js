@@ -4,17 +4,19 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        display: ['"Fraunces"', "Georgia", "serif"],
+        display: ['"IBM Plex Sans"', "ui-sans-serif", "system-ui", "sans-serif"],
         sans: ['"IBM Plex Sans"', "ui-sans-serif", "system-ui", "sans-serif"],
         mono: ['"IBM Plex Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
       },
       colors: {
-        paper: { DEFAULT: "#f3efe4", light: "#fbf9f3", dark: "#e7e1d1" },
-        ink: { DEFAULT: "#16191c", soft: "#3c4045", mute: "#6f6c62", line: "#cfc7b5" },
-        signal: { DEFAULT: "#cf432b", dark: "#a4321e", soft: "#f4ddd6" },
-        glacier: { DEFAULT: "#1f6a85", dark: "#164c60", soft: "#dbe9ef" },
-        moss: "#2e6b4a",
-        ochre: "#a0620f",
+        // Dark "digital twin" palette: `paper` is the glass card surface and
+        // `ink` is the light text that sits on it.
+        paper: { DEFAULT: "#0f1829", light: "#16233a", dark: "#0a1220" },
+        ink: { DEFAULT: "#e8eef7", soft: "#bcc9db", mute: "#8b9cb5", line: "#26364f" },
+        signal: { DEFAULT: "#f0563a", dark: "#ff9d8b", soft: "#3a1c18" },
+        glacier: { DEFAULT: "#38bdf8", dark: "#7dd3fc", soft: "#0e2c44" },
+        moss: "#34d399",
+        ochre: "#fbbf24",
       },
       boxShadow: {
         sheet: "0 28px 60px -30px rgba(0, 0, 0, 0.92)",

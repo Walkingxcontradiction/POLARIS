@@ -45,7 +45,7 @@ function Fact({ label, value, unit, sub }) {
 
 function Frame({ children }) {
   return (
-    <div className="thin-scroll h-full overflow-y-auto bg-[#0e1113]">
+    <div className="thin-scroll h-full overflow-y-auto bg-[#070c18]">
       <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-3 px-3 py-4 sm:gap-4 sm:px-5 sm:py-6">
         {children}
       </div>

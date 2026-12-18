@@ -33,7 +33,7 @@ export default function ShortcutsDialog({ open, onClose }) {
 
   return createPortal(
     <div
-      className="geoff-backdrop fixed inset-0 z-[2000] flex items-center justify-center bg-[#0e1113]/75 px-3 backdrop-blur-sm"
+      className="geoff-backdrop fixed inset-0 z-[2000] flex items-center justify-center bg-[#070c18]/75 px-3 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}

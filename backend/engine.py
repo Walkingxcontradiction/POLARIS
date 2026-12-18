@@ -55,6 +55,16 @@ TARGET_LABELS = {
 #: separate walking leg); farther than this the final hop is walked at the
 #: over-snow foot speed. GEOFF's graph has no driveways or building entrances.
 APPROACH_WALK_MIN_M = 40.0
+#: Hospital-choice scoring. Every mapped Hospital/Clinic is scored on the same
+#: road-model travel time the ETA uses, plus two transparent penalties:
+#:   score = travel time under current snow
+#:         + clinic penalty (a clinic is first aid/stabilisation, not definitive care)
+#:         + walk-only penalty (no vehicle access: road class shut or off-road approach)
+#: Police posts are excluded: they are not medical facilities.
+HOSPITAL_CHOICE_CLINIC_PENALTY_MIN = 12.0
+HOSPITAL_CHOICE_WALK_PENALTY_MIN = 45.0
+HOSPITAL_CHOICE_TOP_N = 6
+MEDICAL_HUB_TYPES = ("Hospital", "Clinic")
 LOW_CLASSES = ("tertiary", "unclassified", "residential", "track", "service")
 LINK_PARENT = {
     "motorway_link": "motorway", "trunk_link": "trunk", "primary_link": "primary",
@@ -819,6 +829,211 @@ class GulmargEngine:
             d.update(extra)
         return d
 
+    # ------------------------------------------------------ delay on the map
+    def _coord_dist_m(self, a: list[float], b: list[float]) -> float:
+        """Great-circle distance in metres between two [lat, lng] points."""
+        lat1, lng1 = math.radians(float(a[0])), math.radians(float(a[1]))
+        lat2, lng2 = math.radians(float(b[0])), math.radians(float(b[1]))
+        h = (math.sin((lat2 - lat1) / 2.0) ** 2
+             + math.cos(lat1) * math.cos(lat2) * math.sin((lng2 - lng1) / 2.0) ** 2)
+        return 2.0 * 6_371_000.0 * math.asin(min(1.0, math.sqrt(h)))
+
+    def _edge_delay(self, e: int, cond: "Condition") -> dict[str, Any]:
+        """Visible per-segment delay for one road edge: clear time, snow time,
+        added minutes and the speed it is driven (or walked) at."""
+        cls = self.cls[e]
+        f = cond.factor_for(cls)
+        base_min = float(self.base[e])
+        length_m = float(self.length[e])
+        if f > 0:
+            leg = "vehicle"
+            snow_min = base_min / f
+        else:
+            leg = "foot"
+            snow_min = length_m / 1000.0 / self.over_snow_kph * 60.0
+        cleared_class = LINK_PARENT.get(cls, cls)
+        return {
+            "leg": leg,
+            "road_class": cls,
+            "road_class_label": CLASS_LABELS.get(cls, cls),
+            "length_m": round(length_m, 1),
+            "base_min": round(base_min, 3),
+            "snow_min": round(snow_min, 3),
+            "added_min": round(snow_min - base_min, 3),
+            "multiplier": round(snow_min / base_min, 2) if base_min > 1e-9 else None,
+            "speed_clear_kph": round((length_m / 1000.0) / (base_min / 60.0), 1) if base_min > 1e-9 else None,
+            "speed_snow_kph": round((length_m / 1000.0) / (snow_min / 60.0), 1) if snow_min > 1e-9 else None,
+            "factor": round(float(f), 2),
+            "closed": bool(f <= 0),
+            "closure_threshold_cm": self.closure_cm.get(cleared_class),
+        }
+
+    def _delay_segments(self, coords: list[list[float]], legs: list[str],
+                        path: list[int], cond: "Condition",
+                        approach_min: float | None = None,
+                        approach_m: float | None = None,
+                        trail_charge_m: float | None = None) -> dict[str, Any]:
+        """Per-segment breakdown along a drawn route (one entry per
+        route_coords segment, keyed by index ``i``), plus a by-road-class
+        summary. Segment i joins route_coords[i] -> route_coords[i + 1].
+        The final walked approach uses the same charged walk time and
+        distance as the ETA (``approach_min`` / ``approach_m``) so the
+        segment sums match the headline time; off-road trail segments are
+        scaled to the modelled trail length ``trail_charge_m``."""
+        n_path = max(0, len(path) - 1)
+        segs: list[dict[str, Any]] = []
+        trail_walk_min = 0.0
+        trail_len_m = 0.0
+        trail_coord_m = 0.0
+        trail_scale = 1.0
+        if trail_charge_m is not None and trail_charge_m > 0:
+            for i, leg in enumerate(legs):
+                if i + 1 < len(coords) and i >= n_path and leg != "approach":
+                    trail_coord_m += self._coord_dist_m(coords[i], coords[i + 1])
+            if trail_coord_m > 1e-6:
+                trail_scale = float(trail_charge_m) / trail_coord_m
+        for i, leg in enumerate(legs):
+            if i + 1 >= len(coords):
+                break
+            seg = None
+            if i < n_path:
+                a, b = path[i], path[i + 1]
+                e = self._drv_lut.get((min(a, b), max(a, b)))
+                if e is not None:
+                    seg = self._edge_delay(e, cond)
+            if seg is None:
+                # Walked part that is not a drivable edge: off-road trail or
+                # the final hop from the mapped road to the pin.
+                coord_m = self._coord_dist_m(coords[i], coords[i + 1])
+                if leg == "approach" and approach_min is not None:
+                    # The ETA charges one walk time for the whole off-road
+                    # approach (trail + final hop to the pin); trail segments
+                    # are already in segs, so the final hop gets the rest.
+                    length_m = max(0.0, float(approach_m) - trail_len_m) if approach_m is not None else coord_m
+                    walk_min = max(0.0, float(approach_min) - trail_walk_min)
+                else:
+                    length_m = coord_m * (trail_scale if (i >= n_path and leg != "approach") else 1.0)
+                    walk_min = length_m / 1000.0 / self.foot_kph * 60.0
+                    if leg != "approach" and i >= n_path:
+                        trail_walk_min += walk_min
+                        trail_len_m += length_m
+                seg = {
+                    "leg": "approach" if leg == "approach" else "foot",
+                    "road_class": "approach" if leg == "approach" else "trail",
+                    "road_class_label": ("Walk from road to pin" if leg == "approach" else "Mapped trail (walked)"),
+                    "length_m": round(length_m, 1),
+                    "base_min": round(walk_min, 3),
+                    "snow_min": round(walk_min, 3),
+                    "added_min": 0.0,
+                    "multiplier": 1.0,
+                    "speed_clear_kph": round(self.foot_kph, 1),
+                    "speed_snow_kph": round(self.foot_kph, 1),
+                    "factor": 1.0,
+                    "closed": False,
+                    "closure_threshold_cm": None,
+                }
+            seg["i"] = i
+            segs.append(seg)
+
+        agg: dict[str, dict[str, Any]] = {}
+        for s in segs:
+            k = s["road_class"]
+            a = agg.get(k)
+            if a is None:
+                a = agg[k] = {
+                    "road_class": k, "road_class_label": s["road_class_label"],
+                    "leg": s["leg"], "closed": s["closed"],
+                    "length_m": 0.0, "base_min": 0.0, "snow_min": 0.0,
+                    "added_min": 0.0, "segments": 0,
+                    "closure_threshold_cm": s["closure_threshold_cm"],
+                }
+            a["length_m"] += float(s["length_m"])
+            a["base_min"] += float(s["base_min"])
+            a["snow_min"] += float(s["snow_min"])
+            a["added_min"] += float(s["added_min"])
+            a["segments"] += 1
+        by_class = []
+        for a in agg.values():
+            km = a["length_m"] / 1000.0
+            a["length_m"] = round(a["length_m"], 1)
+            a["length_km"] = round(km, 2)
+            a["base_min"] = round(a["base_min"], 1)
+            a["snow_min"] = round(a["snow_min"], 1)
+            a["added_min"] = round(a["added_min"], 1)
+            a["multiplier"] = round(a["snow_min"] / a["base_min"], 2) if a["base_min"] > 1e-9 else None
+            a["speed_clear_kph"] = round(km / (a["base_min"] / 60.0), 1) if a["base_min"] > 1e-9 else None
+            a["speed_snow_kph"] = round(km / (a["snow_min"] / 60.0), 1) if a["snow_min"] > 1e-9 else None
+            by_class.append(a)
+        by_class.sort(key=lambda x: (-x["added_min"], -x["snow_min"]))
+        total_base = sum(float(s["base_min"]) for s in segs)
+        total_snow = sum(float(s["snow_min"]) for s in segs)
+        return {
+            "segments": segs,
+            "summary": {
+                "length_km": round(sum(float(s["length_m"]) for s in segs) / 1000.0, 2),
+                "base_min": round(total_base, 1),
+                "snow_min": round(total_snow, 1),
+                "added_min": round(total_snow - total_base, 1),
+                "multiplier": round(total_snow / total_base, 2) if total_base > 1e-9 else None,
+                "by_class": by_class,
+            },
+        }
+
+    def _assemble_route(self, path: list[int], cond: "Condition", core_path: list[int],
+                        off_road: bool, end_lat: float, end_lng: float,
+                        approach_min: float | None = None,
+                        approach_m: float | None = None,
+                        trail_charge_m: float | None = None) -> dict[str, Any]:
+        """Build coords, legs and per-segment delay for a hub -> pin route."""
+        legs: list[str] = []
+        vehicle_m = 0.0
+        foot_m = 0.0
+        for a_, b_ in zip(path[:-1], path[1:]):
+            e = self._drv_lut.get((min(a_, b_), max(a_, b_)))
+            closed_edge = e is not None and cond.factor_for(self.cls[e]) <= 0
+            legs.append("foot" if closed_edge else "vehicle")
+            if e is not None:
+                if closed_edge:
+                    foot_m += float(self.length[e])
+                else:
+                    vehicle_m += float(self.length[e])
+        closed_on_path = "foot" in legs
+        plen = self._path_len(self._drv_lut, path)
+        coords = self._node_coords(path)
+
+        def append_pin() -> None:
+            if not coords:
+                coords.append([end_lat, end_lng])
+                return
+            last = coords[-1]
+            if abs(last[0] - end_lat) > 1e-5 or abs(last[1] - end_lng) > 1e-5:
+                legs.append("approach")
+                coords.append([end_lat, end_lng])
+
+        if off_road:
+            for node in core_path:
+                c = self._node_coord(node)
+                if coords and coords[-1] == c:
+                    continue
+                legs.append("foot")
+                coords.append(c)
+        append_pin()
+        delay = self._delay_segments(coords, legs, path, cond,
+                                     approach_min=approach_min, approach_m=approach_m,
+                                     trail_charge_m=trail_charge_m)
+        return {
+            "route_coords": coords,
+            "route_legs": legs,
+            "closed_on_path": closed_on_path,
+            "vehicle_on_route_m": round(vehicle_m, 1),
+            "foot_on_route_m": round(foot_m, 1),
+            "distance_km": round(plen["length_m"] / 1000.0, 2),
+            "road_classes": plen["classes"],
+            "bridges": int(plen["bridges"]),
+            "delay_segments": delay["segments"],
+            "route_delay": delay["summary"],
+        }
+
     def simulate(self, lat: float, lng: float, snowfall_cm: float | None = None,
                  has_chains: bool = False, storm_params: dict[str, Any] | None = None,
                  is_snowing: bool | None = None) -> dict[str, Any]:
@@ -922,11 +1137,12 @@ class GulmargEngine:
         approach_m = 0.0 if off_road or gap_m <= APPROACH_WALK_MIN_M else float(gap_m)
         foot_total_m = 0.0
         off_info = None
+        core_path: list[int] = []
+        approach_added_min = 0.0
         if off_road:
             # ---- off-road: road head -> foot approach (GEOFF trail network) ---
             # Foot route over the full core graph (includes the high summer
             # tracks), chosen by length rather than travel time.
-            core_path: list[int] = []
             if core_node != drv_node:
                 w_len = self._weights(self._core_struct, mode="length")
                 d_len, pred_len = self._dijkstra(w_len, drv_node, pred=True)
@@ -940,6 +1156,7 @@ class GulmargEngine:
                         foot_path_m += float(self.length[e])
             foot_total_m = foot_path_m + snap_core
             foot_min = foot_total_m / 1000.0 / self.foot_kph * 60.0
+            approach_added_min = foot_min
             snow_eta += foot_min
             baseline_eta += foot_min
             # route_coords: hub -> ... -> road head, then the foot trail, then the point
@@ -987,6 +1204,7 @@ class GulmargEngine:
         else:
             if approach_m > 0.0:
                 walk_min = approach_m / 1000.0 / self.foot_kph * 60.0
+                approach_added_min = walk_min
                 snow_eta += walk_min
                 baseline_eta += walk_min
             _append_pin()
@@ -997,6 +1215,123 @@ class GulmargEngine:
         delay = float(snow_eta - baseline_eta)
         mult = float(snow_eta / baseline_eta) if baseline_eta > 1e-9 else float("nan")
         risk = _risk_level(snow_eta, eta_mode, baseline_eta, snow_cm)
+
+        # ---- visible delay along the dispatch route ------------------------
+        approach_charge_m = (foot_total_m if off_road else approach_m)
+        hub_delay = self._delay_segments(
+            route_coords, route_legs, hub_path, cond,
+            approach_min=approach_added_min, approach_m=approach_charge_m,
+            trail_charge_m=(foot_total_m - float((off_info or {}).get("nearest_trail_distance_m", 0.0))) if off_road else None,
+        )
+
+        # ---- which medical facility is the better choice? ------------------
+        # Scored on the same distance fields the dispatch ETA uses (no
+        # surrogate, no extra model): travel time under current snow plus a
+        # clinic penalty and a walk-only penalty. Police excluded.
+        care_options: list[dict[str, Any]] = []
+        care_nodes: dict[str, int] = {}
+        for h in self.hubs:
+            if str(h.get("type")) not in MEDICAL_HUB_TYPES:
+                continue
+            hn = int(h["drivable_node"])
+            if not bool(self.drivable_mask[hn]):
+                continue
+            t_eff = float(dist_eff[hn])
+            if not math.isfinite(t_eff):
+                continue
+            t_veh = float(dist_veh[hn])
+            t_clr = float(dist_clear[hn])
+            eta_min = t_eff + approach_added_min
+            base_min = t_clr + approach_added_min
+            veh_min = (t_veh + approach_added_min) if math.isfinite(t_veh) else None
+            vehicle_ok = bool(veh_min is not None and not off_road)
+            capability_penalty = 0.0 if h["type"] == "Hospital" else HOSPITAL_CHOICE_CLINIC_PENALTY_MIN
+            walk_penalty = 0.0 if vehicle_ok else HOSPITAL_CHOICE_WALK_PENALTY_MIN
+            score = eta_min + capability_penalty + walk_penalty
+            pid = str(h["id"])
+            care_nodes[pid] = hn
+            care_options.append({
+                "hub": self._hub_public(h),
+                "type": h["type"],
+                "capability": (
+                    "Hospital — definitive emergency care"
+                    if h["type"] == "Hospital"
+                    else "Clinic — first aid / stabilisation"
+                ),
+                "snow_eta_min": round(eta_min, 1),
+                "clear_eta_min": round(base_min, 1),
+                "vehicle_eta_min": round(veh_min, 1) if veh_min is not None else None,
+                "delay_min": round(eta_min - base_min, 1),
+                "delay_multiplier": round(eta_min / base_min, 2) if base_min > 1e-9 else None,
+                "score": round(score, 1),
+                "penalty": {
+                    "capability_min": round(capability_penalty, 1),
+                    "walk_only_min": round(walk_penalty, 1),
+                    "total_min": round(capability_penalty + walk_penalty, 1),
+                },
+                "vehicle_accessible": vehicle_ok,
+                "eta_mode": "vehicle" if vehicle_ok else "mixed_vehicle_and_foot",
+            })
+        care_options.sort(key=lambda o: (
+            o["score"], o["snow_eta_min"],
+            0 if o["type"] == "Hospital" else 1, o["hub"]["name"],
+        ))
+        care_options = care_options[:HOSPITAL_CHOICE_TOP_N]
+        for i, o in enumerate(care_options):
+            o["rank"] = i + 1
+            o["recommended"] = i == 0
+        if care_options:
+            top = care_options[0]
+            for o in care_options:
+                if o is top:
+                    parts = [f"Lowest score ({o['score']}): {o['snow_eta_min']} min travel under this snow"]
+                else:
+                    parts = [
+                        f"+{round(o['score'] - top['score'], 1)} score vs recommended: "
+                        f"{o['snow_eta_min']} min travel (+{round(o['snow_eta_min'] - top['snow_eta_min'], 1)} min)"
+                    ]
+                if o["penalty"]["capability_min"] > 0:
+                    parts.append(f"+{o['penalty']['capability_min']:.0f} min clinic, not a hospital")
+                if o["penalty"]["walk_only_min"] > 0:
+                    parts.append(f"+{o['penalty']['walk_only_min']:.0f} min no vehicle access (walk only)")
+                o["why"] = " · ".join(parts)
+            o["recommended"] = False
+            top["recommended"] = True
+
+        nearest_hospital = next(
+            (o for o in care_options if o["type"] == "Hospital" and o["vehicle_accessible"]), None
+        ) or next((o for o in care_options if o["type"] == "Hospital"), None)
+
+        recommended_care = care_options[0] if care_options else None
+        care_route = None
+        if recommended_care is not None:
+            rec_id = str(recommended_care["hub"]["id"])
+            rec_node = care_nodes.get(rec_id)
+            if rec_node is not None:
+                if int(rec_node) == hub_node:
+                    care_route = {
+                        "hub": recommended_care["hub"],
+                        "route_coords": route_coords,
+                        "route_legs": route_legs,
+                        "closed_on_path": closed_on_path,
+                        "vehicle_on_route_m": round(vehicle_on_route_m, 1),
+                        "foot_on_route_m": round(foot_on_route_m, 1),
+                        "distance_km": round(drive_km + (foot_total_m if off_road else approach_m) / 1000.0, 2),
+                        "road_classes": hub_path_len["classes"],
+                        "bridges": int(hub_path_len["bridges"]),
+                        "delay_segments": hub_delay["segments"],
+                        "route_delay": hub_delay["summary"],
+                    }
+                else:
+                    care_path = self._reconstruct(pred_eff, target_node, rec_node)[::-1]
+                    if len(care_path) >= 1:
+                        asm = self._assemble_route(
+                            care_path, cond, core_path if off_road else [], off_road,
+                            end_lat, end_lng,
+                            approach_min=approach_added_min, approach_m=approach_charge_m,
+                            trail_charge_m=(foot_total_m - float((off_info or {}).get("nearest_trail_distance_m", 0.0))) if off_road else None,
+                        )
+                        care_route = {"hub": recommended_care["hub"], **asm}
 
         # ---- advisory text ---------------------------------------------------
         closed_labels = [CLASS_LABELS.get(c, c) for c in sorted(cond.closed)]
@@ -1102,6 +1437,47 @@ class GulmargEngine:
             },
             "off_road_rescue": bool(off_road),
             "off_road_details": off_info,
+            # Visible traffic/delay model: one entry per route_coords segment
+            # (route_delay_segments[i] joins route_coords[i] -> [i + 1]).
+            "route_delay_segments": hub_delay["segments"],
+            "route_delay": hub_delay["summary"],
+            "delay_model": {
+                "method": (
+                    "Each road segment on the route: clear-weather free-flow time is divided by the "
+                    "winter speed factor for its OSM road class; a class at or above its closure "
+                    "threshold is walked at the over-snow speed instead. Added minutes are summed "
+                    "along the route."
+                ),
+                "is_live_traffic": False,
+                "note": (
+                    "Modelled delay, not live traffic: no congestion, queuing, parked vehicles or "
+                    "ploughing progress are observed or simulated."
+                ),
+            },
+            # Hospital-choice algorithm: every mapped medical facility ranked on
+            # its own snow route from this pin.
+            "care_options": care_options,
+            "recommended_care": recommended_care,
+            "nearest_hospital": nearest_hospital,
+            "care_route": care_route,
+            "care_choice": {
+                "method": (
+                    "Every mapped Hospital and Clinic is routed from this pin on the snow road model "
+                    "and scored: score = travel time under current snow + "
+                    f"{HOSPITAL_CHOICE_CLINIC_PENALTY_MIN:.0f} min if a Clinic (first aid, not definitive "
+                    f"care) + {HOSPITAL_CHOICE_WALK_PENALTY_MIN:.0f} min if there is no vehicle access "
+                    "(road class shut or off-road foot approach). Lowest score is recommended. Police "
+                    "posts are excluded. Ties prefer the shorter travel time, then a Hospital."
+                ),
+                "clinic_penalty_min": HOSPITAL_CHOICE_CLINIC_PENALTY_MIN,
+                "walk_only_penalty_min": HOSPITAL_CHOICE_WALK_PENALTY_MIN,
+                "top_n": HOSPITAL_CHOICE_TOP_N,
+                "excluded_types": ["Police"],
+                "caveat": (
+                    "Facility records are unverified OpenStreetMap entries: open, staffed and equipped "
+                    "status is not confirmed. Simulation ranking only, not medical advice."
+                ),
+            },
             "conditions": {
                 "snowfall_cm": round(snow_cm, 2),
                 "snowing": bool(snowing),
@@ -1354,6 +1730,11 @@ class GulmargEngine:
                 "eta_mode": res["eta_mode"],
                 "vehicle_accessible": res["vehicle_accessible"],
                 "nearest_hub": res["nearest_hub"],
+                "recommended_care": res.get("recommended_care"),
+                "nearest_hospital": res.get("nearest_hospital"),
+                "care_options": res.get("care_options", []),
+                "care_route": res.get("care_route"),
+                "road_delay": res.get("road_delay"),
                 "off_road_rescue": res["off_road_rescue"],
                 "road_head": (res.get("off_road_details") or {}).get("road_head"),
                 "route_summary": res["route_summary"],

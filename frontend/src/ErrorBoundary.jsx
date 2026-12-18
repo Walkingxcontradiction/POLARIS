@@ -23,7 +23,7 @@ export default class ErrorBoundary extends Component {
     if (!this.state.error) return this.props.children;
     const message = String(this.state.error?.message || this.state.error || "Unknown error");
     return (
-      <div className="flex min-h-full w-full items-center justify-center bg-[#0e1113] p-4 font-sans">
+      <div className="flex min-h-full w-full items-center justify-center bg-[#070c18] p-4 font-sans">
         <section className="w-full max-w-[440px] border border-ink/20 bg-paper px-5 py-5 text-ink shadow-sheet">
           <p className="font-mono text-[9px] font-medium uppercase tracking-[0.24em] text-signal">
             GEOFF · interface error

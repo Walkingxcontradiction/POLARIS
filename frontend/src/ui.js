@@ -3,6 +3,40 @@
 export const HUB_COLORS = { Hospital: "#f3efe4", Clinic: "#e2a63a", Police: "#7fb6d4" };
 export const hubColor = (type) => HUB_COLORS[type] || "#b7a8d6";
 
+/**
+ * Delay colour scale for the modelled traffic/delay layer. One stop per
+ * snow-time multiplier (snow travel time / clear free-flow time along a road
+ * segment); closed road classes (walked) get their own magenta.
+ */
+export const DELAY_STOPS = [
+  { id: "clear", max: 1.05, color: "#34d399", label: "No delay" },
+  { id: "light", max: 1.6, color: "#fde047", label: "up to 1.6×" },
+  { id: "heavy", max: 2.5, color: "#fb923c", label: "1.6–2.5×" },
+  { id: "severe", max: 5.0, color: "#f43f5e", label: "2.5–5×" },
+  { id: "extreme", max: Infinity, color: "#d946ef", label: "over 5×" },
+];
+export const WALKED_COLOR = "#d946ef";
+
+/** Colour for one route delay segment (or by-class row). */
+export function delayColor(seg) {
+  if (!seg) return "#8fd0e6";
+  if (seg.closed || seg.leg === "foot") return WALKED_COLOR;
+  const m = Number(seg.multiplier);
+  if (!Number.isFinite(m)) return "#8fd0e6";
+  const stop = DELAY_STOPS.find((s) => m <= s.max);
+  return stop ? stop.color : DELAY_STOPS[DELAY_STOPS.length - 1].color;
+}
+
+export function delayBandLabel(seg) {
+  if (!seg) return "";
+  if (seg.closed) return "road class shut — walked";
+  if (seg.leg === "foot") return "walked";
+  const m = Number(seg.multiplier);
+  if (!Number.isFinite(m) || m <= 1.05) return "no delay";
+  const stop = DELAY_STOPS.find((s) => m <= s.max);
+  return stop ? stop.label : "over 5×";
+}
+
 export const RISK_LABEL = {
   low: "Low",
   moderate: "Moderate",

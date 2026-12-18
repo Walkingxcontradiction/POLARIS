@@ -224,7 +224,9 @@ function SituationRoutes({ places, activeId, customResult }) {
       };
     });
     if (hasCustom) {
-      list.push({ id: "__custom__", active: true, opacity: 1, legs: buildLegs(customResult) });
+      // Draw the recommended care route when the backend returned one.
+      const src = customResult?.care_route?.route_coords ? customResult.care_route : customResult;
+      list.push({ id: "__custom__", active: true, opacity: 1, legs: buildLegs(src) });
     }
     return list;
   }, [places, activeId, customResult, hasCustom]);
@@ -415,13 +417,25 @@ export default function SituationMap({
   );
   const hubs = useMemo(() => responders(places, customResult?.nearest_hub), [places, customResult]);
   const active = activeId == null ? null : places.find((p) => p.id === activeId) || null;
-  const highlightedHub = customPoint ? customResult?.nearest_hub?.name : active?.nearest_hub?.name;
+  const highlightedHub = customPoint
+    ? customResult?.recommended_care?.hub?.name || customResult?.nearest_hub?.name
+    : active?.recommended_care?.hub?.name || active?.nearest_hub?.name;
 
   // ---- optional route playback (one route at a time) ----------------------
   const [playing, setPlaying] = useState(false);
   const playCoords = useMemo(() => {
-    if (customPoint) return customResult?.route_coords || null;
-    return active?.route_coords || null;
+    if (customPoint) {
+      return (
+        customResult?.care_route?.route_coords ||
+        customResult?.route_coords ||
+        null
+      );
+    }
+    return (
+      active?.care_route?.route_coords ||
+      active?.route_coords ||
+      null
+    );
   }, [customPoint, customResult, active]);
   const canPlay = Array.isArray(playCoords) && playCoords.length >= 2;
   const routeKey = customPoint

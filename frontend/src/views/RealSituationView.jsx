@@ -160,6 +160,15 @@ function PlaceCard({ place, index, active, onShowOnMap }) {
           Police post — the fastest mapped responder here, but not a medical facility.
         </p>
       )}
+      {place.recommended_care?.hub && (
+        <p className="mt-1.5 border-l-2 border-glacier/60 pl-2 text-[11px] leading-snug text-ink-soft">
+          <span className="font-semibold text-ink">Best medical option:</span>{" "}
+          {place.recommended_care.hub.name} · {place.recommended_care.type} ·{" "}
+          {Number(place.recommended_care.snow_eta_min).toFixed(1)} min · score{" "}
+          {Number(place.recommended_care.score).toFixed(1)}
+          {place.recommended_care.vehicle_accessible ? "" : " · walk only"}
+        </p>
+      )}
       <p className="mt-1 text-[11px] leading-snug text-ink-soft">{impact.road_status_text}</p>
       <p className="mt-1.5 text-[10.5px] leading-snug text-ink-mute">{etaModeLine(place)}</p>
       <button
@@ -294,6 +303,28 @@ function CustomPointPanel({ point, status, result, error, lying, onRetry, onClea
               <p className="mt-1.5 text-[10.5px] leading-snug text-ink-mute">
                 {etaModeLine(result)}
               </p>
+              {result.recommended_care?.hub && (
+                <p className="mt-2 border-l-2 border-glacier/60 pl-2 text-[11px] leading-snug text-ink-soft">
+                  <span className="font-semibold text-ink">Best medical option:</span>{" "}
+                  {result.recommended_care.hub.name} ({result.recommended_care.type}) ·{" "}
+                  {Number(result.recommended_care.snow_eta_min).toFixed(1)} min · score{" "}
+                  {Number(result.recommended_care.score).toFixed(1)}
+                  {result.recommended_care.vehicle_accessible ? "" : " · walk only"}
+                  <span className="block font-mono text-[9px] uppercase tracking-[0.08em] text-ink-mute">
+                    {result.recommended_care.why}
+                  </span>
+                  {result.road_delay && (
+                    <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.08em] text-ink-mute">
+                      Delay model on responder route: {Number(result.road_delay.base_min).toFixed(1)} →{" "}
+                      {Number(result.road_delay.snow_min).toFixed(1)} min (
+                      {result.road_delay.by_class
+                        .map((c) => `${c.road_class_label} ${c.closed ? "shut/walked" : `×${Number(c.multiplier).toFixed(2)}`}`)
+                        .join(" · ")}
+                      )
+                    </span>
+                  )}
+                </p>
+              )}
             </div>
 
             <div className="min-w-0">
@@ -375,7 +406,7 @@ function ValleyCard({ label, value, unit, sub, dark }) {
 
 function Frame({ children }) {
   return (
-    <div className="thin-scroll h-full overflow-y-auto bg-[#0e1113]">
+    <div className="thin-scroll h-full overflow-y-auto bg-[#070c18]">
       <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-3 px-3 py-4 sm:gap-4 sm:px-5 sm:py-6">
         {children}
       </div>
@@ -667,7 +698,7 @@ export default function RealSituationView({ onOpenLab, grid }) {
           </div>
         </div>
 
-        <div className="relative h-[440px] w-full overflow-hidden border-y border-ink/15 bg-[#0e1216] sm:h-[560px]">
+        <div className="relative h-[440px] w-full overflow-hidden border-y border-ink/15 bg-[#070c18] sm:h-[560px]">
           <SituationMap
             situation={data}
             grid={grid}

@@ -123,7 +123,7 @@ export default function CommandPalette({ open, onClose, commands, apiStatus }) {
 
   return createPortal(
     <div
-      className="geoff-backdrop fixed inset-0 z-[2000] flex items-start justify-center bg-[#0e1113]/75 px-3 pt-[10vh] backdrop-blur-sm"
+      className="geoff-backdrop fixed inset-0 z-[2000] flex items-start justify-center bg-[#070c18]/75 px-3 pt-[10vh] backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
