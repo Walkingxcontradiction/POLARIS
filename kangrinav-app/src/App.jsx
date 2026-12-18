@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJson, postJson } from "./api.js";
-import { cacheSituation, forecastLine, fmtUtc, provenanceLine, readCachedSituation } from "./core.js";
+import { basisLine, cacheSituation, forecastLine, fmtUtc, provenanceLine, readCachedSituation } from "./core.js";
 import RouteMap from "./RouteMap.jsx";
 import {
   AiCard,
@@ -393,10 +393,20 @@ export default function App() {
 function CoreSource({ contract }) {
   if (!contract) return null;
   const fLine = forecastLine(contract);
+  const bLine = basisLine(contract);
   const assumptions = Array.isArray(contract.assumptions) ? contract.assumptions.slice(0, 4) : [];
   return (
     <section className="sheet px-4 py-3" data-core-provenance>
       <p className="kicker text-[#8fd8ff]">Where these numbers come from</p>
+      {bLine && (
+        <p
+          className="mt-1.5 font-mono text-[8.5px] font-semibold uppercase leading-relaxed tracking-[0.08em] text-ink"
+          data-basis
+          data-hypothetical={contract.hypothetical === true ? "true" : "false"}
+        >
+          {bLine}
+        </p>
+      )}
       <p className="mt-1.5 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.08em] text-ink-soft">
         {provenanceLine(contract)}
       </p>

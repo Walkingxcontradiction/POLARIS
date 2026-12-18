@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { API_URL, postJson } from "./api.js";
+import { API_URL, AUDIENCE_HEADERS, postJson } from "./api.js";
 import { fmtLever } from "./ui.js";
 
 /**
@@ -1060,7 +1060,7 @@ export default function SurrogatePanel({ active, paramKey }) {
       try {
         const url =
           `${API_URL}/v1/surrogate` + (modelName ? `?model=${encodeURIComponent(modelName)}` : "");
-        const res = await fetch(url);
+        const res = await fetch(url, { headers: AUDIENCE_HEADERS });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
         if (cancelled) return;

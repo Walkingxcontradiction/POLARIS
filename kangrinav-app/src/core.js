@@ -63,6 +63,19 @@ export function provenanceLine(contract) {
   return parts.join(" · ");
 }
 
+/**
+ * Forecast conditions vs hypothetical what-if, read from the Core contract.
+ * `basis` is set by Kangri Core on every citizen simulation result.
+ */
+export function basisLine(contract) {
+  const b = contract?.basis;
+  if (contract?.hypothetical === true) return "Hypothetical what-if: these conditions differ from the forecast as issued";
+  if (b === "forecast_depth") return "Forecast conditions: lying snow from the cached forecast, no what-if";
+  if (b === "surrogate_fresh_snow") return "Forecast as issued: fresh-snow outlook from the cached forecast";
+  if (b === "forecast_as_issued") return "Forecast as issued: no what-if levers";
+  return "";
+}
+
 /** Forecast-snapshot provenance from a Core `contract` block. */
 export function forecastLine(contract) {
   const f = contract?.forecast;

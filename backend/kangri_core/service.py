@@ -16,6 +16,7 @@ from typing import Any
 from . import CORE_NAME, CORE_VERSION
 from .cache import TTLCache, canonical_key
 from .contracts import Provenance, contract_catalog
+from .policy import CITIZEN, RESEARCH, citizen_project
 from .evaluation import EvaluationService, HIDDEN_TARGETS
 from .geospatial import GeospatialService
 from .impact import ImpactService
@@ -206,8 +207,34 @@ class KangriCore:
         payload = self.geo.point(lat, lng)
         return self.provenance.attach(payload, "terrain", source="dataset", coverage={"point": [round(lat, 6), round(lng, 6)]})
 
+    # ---- audience projection ------------------------------------------------------
+    def _for_audience(
+        self,
+        payload: dict[str, Any],
+        audience: str,
+        *,
+        hypothetical: bool | None = None,
+        basis: str | None = None,
+    ) -> dict[str, Any]:
+        """Shape a cached result for the caller's audience.
+
+        The cache always holds the full research payload. A citizen caller gets
+        a projection with research controls and diagnostics removed, stamped
+        with its audience and whether the scenario is the forecast as issued or
+        a hypothetical what-if. The science fields are identical for both.
+        """
+        out = citizen_project(payload) if audience != RESEARCH else dict(payload)
+        c = dict(out.get("contract") or {})
+        c["audience"] = CITIZEN if audience != RESEARCH else RESEARCH
+        if hypothetical is not None:
+            c["hypothetical"] = bool(hypothetical)
+        if basis is not None:
+            c["basis"] = basis
+        out["contract"] = c
+        return out
+
     # ---- situation -------------------------------------------------------------
-    def situation(self) -> dict[str, Any]:
+    def situation(self, audience: str = RESEARCH) -> dict[str, Any]:
         def build() -> dict[str, Any]:
             payload = _prune_hidden(self.impact.situation())
             unc = self.snow.uncertainty(None) if getattr(self.engine, "surrogate", None) else None
@@ -218,7 +245,8 @@ class KangriCore:
                     "spread": unc["spread"], "surrogate_heldout_r2": unc["surrogate_heldout_r2"],
                 }
             return self.provenance.attach(payload, "situation", source="simulation", uncertainty=uncertainty)
-        return self._cached("situation", [], build)
+        full = self._cached("situation", [], build)
+        return self._for_audience(full, audience, hypothetical=False, basis="forecast_as_issued")
 
     # ---- snow model: outlook / trace / stress ---------------------------------
     def outlook(self, storm_params: dict[str, Any] | None = None, model: str | None = None) -> dict[str, Any]:
@@ -312,6 +340,7 @@ class KangriCore:
         has_chains: bool = False,
         storm_params: dict[str, Any] | None = None,
         is_snowing: bool | None = None,
+        audience: str = RESEARCH,
     ) -> dict[str, Any]:
         key = {
             "lat": round(float(lat), 5), "lng": round(float(lng), 5),
@@ -339,7 +368,36 @@ class KangriCore:
                 "point": [round(float(lat), 5), round(float(lng), 5)],
                 "depth_source": "surrogate fresh-snow prediction" if snowfall_cm is None else "user what-if depth in the request",
             }, uncertainty=unc)
-        return self._cached("simulate", key, build)
+        full = self._cached("simulate", key, build)
+        # Forecast as issued vs hypothetical what-if, judged against the cached
+        # forecast's lying snow. The road graph is a simulation either way; the
+        # flag tells a citizen whether they are looking at the forecast's own
+        # depth or at a "what if there were this much snow" scenario.
+        forecast_cm = self._forecast_lying_cm()
+        what_if = bool(has_chains)
+        if snowfall_cm is None:
+            basis = "surrogate_fresh_snow"
+        elif forecast_cm is not None and abs(float(snowfall_cm) - forecast_cm) <= 0.6 and not has_chains:
+            basis = "forecast_depth"
+        else:
+            basis = "user_what_if"
+            what_if = True
+        if basis == "surrogate_fresh_snow":
+            what_if = False
+        return self._for_audience(full, audience, hypothetical=what_if, basis=basis)
+
+    def _forecast_lying_cm(self) -> float | None:
+        """Lying snow at Gulmarg town in the cached forecast snapshot (cm)."""
+        try:
+            f = self.engine.forecast_public() or {}
+            if not f.get("available"):
+                return None
+            v = (f.get("current") or {}).get("snow_depth_m")
+            if v is None:
+                return None
+            return round(float(v) * 100.0, 1)
+        except Exception:
+            return None
 
     def impact_places(
         self,

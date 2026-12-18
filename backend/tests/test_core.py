@@ -10,6 +10,7 @@ ends call.
 """
 from __future__ import annotations
 
+import json
 import math
 import os
 import sys
@@ -26,6 +27,23 @@ from fastapi.testclient import TestClient  # noqa: E402
 from kangri_core import CORE_VERSION, SCHEMA_ID  # noqa: E402
 from kangri_core.contracts import SOURCES  # noqa: E402
 from main import app  # noqa: E402
+
+RESEARCH = {"X-Kangri-Audience": "research"}
+CITIZEN = {"X-Kangri-Audience": "citizen", "Origin": "https://kangrinav.vercel.app"}
+RESEARCH_ORIGIN = {"X-Kangri-Audience": "research", "Origin": "https://kangrilab.vercel.app"}
+
+def _all_keys(obj):
+    """Every dict key anywhere in a JSON-like payload."""
+    out = set()
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            out.add(k)
+            out |= _all_keys(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            out |= _all_keys(v)
+    return out
+
 
 CONTRACT_KEYS = {
     "schema", "schema_version", "core_version", "model_version", "kind", "source",
@@ -51,6 +69,8 @@ class KangriCoreTests(unittest.TestCase):
     def setUpClass(cls):
         cls._ctx = TestClient(app)
         cls.client = cls._ctx.__enter__()
+        # The suite's default caller is the research surface, as KangriLAB is.
+        cls.client.headers.update(RESEARCH)
         # Warm every cache once so later assertions on timing-independent facts hold.
         r = cls.client.get("/v1/health")
         assert r.status_code == 200, r.text
@@ -358,6 +378,158 @@ class KangriCoreTests(unittest.TestCase):
         self.assertTrue(all(v["delta"] == 0 for v in same["targets"].values()))
         by_id = self.post("/v1/scenarios/compare", {"a": a["id"], "b": {}}).json()
         self.assertEqual(by_id["a"]["id"], a["id"])
+
+    # ---------------------------------------------------- audience boundary
+    def test_research_surface_is_closed_to_citizens(self):
+        """Citizen callers cannot reach LAB's experimental controls."""
+        research_gets = ["/v1/model", "/v1/surrogate", "/v1/surrogate/structure",
+                         "/v1/scenarios", "/v1/scenarios/scn-anything"]
+        research_posts = [
+            ("/v1/outlook", {}), ("/v1/outlook/trace", {}),
+            ("/v1/stress", {"n": 200}), ("/v1/impact/places", {}),
+            ("/v1/scenarios", {"n": 200}),
+            ("/v1/scenarios/compare", {"a": {}, "b": {}}),
+            ("/outlook", {}), ("/stress", {"n": 200}), ("/surrogate/trace", {}),
+        ]
+        for hdrs in (CITIZEN, {"X-Kangri-Audience": "citizen"},
+                     {"X-Kangri-Audience": "research", "Origin": "https://kangrinav.vercel.app"},
+                     {"X-Kangri-Audience": "research", "Origin": "https://example.com"}):
+            for path in research_gets:
+                with self.subTest(path=path, hdrs=hdrs):
+                    r = self.client.get(path, headers=hdrs)
+                    self.assertEqual(r.status_code, 403, r.text[:200])
+                    self.assertEqual(r.headers.get("X-Kangri-Audience"), "citizen")
+            for path, body in research_posts:
+                with self.subTest(path=path, hdrs=hdrs):
+                    r = self.post(path, body, headers=hdrs)
+                    self.assertEqual(r.status_code, 403, r.text[:200])
+
+        # A real research origin gets the research surface.
+        # A caller with no audience header at all is a citizen.
+        saved = self.client.headers.pop("x-kangri-audience", None)
+        try:
+            for path in research_gets:
+                with self.subTest(path=path, hdrs="none"):
+                    r = self.client.get(path)
+                    self.assertEqual(r.status_code, 403, r.text[:200])
+                    self.assertEqual(r.headers.get("X-Kangri-Audience"), "citizen")
+            r = self.client.get("/v1/situation")
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.json()["contract"]["audience"], "citizen")
+        finally:
+            if saved is not None:
+                self.client.headers["x-kangri-audience"] = saved
+
+        r = self.client.get("/v1/model", headers=RESEARCH_ORIGIN)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.headers.get("X-Kangri-Audience"), "research")
+        self.assertEqual(r.json()["contract"]["audience"], "research")
+
+        # Citizen endpoints stay open to everyone (including no audience header).
+        for path in ("/v1/health", "/v1/contracts", "/v1/meta", "/v1/forecast", "/v1/situation",
+                     "/v1/terrain-grid", "/v1/geo/terrain?lat=34.04897&lng=74.39212", "/v1/hubs"):
+            with self.subTest(path=path):
+                r = self.client.get(path, headers=CITIZEN)
+                self.assertEqual(r.status_code, 200, r.text[:200])
+                self.assertEqual(r.headers.get("X-Kangri-Audience"), "citizen")
+        r = self.client.get("/v1/model", headers={"X-Kangri-Audience": "research"})
+        self.assertEqual(r.status_code, 200)  # CLI / tests: header alone, no origin
+
+    def test_citizen_cannot_post_storm_lab_parameters(self):
+        body = {"lat": 34.04897, "lng": 74.39212, "snowfall_cm": 30,
+                "storm_params": {"precip_multiplier": 2.2}}
+        r = self.post("/v1/simulate", body, headers=CITIZEN)
+        self.assertEqual(r.status_code, 403, r.text[:200])
+        r = self.post("/simulate", body, headers=CITIZEN)
+        self.assertEqual(r.status_code, 403, r.text[:200])
+        r = self.post("/v1/simulate", body, headers=RESEARCH_ORIGIN)
+        self.assertEqual(r.status_code, 200, r.text[:200])
+        self.assertEqual(r.json()["contract"]["audience"], "research")
+
+    def test_citizen_payload_is_a_projection_of_the_same_science(self):
+        """NAV gets the same numbers without LAB's levers or diagnostics."""
+        body = {"lat": 34.04897, "lng": 74.39212, "snowfall_cm": 30}
+        cit = self.post("/v1/simulate", body, headers=CITIZEN).json()
+        res = self.post("/v1/simulate", body, headers=RESEARCH).json()
+        # Same science fields.
+        for k in ("snow_eta_min", "baseline_eta_min", "delay_min", "delay_multiplier", "eta_mode",
+                  "vehicle_accessible", "citizen_impact"):
+            self.assertEqual(cit.get(k), res.get(k), k)
+        self.assertEqual(cit["snow_eta_min"], res["snow_eta_min"])
+        self.assertEqual(cit["recommended_care"], res["recommended_care"])
+        # Research-only keys are absent for the citizen, present for research.
+        cit_keys = _all_keys(cit)
+        res_keys = _all_keys(res)
+        for key in ("candidates", "candidate_predictions", "storm_params", "params", "sobol", "prcc"):
+            self.assertNotIn(key, cit_keys, key)
+        self.assertNotIn("candidate_predictions", res_keys)
+        self.assertIn("candidates", res_keys)
+        self.assertIn("params", res_keys)
+        # The outlook numbers the citizen card shows survive the projection.
+        self.assertIn("prediction", cit["valley_context"])
+        self.assertEqual(cit["valley_context"]["prediction"], res["valley_context"]["prediction"])
+        self.assertIn("model", cit["valley_context"])
+        # Contract states audience and whether this is forecast conditions or a what-if.
+        c = cit["contract"]
+        self.assertEqual(c["audience"], "citizen")
+        self.assertTrue(c["hypothetical"])
+        self.assertEqual(c["basis"], "user_what_if")
+
+    def test_forecast_conditions_and_what_ifs_are_labelled(self):
+        sit = self.client.get("/v1/situation", headers=CITIZEN).json()
+        self.assertEqual(sit["contract"]["audience"], "citizen")
+        self.assertFalse(sit["contract"]["hypothetical"])
+        self.assertEqual(sit["contract"]["basis"], "forecast_as_issued")
+        sit_keys = _all_keys(sit)
+        self.assertNotIn("params", sit_keys)
+        self.assertNotIn("candidates", sit_keys)
+        self.assertIn("prediction", sit["outlook"])
+
+        fc = self.client.get("/v1/forecast", headers=CITIZEN).json()
+        forecast_cm = round(float(fc["current"]["snow_depth_m"]) * 100.0)
+        same = self.post("/v1/simulate", {"lat": 34.04897, "lng": 74.39212, "snowfall_cm": forecast_cm},
+                         headers=CITIZEN).json()
+        self.assertFalse(same["contract"]["hypothetical"])
+        self.assertEqual(same["contract"]["basis"], "forecast_depth")
+        deep = self.post("/v1/simulate", {"lat": 34.04897, "lng": 74.39212, "snowfall_cm": forecast_cm + 30},
+                         headers=CITIZEN).json()
+        self.assertTrue(deep["contract"]["hypothetical"])
+        chains = self.post("/v1/simulate", {"lat": 34.04897, "lng": 74.39212, "snowfall_cm": forecast_cm,
+                                            "has_chains": True}, headers=CITIZEN).json()
+        self.assertTrue(chains["contract"]["hypothetical"])
+        default = self.post("/v1/simulate", {"lat": 34.04897, "lng": 74.39212}, headers=CITIZEN).json()
+        self.assertEqual(default["contract"]["basis"], "surrogate_fresh_snow")
+        self.assertFalse(default["contract"]["hypothetical"])
+
+    def test_contract_catalogue_declares_the_audience_of_every_endpoint(self):
+        c = self.client.get("/v1/contracts", headers=CITIZEN).json()
+        eps = c["endpoints"]
+        self.assertTrue(all(e.get("audience") in ("citizen", "research") for e in eps))
+        research_paths = {e["path"] for e in eps if e["audience"] == "research"}
+        for p in ("/v1/stress", "/v1/scenarios", "/v1/scenarios/compare", "/v1/outlook",
+                  "/v1/outlook/trace", "/v1/impact/places", "/v1/model", "/v1/surrogate"):
+            self.assertIn(p, research_paths)
+        citizen_paths = {e["path"] for e in eps if e["audience"] == "citizen"}
+        for p in ("/v1/forecast", "/v1/situation", "/v1/simulate", "/v1/hubs", "/v1/geo/terrain"):
+            self.assertIn(p, citizen_paths)
+        self.assertIn("audience", c["envelope"]["fields"])
+        self.assertIn("hypothetical", c["envelope"]["fields"])
+
+    def test_citizen_bundle_never_references_research_endpoints(self):
+        """Static check: KangriNAV's source only calls the citizen surface."""
+        app_dir = os.path.join(os.path.dirname(BACKEND), "kangrinav-app", "src")
+        self.assertTrue(os.path.isdir(app_dir), app_dir)
+        joined = ""
+        for name in os.listdir(app_dir):
+            if name.endswith((".js", ".jsx")):
+                with open(os.path.join(app_dir, name), encoding="utf-8") as fh:
+                    joined += fh.read()
+        for forbidden in ("/v1/stress", "/v1/scenarios", "/v1/outlook", "/v1/impact/places", "/v1/model",
+                          "/v1/surrogate", "storm_params", "/stress", "/outlook"):
+            self.assertNotIn(forbidden, joined, forbidden)
+        self.assertIn("/v1/situation", joined)
+        self.assertIn("/v1/simulate", joined)
+        self.assertIn("x-kangri-audience", joined.lower())
 
     # ------------------------------------------------------- errors / inputs
     def test_invalid_requests_fail_cleanly(self):

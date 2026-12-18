@@ -34,8 +34,11 @@ async function request(url, options) {
   }
 }
 
+/** Every call from this app identifies as the citizen surface. */
+export const AUDIENCE_HEADERS = { "X-Kangri-Audience": "citizen" };
+
 export async function getJson(path, signal) {
-  const res = await request(`${API_URL}${path}`, { signal });
+  const res = await request(`${API_URL}${path}`, { headers: AUDIENCE_HEADERS, signal });
   let data = null;
   try {
     data = await res.json();
@@ -49,7 +52,7 @@ export async function getJson(path, signal) {
 export async function postJson(path, body, signal) {
   const res = await request(`${API_URL}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...AUDIENCE_HEADERS },
     body: JSON.stringify(body ?? {}),
     signal,
   });

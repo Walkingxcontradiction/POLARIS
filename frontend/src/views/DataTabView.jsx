@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { API_URL } from "../api.js";
+import { API_URL, AUDIENCE_HEADERS } from "../api.js";
 import { downloadFile, toCsv } from "../download.js";
 
 /** 05 — Data view: every dataset the dashboard holds, as tables, plus raw JSON. */
@@ -185,7 +185,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
     })();
     (async () => {
       try {
-        const res = await fetch(`${API_URL}/v1/surrogate`);
+        const res = await fetch(`${API_URL}/v1/surrogate`, { headers: AUDIENCE_HEADERS });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const j = await res.json();
         if (cancelled) return;

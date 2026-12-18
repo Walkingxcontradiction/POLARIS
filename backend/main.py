@@ -43,7 +43,7 @@ import time
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, ConfigDict, Field
@@ -51,6 +51,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from engine import DISCLAIMER, GulmargEngine
 from kangri_core import CORE_NAME, CORE_VERSION, SCHEMA_ID
 from kangri_core.service import KangriCore
+from kangri_core.policy import AUDIENCE_HEADER, CITIZEN, RESEARCH, resolve_audience
 
 log = logging.getLogger("kangri.core")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -100,7 +101,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Kangri-Core", "X-Request-Id", "Server-Timing"],
+    expose_headers=["X-Kangri-Core", "X-Kangri-Audience", "X-Request-Id", "Server-Timing"],
 )
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
@@ -112,13 +113,17 @@ async def observe(request: Request, call_next):
 
     rid = uuid.uuid4().hex[:12]
     t0 = time.perf_counter()
+    # Audience policy (see kangri_core.policy): citizen by default; research
+    # only when claimed and coming from a research front end or local dev.
+    request.state.audience = resolve_audience(request.headers)
     response = await call_next(request)
     ms = (time.perf_counter() - t0) * 1000.0
     response.headers["X-Kangri-Core"] = f"{CORE_NAME.lower().replace(' ', '-')}/{CORE_VERSION}"
+    response.headers["X-Kangri-Audience"] = request.state.audience
     response.headers["X-Request-Id"] = rid
     response.headers["Server-Timing"] = f"core;dur={ms:.1f}"
     if not request.url.path.startswith("/health"):
-        log.info("%s %s -> %s %.0fms rid=%s", request.method, request.url.path, response.status_code, ms, rid)
+        log.info("%s %s -> %s %.0fms aud=%s rid=%s", request.method, request.url.path, response.status_code, ms, request.state.audience, rid)
     return response
 
 
@@ -276,6 +281,29 @@ def _storm(req: Any) -> dict[str, Any] | None:
     return sp.model_dump(exclude_none=True) if sp else None
 
 
+def _audience(request: Request) -> str:
+    return getattr(request.state, "audience", CITIZEN)
+
+
+def research_only(request: Request) -> str:
+    """Gate for research endpoints: KangriLAB and the twin's Snow Lab only.
+
+    The gate is the application boundary between the two audiences: the
+    citizen app has no route to hypothetical-storm controls, the stress bench,
+    scenario management or model internals. See kangri_core/policy.py.
+    """
+    aud = _audience(request)
+    if aud != RESEARCH:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "This endpoint is part of the KangriLAB research surface and is not available to the "
+                "citizen app. KangriNAV reads /v1/forecast, /v1/situation and /v1/simulate."
+            ),
+        )
+    return aud
+
+
 # ------------------------------------------------------------------- registry
 
 @app.get("/", include_in_schema=False)
@@ -335,9 +363,13 @@ def forecast() -> dict[str, Any]:
 
 @app.get("/situation")
 @app.get("/v1/situation")
-def situation() -> dict[str, Any]:
-    """The cached forecast as issued, with no what-if levers."""
-    return _core().situation()
+def situation(request: Request) -> dict[str, Any]:
+    """The cached forecast as issued, with no what-if levers.
+
+    A citizen caller gets the citizen projection (research controls and model
+    diagnostics removed); the research surface gets the full payload.
+    """
+    return _core().situation(audience=_audience(request))
 
 
 @app.get("/terrain-grid")
@@ -367,18 +399,18 @@ def hubs() -> dict[str, Any]:
 
 @app.get("/surrogate")
 @app.get("/v1/surrogate")
-def surrogate(model: str | None = None) -> dict[str, Any]:
+def surrogate(model: str | None = None, _: str = Depends(research_only)) -> dict[str, Any]:
     """What the fitted surrogate is made of, read from the loaded artifact."""
     return _core().structure(model=model)
 
 
 @app.get("/v1/surrogate/structure")
-def surrogate_structure(model: str | None = None) -> dict[str, Any]:
+def surrogate_structure(model: str | None = None, _: str = Depends(research_only)) -> dict[str, Any]:
     return _core().structure(model=model)
 
 
 @app.get("/v1/model")
-def model_card() -> dict[str, Any]:
+def model_card(_: str = Depends(research_only)) -> dict[str, Any]:
     """Model evaluation: selected family, candidate race and held-out head scores."""
     return _core().model_card()
 
@@ -387,22 +419,22 @@ def model_card() -> dict[str, Any]:
 
 @app.post("/outlook")
 @app.post("/v1/outlook")
-def outlook(req: OutlookRequest | None = None) -> dict[str, Any]:
-    """Valley-wide outlook from the fitted surrogate."""
+def outlook(req: OutlookRequest | None = None, _: str = Depends(research_only)) -> dict[str, Any]:
+    """Valley-wide outlook from the fitted surrogate (research surface: accepts hypothetical storms)."""
     return _core().outlook(_storm(req), model=req.model if req else None)
 
 
 @app.post("/surrogate/trace")
 @app.post("/v1/outlook/trace")
 @app.post("/v1/surrogate/trace")
-def surrogate_trace(req: OutlookRequest | None = None) -> dict[str, Any]:
+def surrogate_trace(req: OutlookRequest | None = None, _: str = Depends(research_only)) -> dict[str, Any]:
     """Live state of a fitted candidate for the given slider settings."""
     return _core().trace(_storm(req), model=req.model if req else None)
 
 
 @app.post("/stress")
 @app.post("/v1/stress")
-def stress(req: StressRequest | None = None) -> dict[str, Any]:
+def stress(req: StressRequest | None = None, _: str = Depends(research_only)) -> dict[str, Any]:
     """Research stress test of the fitted surrogate around one storm setting."""
     r = req or StressRequest()
     return _core().stress(
@@ -419,12 +451,30 @@ def stress(req: StressRequest | None = None) -> dict[str, Any]:
 
 @app.post("/simulate")
 @app.post("/v1/simulate")
-def simulate(req: SimulateRequest) -> dict[str, Any]:
-    """Run one winter emergency scenario for a point in the Gulmarg study area."""
+def simulate(req: SimulateRequest, request: Request) -> dict[str, Any]:
+    """Run one winter emergency scenario for a point in the Gulmarg study area.
+
+    Shared by both audiences: a citizen caller may choose a place, a lying-snow
+    depth and whether chains are fitted, and receives the citizen projection
+    marked forecast-as-issued or hypothetical. Storm Lab parameters are
+    research controls and are rejected for a citizen caller.
+    """
+    aud = _audience(request)
+    storm = _storm(req)
+    if storm and aud != RESEARCH:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "Storm Lab parameters (storm_params) are research controls and are not accepted on the "
+                "citizen surface. KangriNAV simulates the forecast conditions or a chosen lying-snow depth; "
+                "design hypothetical storms in KangriLAB."
+            ),
+        )
     try:
         return _core().simulate(
             lat=req.lat, lng=req.lng, snowfall_cm=req.snowfall_cm,
-            has_chains=req.has_chains, storm_params=_storm(req), is_snowing=req.is_snowing,
+            has_chains=req.has_chains, storm_params=storm, is_snowing=req.is_snowing,
+            audience=aud,
         )
     except ValueError as exc:
         # Out-of-area clicks and unreachable points are client errors, not crashes.
@@ -432,8 +482,8 @@ def simulate(req: SimulateRequest) -> dict[str, Any]:
 
 
 @app.post("/v1/impact/places")
-def impact_places(req: ImpactPlacesRequest | None = None) -> dict[str, Any]:
-    """Geographical impact of a designed storm on each reference place."""
+def impact_places(req: ImpactPlacesRequest | None = None, _: str = Depends(research_only)) -> dict[str, Any]:
+    """Geographical impact of a designed storm on each reference place (research surface)."""
     r = req or ImpactPlacesRequest()
     if (r.lat is None) != (r.lng is None):
         raise HTTPException(status_code=422, detail="Provide both lat and lng, or neither.")
@@ -443,7 +493,7 @@ def impact_places(req: ImpactPlacesRequest | None = None) -> dict[str, Any]:
 # ----------------------------------------------------------- scenario endpoints
 
 @app.post("/v1/scenarios")
-def scenario_create(req: ScenarioRequest | None = None) -> dict[str, Any]:
+def scenario_create(req: ScenarioRequest | None = None, _: str = Depends(research_only)) -> dict[str, Any]:
     """Run and record a reproducible scenario; the same spec always returns the same id."""
     r = req or ScenarioRequest()
     body = r.model_dump(exclude_none=True)
@@ -451,12 +501,12 @@ def scenario_create(req: ScenarioRequest | None = None) -> dict[str, Any]:
 
 
 @app.get("/v1/scenarios")
-def scenario_list() -> dict[str, Any]:
+def scenario_list(_: str = Depends(research_only)) -> dict[str, Any]:
     return _core().scenario_list()
 
 
 @app.get("/v1/scenarios/{scenario_id}")
-def scenario_get(scenario_id: str) -> dict[str, Any]:
+def scenario_get(scenario_id: str, _: str = Depends(research_only)) -> dict[str, Any]:
     out = _core().scenario_get(scenario_id)
     if out is None:
         raise HTTPException(status_code=404, detail=f"No scenario recorded under that id in this instance: {scenario_id}")
@@ -464,7 +514,7 @@ def scenario_get(scenario_id: str) -> dict[str, Any]:
 
 
 @app.post("/v1/scenarios/compare")
-def scenario_compare(req: ScenarioCompareRequest) -> dict[str, Any]:
+def scenario_compare(req: ScenarioCompareRequest, _: str = Depends(research_only)) -> dict[str, Any]:
     """Compare two storms (stored ids or specs) on every reported outlook head."""
     try:
         return _core().scenario_compare(req.a, req.b)

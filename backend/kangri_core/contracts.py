@@ -122,6 +122,9 @@ class Provenance:
             "coverage": cov,
             "assumptions": assumptions if assumptions is not None else ASSUMPTIONS.get(kind, []),
             "uncertainty": uncertainty,
+            # The cache holds the research-surface truth; a citizen projection
+            # re-stamps this field in KangriCore._for_audience.
+            "audience": "research",
             "cached": bool(cached),
         }
         if self.forecast:
@@ -160,7 +163,9 @@ def contract_catalog() -> dict[str, Any]:
             "field": "contract",
             "description": (
                 "Every result carries this block. Clients must read source / kind and never "
-                "present simulation or model_fit results as observations or forecasts."
+                "present simulation or model_fit results as observations or forecasts. "
+                "Kangri Core serves two audiences: citizen endpoints (KangriNAV) and research-only "
+                "endpoints (KangriLAB and the twin's Snow Lab) listed under endpoints[].audience."
             ),
             "fields": {
                 "schema": "contract schema id",
@@ -174,6 +179,9 @@ def contract_catalog() -> dict[str, Any]:
                 "coverage": "geographical / domain coverage of the numbers",
                 "assumptions": "honesty labels that travel with the result",
                 "uncertainty": "model uncertainty where available (candidate spread, held-out scores)",
+                "audience": "citizen | research — which surface produced this payload (research-only endpoints are gated)",
+                "hypothetical": "on citizen simulation results: true when the request changed the forecast conditions (what-if depth or chains), false for the forecast as issued",
+                "basis": "on citizen simulation results: forecast_as_issued | forecast_depth | surrogate_fresh_snow | user_what_if",
                 "cached": "true when served from the core's response cache",
                 "forecast": "provenance of the cached forecast snapshot used",
                 "model": "selected family, candidates and held-out fit facts",

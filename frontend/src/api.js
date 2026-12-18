@@ -13,11 +13,14 @@ export function extractError(data, status) {
   return `Request failed (HTTP ${status})`;
 }
 
+/** The twin carries Snow Lab, so it calls Core as the research surface. */
+export const AUDIENCE_HEADERS = { "X-Kangri-Audience": "research" };
+
 /** POST JSON and parse the response, throwing a readable Error on failure. */
 export async function postJson(path, body, signal) {
   const res = await fetch(`${API_URL}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...AUDIENCE_HEADERS },
     body: JSON.stringify(body ?? {}),
     signal,
   });
