@@ -71,7 +71,8 @@ export function basisLine(contract) {
   const b = contract?.basis;
   if (contract?.hypothetical === true) return "Hypothetical what-if: these conditions differ from the forecast as issued";
   if (b === "forecast_depth") return "Forecast conditions: lying snow from the cached forecast, no what-if";
-  if (b === "surrogate_fresh_snow") return "Forecast as issued: fresh-snow outlook from the cached forecast";
+  if (b === "road_network_fresh_snow") return "Forecast as issued: fresh snow from the full road-network outlook over the cached forecast";
+  if (b === "surrogate_fresh_snow") return "Forecast as issued: surrogate estimate (full road-network run unavailable)";
   if (b === "forecast_as_issued") return "Forecast as issued: no what-if levers";
   return "";
 }

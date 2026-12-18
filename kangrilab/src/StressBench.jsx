@@ -9,8 +9,8 @@ export const TARGET_META = {
   valley_rain_mm: { label: "Rain at the valley floor", short: "Valley rain", unit: "mm", dec: 1, color: "#34d399" },
   median_effective_min: { label: "Median journey to care", short: "Median to care", unit: "min", dec: 1, color: "#fbbf24" },
   p90_effective_min: { label: "Slowest tenth, journey to care", short: "Slowest 10%", unit: "min", dec: 1, color: "#fb923c" },
-  n_over_2h: { label: "Settlements over 2 h from care", short: "Over 2 h", unit: "of 132", dec: 0, color: "#f43f5e" },
-  n_losing_access: { label: "Settlements losing vehicle access", short: "Losing access", unit: "of 132", dec: 0, color: "#f0563a" },
+  n_over_2h: { label: "Settlements over 2 h from care", short: "Over 2 h", unit: "of 52", dec: 0, color: "#f43f5e" },
+  n_losing_access: { label: "Settlements losing vehicle access", short: "Losing access", unit: "of 52", dec: 0, color: "#f0563a" },
 };
 
 /** Default half-width of the design box per lever (matches the backend). */
@@ -213,10 +213,10 @@ function EnsembleSection({ data, elapsedClient }) {
                     <div
                       key={`${e.target}-${e.threshold}`}
                       className="mt-1 grid grid-cols-[76px_minmax(0,1fr)_104px] items-center gap-2 font-mono text-[9.5px]"
-                      title={`${e.count} of ${data.n.toLocaleString()} runs at or above ${e.threshold} ${meta.unit === "of 132" ? "settlements" : meta.unit}`}
+                      title={`${e.count} of ${data.n.toLocaleString()} runs at or above ${e.threshold} ${meta.unit === "of 52" ? "settlements" : meta.unit}`}
                     >
                       <span className="text-right text-ink-soft">
-                        ≥ {nf(e.threshold, meta.dec)} <span className="text-ink-mute">{meta.unit === "of 132" ? "" : meta.unit}</span>
+                        ≥ {nf(e.threshold, meta.dec)} <span className="text-ink-mute">{meta.unit === "of 52" ? "" : meta.unit}</span>
                       </span>
                       <span className="relative h-[14px] overflow-hidden rounded-sm bg-white/[0.06]">
                         <span
@@ -420,7 +420,7 @@ function GevSection({ data }) {
               <thead>
                 <tr className="border-b border-white/10 text-[8px] uppercase tracking-[0.12em] text-ink-mute">
                   <th className="px-3 py-2 font-medium">Return period T</th>
-                  <th className="px-2 py-2 text-right font-medium">Level ({meta.unit === "of 132" ? "settlements" : meta.unit})</th>
+                  <th className="px-2 py-2 text-right font-medium">Level ({meta.unit === "of 52" ? "settlements" : meta.unit})</th>
                   <th className="px-3 py-2 text-right font-medium">95 % bootstrap CI</th>
                 </tr>
               </thead>
@@ -458,7 +458,7 @@ function GevSection({ data }) {
                 const ex = (data.ensemble.exceed || []).find((x) => x.target === key && Math.abs(x.threshold - e.threshold) < 1e-6);
                 return (
                   <tr key={e.threshold} className="border-b border-white/[0.06] last:border-0">
-                    <td className="px-3 py-1.5 text-ink-soft">{nf(e.threshold, meta.dec)} <span className="text-ink-mute">{meta.unit === "of 132" ? "" : meta.unit}</span></td>
+                    <td className="px-3 py-1.5 text-ink-soft">{nf(e.threshold, meta.dec)} <span className="text-ink-mute">{meta.unit === "of 52" ? "" : meta.unit}</span></td>
                     <td className="px-2 py-1.5 text-right font-semibold text-white">{pf(e.empirical, 2)}</td>
                     <td className="px-2 py-1.5 text-right text-[#c4b5fd]">{pf(e.fitted, 2)}</td>
                     <td className="px-3 py-1.5 text-right text-ink-mute">{ex ? `[${pf(ex.ci[0], 1)}, ${pf(ex.ci[1], 1)}]` : "—"}</td>
@@ -1001,7 +1001,7 @@ export default function StressBench({ lab, specs, features, active }) {
           <div>
             <p className="font-mono text-[8px] font-medium uppercase tracking-[0.14em] text-ink-mute">Candidate stressed</p>
             <div className="mt-1.5">
-              <Chips label="Candidate stressed" value={model} onChange={setModel} options={[{ id: "", label: "Outlook model" }, { id: "neural (MLP)", label: "Neural net" }]} />
+              <Chips label="Candidate stressed" value={model} onChange={setModel} options={[{ id: "", label: "Selected surrogate" }, { id: "neural (MLP)", label: "Neural net" }]} />
             </div>
           </div>
         </div>

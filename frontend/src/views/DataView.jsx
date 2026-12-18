@@ -30,8 +30,8 @@ const CLOSURE = [
 const CHAIN = [
   ["A", "Forecast snowline", "The cached Open-Meteo forecast's freezing level becomes the snowline. Ground above it is where snow can fall."],
   ["B", "Terrain mask", "The 30 m Copernicus elevation grid is cut at the snowline, so flakes and accumulation only cover high ground."],
-  ["C", "AI surrogate (Snow Lab)", "The only AI in KangriNAV. Five levers on the forecast feed a fitted gradient-boosting surrogate - boosted trees, with a lower-scoring neural network (MLP) kept as a comparison candidate in the panel - which predicts fresh snow and the valley-wide outlook. It is not used on the Overview or Real situation maps."],
-  ["D", "Road graph", "The lying snow — the real forecast snow by default, or the AI surrogate's predicted fresh snow after you send it from Snow Lab — sets which road classes close. Dijkstra over the OSM graph returns the route, split into driven, walked and approach legs."],
+  ["C", "Surrogate emulator (Snow Lab)", "The only AI in KangriNAV. Five levers on the forecast feed a fitted gradient-boosting surrogate - boosted trees, with a lower-scoring neural network (MLP) kept as a comparison candidate in the panel - which emulates the road-network runs in milliseconds. It is reported beside the full road-network valley outlook as a comparison, drives the live model panel and the KangriLAB stress bench, and is shown as a labelled fallback if that run is unavailable. It is not used on the Overview or Real situation maps."],
+  ["D", "Road graph", "The lying snow — the real forecast snow by default, or the fresh-snow depth of a storm you send from Snow Lab (from the full road-network outlook, or the labelled surrogate fallback) — sets which road classes close. Dijkstra over the OSM graph returns the route, split into driven, walked and approach legs."],
 ];
 
 const fmt = (v, d = 1) => {
@@ -226,11 +226,13 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
               </tr>
               <tr>
                 <th scope="row" className="py-3 pr-5 align-top text-[12px] font-semibold text-ink">
-                  AI surrogate (Snow Lab only)
+                  Surrogate emulator (AI, Snow Lab)
                 </th>
                 <td className="py-3 pr-5 align-top">
-                  The only AI in KangriNAV: valley-wide outlook and predicted fresh snow from five storm
-                  levers. Never used for the map&apos;s point response times.
+                  The only AI in KangriNAV: a fitted emulator of the road-network runs. It is reported
+                  beside the valley outlook as a comparison and drives the live model panel and stress
+                  bench; it is shown as a labelled fallback if the road-network run is unavailable.
+                  Never used for the map&apos;s point response times.
                 </td>
                 <td className="py-3 align-top font-mono text-[10.5px]">
                   {surro ? `${surro.family} · ${surro.n_samples} full KangriNAV runs · mean held-out R² ${fmt(surro.mean_heldout_r2, 3)}` : "not loaded"}
@@ -373,10 +375,12 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
             Held-out scores for every target
           </h3>
           <p className="mt-2 max-w-[72ch] text-[12px] leading-relaxed text-ink-soft">
-            {surro.family} model, {surro.n_samples} runs, mean held-out R²{" "}
-            {fmt(surro.mean_heldout_r2, 3)}. R² compares the prediction with the full KangriNAV run on runs
-            the model did not train on; MAE is in the target&apos;s own units. Low R² means the target
-            is effectively constant in the training data.
+            {surro.family} surrogate emulator, {surro.n_samples} runs, mean held-out R²{" "}
+            {fmt(surro.mean_heldout_r2, 3)}. These scores compare the emulator with the full road-network
+            run on runs it did not train on (the valley outlook itself is the road-network run, not
+            this emulator); MAE is in the target&apos;s own units. The full comparison against
+            constant, ridge and neural-network baselines, with error intervals, is served by{" "}
+            <code className="font-mono text-[10.5px]">/v1/validation</code> and shown in KangriLAB.
           </p>
           <div className="thin-scroll mt-4 overflow-x-auto">
             <table className="w-full min-w-[520px] border-collapse text-left">
@@ -390,16 +394,15 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
                 </tr>
               </thead>
               <tbody>
-                {Object.keys(TARGET_LABELS).map((k) => {
+                {Object.keys(TARGET_LABELS).filter((k) => k !== "n_over_4h").map((k) => {
                   const m = metrics[k];
-                  const dead = k === "n_over_4h";
                   return (
                     <tr key={k} className="border-b border-ink/10 last:border-b-0">
                       <th scope="row" className="py-2 pr-5 text-[11.5px] font-normal text-ink">{TARGET_LABELS[k]}</th>
                       <td className="py-2 pr-5 font-mono text-[11px] text-ink-soft">{m ? fmt(m.r2, 3) : "—"}</td>
                       <td className="py-2 pr-5 font-mono text-[11px] text-ink-soft">{m ? fmt(m.mae, 2) : "—"}</td>
                       <td className="py-2 text-[11px] text-ink-mute">
-                        {dead ? "Zero in every training run — not shown in Snow Lab." : k.startsWith("n_") ? "Count of 132 settlements · clipped to observed range" : "Clipped to observed range"}
+                        {k.startsWith("n_") ? "Count of 52 mapped settlements — clipped to observed range" : "Clipped to observed range"}
                       </td>
                     </tr>
                   );
@@ -424,7 +427,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
             "Facilities are unverified OpenStreetMap records. Similarly named places can be duplicated, and no fire station or Ski Patrol base is mapped.",
             "Ski runs, ropeways, informal tracks and helicopter access are not in the routing graph; the off-road approach is a foot party on mapped tracks only.",
             "Avalanche hazard, slope stability, bridge condition and building safety are not assessed.",
-            "The AI surrogate is a regression fit to KangriNAV runs on the cached forecast; the outlook runs boosted trees (a neural network was trained on the same runs, scored lower, and is kept as a comparison candidate), it is not a weather model, and it does not predict outside the settings it was trained on.",
+            "The valley outlook is the full road-network model. The AI surrogate is a regression fit to those runs on the cached forecast: it is shown beside the outlook as a comparison, drives the model panel and stress bench, and is labelled as a fallback if the road-network run is unavailable. A neural network was trained on the same runs, scored lower, and is kept as a comparison candidate. Neither layer forecasts weather; both reproduce model runs.",
           ].map((t, i) => (
             <li key={i} className="flex gap-2 text-[11.5px] leading-relaxed text-ink-soft">
               <span className="mt-[6px] h-[5px] w-[5px] shrink-0 bg-signal" aria-hidden="true" />

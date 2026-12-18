@@ -26,7 +26,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from kangri_core import CORE_VERSION, SCHEMA_ID  # noqa: E402
 from kangri_core.contracts import SOURCES  # noqa: E402
-from main import app  # noqa: E402
+from main import STATE, app  # noqa: E402
 
 RESEARCH = {"X-Kangri-Audience": "research"}
 CITIZEN = {"X-Kangri-Audience": "citizen", "Origin": "https://kangrinav.vercel.app"}
@@ -48,7 +48,11 @@ def _all_keys(obj):
 CONTRACT_KEYS = {
     "schema", "schema_version", "core_version", "model_version", "kind", "source",
     "source_label", "generated_at_utc", "artifact_generated_at_utc", "coverage",
-    "assumptions", "uncertainty", "cached",
+    "assumptions", "uncertainty", "cached", "execution",
+}
+EXECUTION_KEYS = {
+    "execution_id", "status", "mode", "computed", "cached", "model_version",
+    "inputs_key", "computed_at_utc", "elapsed_ms",
 }
 
 
@@ -62,6 +66,11 @@ def strip_contract(obj):
     if isinstance(obj, list):
         return [strip_contract(v) for v in obj]
     return obj
+
+
+def STATE_ENGINE():
+    """The engine loaded by the running test app (for cold-instance store tests)."""
+    return STATE["engine"]
 
 
 class KangriCoreTests(unittest.TestCase):
@@ -93,6 +102,14 @@ class KangriCoreTests(unittest.TestCase):
             self.assertEqual(c["kind"], kind)
         self.assertTrue(c["generated_at_utc"])
         self.assertIsInstance(c["assumptions"], list)
+        ex = c["execution"]
+        self.assertIsInstance(ex, dict, "missing execution metadata")
+        self.assertTrue(EXECUTION_KEYS.issubset(ex.keys()), f"execution keys: {sorted(ex.keys())}")
+        self.assertTrue(ex["execution_id"])
+        self.assertIsInstance(ex["computed"], bool)
+        self.assertIsInstance(ex["cached"], bool)
+        self.assertEqual(ex["model_version"], c["model_version"])
+        self.assertTrue(ex["mode"])
         return c
 
     def post(self, path, body=None, **kw):
@@ -109,6 +126,7 @@ class KangriCoreTests(unittest.TestCase):
             ("/v1/forecast", "forecast"), ("/v1/situation", "situation"),
             ("/v1/terrain-grid", "terrain"), ("/v1/geo/terrain?lat=34.04897&lng=74.39212", "terrain"),
             ("/v1/hubs", "hubs"), ("/v1/surrogate", "surrogate"), ("/v1/model", "model"),
+            ("/v1/validation", "validation"),
         ]
         for path, kind in gets:
             with self.subTest(path=path):
@@ -136,10 +154,12 @@ class KangriCoreTests(unittest.TestCase):
         c = self.client.get("/v1/contracts").json()
         self.assertEqual(c["schema"], SCHEMA_ID)
         self.assertEqual({m["id"] for m in c["modules"]},
-                         {"weather", "snow", "geospatial", "impact", "evaluation", "scenarios"})
-        self.assertGreaterEqual(len(c["endpoints"]), 18)
+                         {"weather", "snow", "network", "geospatial", "impact", "evaluation",
+                          "validation", "scenarios"})
+        self.assertGreaterEqual(len(c["endpoints"]), 20)
         self.assertIn("source", c["envelope"]["fields"])
         self.assertIn("assumptions", c["envelope"]["fields"])
+        self.assertIn("execution", c["envelope"]["fields"])
 
     def test_hidden_constant_head_never_appears_in_any_response(self):
         bodies = [
@@ -153,6 +173,8 @@ class KangriCoreTests(unittest.TestCase):
             self.post("/v1/stress", {"n": 300, "seed": 2, "sobol_n": 64, "fragility_points": 5, "fragility_n": 64,
                                      "matrix": {"nx": 3, "ny": 3, "inner": 16}}).text,
             self.client.get("/v1/surrogate").text,
+            self.client.get("/v1/validation").text,
+            self.post("/v1/scenarios", {"name": "hidden head probe", "n": 200, "seed": 3}).text,
         ]
         for b in bodies:
             self.assertNotIn("n_over_4h", b)
@@ -304,13 +326,23 @@ class KangriCoreTests(unittest.TestCase):
         """KangriNAV and KangriLAB read one engine: their shared numbers match."""
         outlook = self.post("/v1/outlook", {}).json()
         pred = outlook["prediction"]
-        self.assertEqual(pred["loading_snow_cm"], 18.53)
-        self.assertEqual(pred["n_losing_access"], 25.1)
+        # The primary valley outlook is the full road-network run over the 52
+        # mapped settlements, not the surrogate.
+        self.assertEqual(outlook["method"], "road_network")
+        self.assertEqual(pred["loading_snow_cm"], 18.51)
+        self.assertEqual(pred["n_losing_access"], 24)
+        self.assertEqual(pred["n_settlements"], 52)
+        self.assertFalse(outlook["fallback"]["used"])
+        # The surrogate is kept beside it as a labelled emulator comparison.
+        self.assertEqual(outlook["surrogate"]["method"], "surrogate")
+        self.assertEqual(outlook["surrogate"]["prediction"]["loading_snow_cm"], 18.53)
+        self.assertEqual(outlook["comparison"]["network_minus_surrogate"]["n_losing_access"], -1.1)
 
         # The citizen app's default depth comes from the same fresh-snow prediction.
         sim = self.post("/v1/simulate", {"lat": 34.04897, "lng": 74.39212}).json()
         self.assertAlmostEqual(float(sim["request"]["snowfall_cm"]), float(pred["loading_snow_cm"]), places=1)
-        self.assertIn("surrogate fresh-snow prediction", sim["contract"]["coverage"]["depth_source"])
+        self.assertIn("full road-network outlook fresh snow", sim["contract"]["coverage"]["depth_source"])
+        self.assertEqual(sim["valley_context"]["method"], "road_network")
 
         # The forecast-as-issued situation carries the same default outlook.
         sit = self.client.get("/v1/situation").json()
@@ -382,7 +414,7 @@ class KangriCoreTests(unittest.TestCase):
     # ---------------------------------------------------- audience boundary
     def test_research_surface_is_closed_to_citizens(self):
         """Citizen callers cannot reach LAB's experimental controls."""
-        research_gets = ["/v1/model", "/v1/surrogate", "/v1/surrogate/structure",
+        research_gets = ["/v1/model", "/v1/validation", "/v1/surrogate", "/v1/surrogate/structure",
                          "/v1/scenarios", "/v1/scenarios/scn-anything"]
         research_posts = [
             ("/v1/outlook", {}), ("/v1/outlook/trace", {}),
@@ -498,8 +530,14 @@ class KangriCoreTests(unittest.TestCase):
                                             "has_chains": True}, headers=CITIZEN).json()
         self.assertTrue(chains["contract"]["hypothetical"])
         default = self.post("/v1/simulate", {"lat": 34.04897, "lng": 74.39212}, headers=CITIZEN).json()
-        self.assertEqual(default["contract"]["basis"], "surrogate_fresh_snow")
+        self.assertEqual(default["contract"]["basis"], "road_network_fresh_snow")
         self.assertFalse(default["contract"]["hypothetical"])
+        # The citizen projection drops the research comparison block but keeps
+        # the same valley outlook numbers and method label.
+        self.assertIn("prediction", sit["outlook"])
+        self.assertEqual(sit["outlook"]["method"], "road_network")
+        self.assertNotIn("comparison", _all_keys(sit))
+        self.assertNotIn("surrogate", _all_keys(sit))
 
     def test_contract_catalogue_declares_the_audience_of_every_endpoint(self):
         c = self.client.get("/v1/contracts", headers=CITIZEN).json()
@@ -507,7 +545,7 @@ class KangriCoreTests(unittest.TestCase):
         self.assertTrue(all(e.get("audience") in ("citizen", "research") for e in eps))
         research_paths = {e["path"] for e in eps if e["audience"] == "research"}
         for p in ("/v1/stress", "/v1/scenarios", "/v1/scenarios/compare", "/v1/outlook",
-                  "/v1/outlook/trace", "/v1/impact/places", "/v1/model", "/v1/surrogate"):
+                  "/v1/outlook/trace", "/v1/impact/places", "/v1/model", "/v1/validation", "/v1/surrogate"):
             self.assertIn(p, research_paths)
         citizen_paths = {e["path"] for e in eps if e["audience"] == "citizen"}
         for p in ("/v1/forecast", "/v1/situation", "/v1/simulate", "/v1/hubs", "/v1/geo/terrain"):
@@ -530,6 +568,213 @@ class KangriCoreTests(unittest.TestCase):
         self.assertIn("/v1/situation", joined)
         self.assertIn("/v1/simulate", joined)
         self.assertIn("x-kangri-audience", joined.lower())
+
+    # ------------------------------------------------- hardening: validation / execution / persistence
+    def test_validation_report_is_honest_and_compares_baselines(self):
+        v = self.client.get("/v1/validation").json()
+        self.assertTrue(v["available"])
+        ids = [m["id"] for m in v["models"]]
+        self.assertEqual(ids, ["constant", "ridge", "mlp", "boosted"])
+        by = {m["id"]: m for m in v["models"]}
+        # The fitted candidates beat the baselines on out-of-fold MAE; the
+        # boosted trees beat the neural network (numbers baked from the table).
+        self.assertLess(by["boosted"]["overall"]["mean_mae"], by["mlp"]["overall"]["mean_mae"])
+        self.assertLess(by["mlp"]["overall"]["mean_mae"], by["ridge"]["overall"]["mean_mae"])
+        self.assertLess(by["ridge"]["overall"]["mean_mae"], by["constant"]["overall"]["mean_mae"])
+        self.assertEqual(v["dataset"]["n_rows"], 131)
+        self.assertEqual(v["dataset"]["forecast_fingerprint"], "7ed4f21491c7b52e")
+        # No fabricated observations: observational validation is explicitly not claimed.
+        obs = v["observational_validation"]
+        self.assertFalse(obs["available"])
+        self.assertEqual(obs["status"], "not claimed")
+        self.assertTrue(obs["what_would_close_it"])
+        self.assertFalse(v["headline"]["independent_observations"])
+        # Uncertainty taxonomy distinguishes what is available from what is not.
+        tax = {t["type"]: t for t in v["uncertainty"]["taxonomy"]}
+        self.assertTrue(tax["model_form"]["available"])
+        self.assertTrue(tax["emulator_residual"]["available"])
+        self.assertFalse(tax["input_data"]["available"])
+        self.assertFalse(tax["measurement"]["available"])
+        self.assertIn("loading_snow_cm", v["uncertainty"]["intervals_80pct_selected"])
+        self.assertEqual(len(v["by_loading_stratum"]), 3)
+        # Served from the baked artifact, not recomputed per request: the first
+        # read may build the cache entry, every later read is a cache hit with
+        # the same execution id (earlier tests may already have warmed it).
+        ex = v["contract"]["execution"]
+        self.assertEqual(ex["mode"], "validation_report_baked")
+        second = self.client.get("/v1/validation").json()
+        ex2 = second["contract"]["execution"]
+        self.assertTrue(ex2["cached"])
+        self.assertFalse(ex2["computed"])
+        self.assertEqual(ex2["execution_id"], ex["execution_id"])
+        self.assertLess(ex2.get("elapsed_ms", 0.0), 100.0)
+
+    def test_full_network_outlook_and_labelled_surrogate_fallback(self):
+        import kangri_core.network_model as nm
+        o = self.post("/v1/outlook", {}).json()
+        self.assertEqual(o["method"], "road_network")
+        self.assertEqual(o["prediction"]["n_facilities"], 42)
+        self.assertEqual(o["prediction"]["n_settlements"], 52)
+        self.assertEqual(len(o["settlement_places"]), 52)
+        self.assertIn("road_classes", o)
+        self.assertEqual(o["contract"]["execution"]["mode"], "road_network_valley")
+
+        # A lever setting not used by any other test: the first call reports a
+        # real road-network computation, the second reports a cache hit.
+        fresh = {"storm_params": {"precip_multiplier": 1.37, "temperature_offset_c": -0.6}}
+        fo = self.post("/v1/outlook", fresh).json()
+        fo2 = self.post("/v1/outlook", fresh).json()
+        self.assertEqual(fo["method"], "road_network")
+        self.assertTrue(fo["contract"]["execution"]["computed"])
+        self.assertFalse(fo["contract"]["execution"]["cached"])
+        self.assertGreater(fo["contract"]["execution"]["elapsed_ms"], 1.0)
+        self.assertFalse(fo2["contract"]["execution"]["computed"])
+        self.assertTrue(fo2["contract"]["execution"]["cached"])
+        self.assertEqual(fo["contract"]["execution"]["execution_id"],
+                         fo2["contract"]["execution"]["execution_id"])
+
+        # When reference data is unavailable the surrogate is used, labelled.
+        orig = nm.load_reference
+        nm.load_reference = lambda d: None
+        try:
+            fb = self.post("/v1/outlook", {"storm_params": {"precip_multiplier": 1.27}}).json()
+        finally:
+            nm.load_reference = orig
+        self.assertEqual(fb["method"], "surrogate_fallback")
+        self.assertTrue(fb["fallback"]["used"])
+        self.assertIn("not a road-network run", fb["fallback"]["label"])
+        self.assertIn("unavailable", fb["method_label"].lower())
+        self.assertEqual(fb["contract"]["execution"]["mode"], "surrogate_fallback_valley")
+        self.assertEqual(fb["prediction"]["loading_snow_cm"], fb["surrogate"]["prediction"]["loading_snow_cm"])
+        self.assertIsNone(fb["comparison"])
+        # Point simulation with the fallback in force is labelled too.
+        orig = nm.load_reference
+        nm.load_reference = lambda d: None
+        try:
+            # Fresh key (point + lever setting) so a cached road-network
+            # result from an earlier test cannot mask the fallback path.
+            sim = self.post("/v1/simulate", {
+                "lat": 34.05123, "lng": 74.38911, "snowfall_cm": None,
+                "storm_params": {"precip_multiplier": 1.23},
+            }).json()
+        finally:
+            nm.load_reference = orig
+        self.assertEqual(sim["valley_context"]["method"], "surrogate_fallback")
+        self.assertTrue(sim["valley_context"]["fallback"]["used"])
+        self.assertIn("surrogate fallback", sim["contract"]["coverage"]["depth_source"])
+        self.assertIn("fallback", sim["contract"]["coverage"]["depth_source"])
+
+    def test_execution_metadata_reports_real_recomputation(self):
+        body = {"storm_params": {"precip_multiplier": 1.9, "temperature_offset_c": -2}, "n": 200, "seed": 5}
+        first = self.post("/v1/outlook", body).json()
+        second = self.post("/v1/outlook", body).json()
+        e1, e2 = first["contract"]["execution"], second["contract"]["execution"]
+        self.assertTrue(e1["computed"])
+        self.assertFalse(e1["cached"])
+        self.assertFalse(e2["computed"])
+        self.assertTrue(e2["cached"])
+        self.assertEqual(e1["execution_id"], e2["execution_id"])
+        self.assertEqual(e1["inputs_key"], e2["inputs_key"])
+        self.assertEqual(e1["mode"], "road_network_valley")
+
+        # A designed storm stress run recomputes when the levers change: the
+        # second call reports computed=true even though the bench was used before.
+        sb = {"storm_params": {"precip_multiplier": 2.2, "temperature_offset_c": -3},
+              "n": 200, "seed": 11, "sobol_n": 64, "fragility_points": 5, "fragility_n": 64,
+              "matrix": {"nx": 3, "ny": 3, "inner": 16}}
+        a = self.post("/v1/stress", sb).json()
+        b = self.post("/v1/stress", sb).json()
+        c = self.post("/v1/stress", {**sb, "storm_params": {"precip_multiplier": 2.3, "temperature_offset_c": -3}}).json()
+        self.assertTrue(a["contract"]["execution"]["computed"])
+        self.assertEqual(a["contract"]["execution"]["mode"], "surrogate_stress_recomputed")
+        self.assertFalse(b["contract"]["execution"]["computed"])
+        self.assertTrue(b["contract"]["execution"]["cached"])
+        self.assertTrue(c["contract"]["execution"]["computed"])
+        self.assertFalse(c["contract"]["execution"]["cached"])
+        self.assertNotEqual(a["contract"]["execution"]["inputs_key"], c["contract"]["execution"]["inputs_key"])
+
+    def test_scenario_retrieval_survives_cold_instance_by_recomputation(self):
+        from engine import GulmargEngine
+        from kangri_core.scenarios import ScenarioStore
+        from kangri_core.snow import SnowService
+
+        body = {"name": "Cold-start probe", "storm_params": {"precip_multiplier": 1.8, "temperature_offset_c": -1},
+                "n": 200, "seed": 4}
+        rec = self.post("/v1/scenarios", body).json()
+        sid = rec["id"]
+        self.assertTrue(sid.startswith("scn-"))
+        self.assertEqual(rec["persistence"]["retrieval"], "computed")
+        self.assertEqual(rec["persistence"]["storage"], "instance_memory")
+        self.assertEqual(rec["outlook"]["method"], "road_network")
+        got = self.client.get(f"/v1/scenarios/{sid}").json()
+        self.assertEqual(got["persistence"]["retrieval"], "instance_memory")
+        self.assertEqual(got["contract"]["execution"]["computed"], False)
+
+        # A brand-new store (a cold serverless instance) has no records...
+        engine = STATE_ENGINE()
+        cold = ScenarioStore(engine, SnowService(engine))
+        self.assertEqual(cold.list(), [])
+        # ...but the id encodes the canonical spec, so the same record can be
+        # rebuilt deterministically, labelled recomputed_from_id (not storage).
+        rebuilt = cold.get(sid)
+        self.assertIsNotNone(rebuilt)
+        self.assertEqual(rebuilt["id"], sid)
+        self.assertEqual(rebuilt["spec"], rec["spec"])
+        self.assertEqual(rebuilt["outlook"]["prediction"], rec["outlook"]["prediction"])
+        self.assertEqual(rebuilt["stress"]["reliability"], rec["stress"]["reliability"])
+        self.assertEqual(rebuilt["persistence"]["retrieval"], "recomputed_from_id")
+        self.assertFalse(rebuilt["persistence"]["durable"])
+        self.assertIn("recomputation, not persistent storage", rebuilt["persistence"]["note"])
+        # The custom name is instance data and is not recoverable after a cold start.
+        self.assertNotEqual(rebuilt["name"], rec["name"])
+        # Malformed ids are simply unknown.
+        self.assertIsNone(cold.get("scn-not-a-real-id"))
+        self.assertEqual(self.client.get("/v1/scenarios/scn-not-a-real-id").status_code, 404)
+
+        # Durability status is explicit and never claims persistence when unconfigured.
+        lst = self.client.get("/v1/scenarios").json()
+        self.assertIn("persistence", lst)
+        self.assertFalse(lst["persistence"]["durable"])
+        self.assertEqual(lst["persistence"]["backend"], "instance")
+
+    def test_durable_store_adapter_round_trips_when_configured(self):
+        from kangri_core.scenarios import DurableKV, ScenarioStore
+        from kangri_core.snow import SnowService
+
+        class FakeKV(DurableKV):
+            def __init__(self):
+                self.url = "https://kv.invalid"
+                self.token = "test-token-not-a-secret"
+                self.last_error = None
+                self._degraded = False
+                self.data = {}
+                self.sets = {}
+
+            def _cmd(self, *args):
+                op = args[0]
+                if op == "SET":
+                    self.data[args[1]] = args[2]; return "OK"
+                if op == "GET":
+                    return self.data.get(args[1])
+                if op == "SADD":
+                    self.sets.setdefault(args[1], set()).add(args[2]); return 1
+                if op == "SMEMBERS":
+                    return sorted(self.sets.get(args[1], set()))
+                raise AssertionError(op)
+
+        engine = STATE_ENGINE()
+        kv = FakeKV()
+        store = ScenarioStore(engine, SnowService(engine), kv=kv)
+        rec = store.create(storm_params={"precip_multiplier": 1.5}, name="Durable", n=200, seed=2)
+        self.assertEqual(rec["persistence"]["backend"], "durable_kv")
+        self.assertTrue(rec["persistence"]["durable"])
+        # Another instance sharing the store retrieves the same record from it.
+        other = ScenarioStore(engine, SnowService(engine), kv=kv)
+        got = other.get(rec["id"])
+        self.assertEqual(got["persistence"]["retrieval"], "durable_store")
+        self.assertEqual(got["name"], "Durable")
+        self.assertEqual(got["outlook"]["prediction"], rec["outlook"]["prediction"])
+        self.assertEqual([r["id"] for r in other.list()], [rec["id"]])
 
     # ------------------------------------------------------- errors / inputs
     def test_invalid_requests_fail_cleanly(self):

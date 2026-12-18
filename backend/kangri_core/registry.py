@@ -14,12 +14,30 @@ MODULES: list[dict] = [
         "id": "snow",
         "name": "Snow model",
         "responsibility": (
-            "Fresh snowfall, valley snow, valley rain, median and slowest-tenth journey times and "
-            "access loss from the fitted surrogate; cross-candidate uncertainty."
+            "Valley-wide outlook from the full road-network model (forecast physics at the lever "
+            "settings, then multi-source Dijkstra from mapped health facilities to mapped settlements); "
+            "the fitted surrogate is reported beside it as an emulator comparison and labelled fallback. "
+            "The stress bench and live trace run on the surrogate."
         ),
-        "implementation": "engine.surrogate_predict / surrogate_trace / stress + kangri_core.snow",
+        "implementation": "kangri_core.snow + kangri_core.network_model + engine.surrogate_predict / stress",
         "endpoints": ["/v1/outlook", "/v1/outlook/trace", "/v1/stress", "/v1/uncertainty"],
-        "artifacts": ["artifacts/surrogate.joblib"],
+        "artifacts": ["artifacts/surrogate.joblib", "artifacts/settlements.json", "artifacts/forecast.json"],
+    },
+    {
+        "id": "network",
+        "name": "Full road-network valley model",
+        "responsibility": (
+            "Graph-based accessibility for a designed storm: bundled forecast snapshot modified by the "
+            "five levers, elevation-band downscaling, Jennings precipitation phase, road-class speed "
+            "factors and closures, multi-source Dijkstra over the drivable graph; per-settlement routes, "
+            "road-class open/closed summary and ranked destinations by calculated accessibility."
+        ),
+        "implementation": "kangri_core.network_model.valley_run + kangri_core.forecast_physics",
+        "endpoints": ["/v1/outlook", "/v1/situation", "/v1/impact/places", "/v1/simulate"],
+        "artifacts": [
+            "artifacts/graph_data.npz", "artifacts/graph_meta.pkl", "artifacts/forecast.json",
+            "artifacts/settlements.json", "artifacts/terrain.npz", "artifacts/elev_grid.json",
+        ],
     },
     {
         "id": "geospatial",
@@ -53,6 +71,19 @@ MODULES: list[dict] = [
         "artifacts": ["artifacts/surrogate.joblib", "artifacts/meta.json#storm_lab"],
     },
     {
+        "id": "validation",
+        "name": "Validation and uncertainty",
+        "responsibility": (
+            "Independent cross-validation report: 5-fold CV over the 131 full road-network design runs for "
+            "constant, ridge, MLP and boosted-tree models; per-target MAE/RMSE/R2/bias, empirical 80% "
+            "residual intervals, errors by snow-load stratum, and an explicit uncertainty taxonomy that "
+            "marks observational validation as not claimed (no observation series bundled)."
+        ),
+        "implementation": "kangri_core.validation (build time) + baked artifacts/validation_report.json",
+        "endpoints": ["/v1/validation"],
+        "artifacts": ["artifacts/validation_table.json", "artifacts/validation_report.json"],
+    },
+    {
         "id": "scenarios",
         "name": "Scenario management",
         "responsibility": (
@@ -83,7 +114,9 @@ ENDPOINTS: list[dict] = [
      "summary": "Mapped health facilities and police posts (unverified OSM records)."},
     {"method": "POST", "path": "/v1/outlook", "legacy": "/outlook", "audience": "research", "kind": "outlook",
      "body": "{storm_params?, model?}",
-     "summary": "Valley-wide outlook from the fitted surrogate, with candidate disagreement as uncertainty."},
+     "summary": "Valley-wide outlook from the full road-network run, with the fitted surrogate beside it as a labelled comparison (fallback labelled if unavailable)."},
+    {"method": "GET", "path": "/v1/validation", "legacy": None, "audience": "research", "kind": "validation",
+     "summary": "Validation report: 5-fold CV vs baselines over the 131-run design, error distribution, uncertainty taxonomy; observational validation not claimed."},
     {"method": "POST", "path": "/v1/outlook/trace", "legacy": "/surrogate/trace", "audience": "research", "kind": "surrogate",
      "body": "{storm_params?, model?}",
      "summary": "Live internals for one setting (leaf values / neuron activations) plus one-lever response curves."},
@@ -92,7 +125,7 @@ ENDPOINTS: list[dict] = [
      "summary": "One scenario for a point: routes, ETAs, care options, road delay."},
     {"method": "POST", "path": "/v1/impact/places", "legacy": None, "audience": "research", "kind": "impact",
      "body": "{storm_params?, lat?, lng?}",
-     "summary": "Geographical impact of a designed storm on every reference place (fresh-snow depth from the surrogate)."},
+     "summary": "Geographical impact of a designed storm on every reference place (fresh-snow depth from the full road-network outlook; labelled surrogate fallback if unavailable)."},
     {"method": "POST", "path": "/v1/stress", "legacy": "/stress", "audience": "research", "kind": "stress",
      "body": "{storm_params?, band?, n?, method?, seed?, model?, thresholds?, states?, fragility_lever?, matrix?}",
      "summary": "Bulk stress test: ensemble, Wilson intervals, Sobol, PRCC, GEV, reliability, fragility, matrix."},
@@ -104,12 +137,12 @@ ENDPOINTS: list[dict] = [
      "query": "model?", "summary": "Alias of /v1/surrogate for symmetry with the evaluation module."},
     {"method": "POST", "path": "/v1/scenarios", "legacy": None, "audience": "research", "kind": "scenario",
      "body": "{name?, storm_params, band?, n?, seed?, model?}",
-     "summary": "Run and record a reproducible scenario (canonical id, inputs, seed, outlook + stress summary)."},
+     "summary": "Run and record a reproducible scenario (canonical, self-describing id, inputs, seed, full-network outlook + stress summary, explicit persistence status)."},
     {"method": "GET", "path": "/v1/scenarios", "legacy": None, "audience": "research", "kind": "scenario",
      "summary": "List recorded scenarios held by this instance."},
     {"method": "GET", "path": "/v1/scenarios/{scenario_id}", "legacy": None, "audience": "research", "kind": "scenario",
-     "summary": "Re-run / fetch a recorded scenario by id."},
+     "summary": "Fetch a recorded scenario: durable store if configured, else this instance's memory, else rebuilt from the canonical spec encoded in the id (labelled recomputed_from_id)."},
     {"method": "POST", "path": "/v1/scenarios/compare", "legacy": None, "audience": "research", "kind": "scenario",
      "body": "{a: {storm_params, ...}, b: {storm_params, ...}}",
-     "summary": "Compare two storms from the single engine: deltas on every outlook head."},
+     "summary": "Compare two storms from the single engine: deltas on every valley-outlook head (full road-network run)."},
 ]

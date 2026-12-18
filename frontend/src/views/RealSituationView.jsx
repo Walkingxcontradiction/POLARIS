@@ -549,6 +549,12 @@ export default function RealSituationView({ onOpenLab, grid }) {
   const outlook = data.outlook || null;
   const pred = outlook?.prediction || null;
   const model = outlook?.model || {};
+  const outlookFallback = outlook?.fallback || {};
+  const outlookIsFallback = outlook?.method === "surrogate_fallback" || outlookFallback.used === true;
+  const outlookCmp = outlook?.comparison?.network_minus_surrogate || null;
+  const outlookSurro = outlook?.surrogate?.prediction || null;
+  const nSett = pred?.n_settlements != null ? pred.n_settlements : 52;
+  const nFac = pred?.n_facilities != null ? pred.n_facilities : null;
   const joinLabels = (arr) => arr.map((c) => c.label).join(", ");
   const factorPct = open.length ? Math.round(Number(open[0].factor) * 100) : null;
   const refElev = Math.round(Number(f.reference_elevation_m) || 2650);
@@ -952,10 +958,10 @@ export default function RealSituationView({ onOpenLab, grid }) {
       </section>
 
       {/* ---------------- valley outlook ---------------- */}
-      <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
+      <section className="sheet px-4 py-5 sm:px-7 sm:py-6" data-twin-outlook data-outlook-method={outlook?.method || ""}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <p className="kicker">Valley-wide · AI surrogate on the unmodified forecast</p>
+            <p className="kicker">Valley-wide · full road-network run on the unmodified forecast</p>
             <h3 className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink">
               The valley, forecast as issued
             </h3>
@@ -968,17 +974,35 @@ export default function RealSituationView({ onOpenLab, grid }) {
             Open Snow Lab →
           </button>
         </div>
-        <p className="mt-2 max-w-[82ch] text-[12px] leading-relaxed text-ink-soft">
+        <p className="mt-2 max-w-[84ch] text-[12px] leading-relaxed text-ink-soft">
           <span className="mr-1.5 inline-block border border-glacier bg-glacier-soft px-1.5 py-0.5 align-[1px] font-mono text-[8px] font-semibold uppercase tracking-[0.12em] text-glacier-dark">
-            AI
+            {outlookIsFallback ? "Fallback" : "Road network"}
           </span>
-          This block is the AI: the fitted {model.family || "gradient boosting"} surrogate with all five
-          levers at their defaults — the same numbers Snow Lab opens on — estimating across the 132
-          mapped settlements. The outlook model is boosted trees — a neural network (MLP) was trained
-          on the same runs, scored lower, and is shown for comparison in Snow Lab. It is not a weather
-          forecast. The place cards and the map above come from the road graph directly, not from the
-          AI.
+          {outlookIsFallback ? (
+            <>
+              The full road-network run was unavailable for this request, so these numbers are the
+              fitted {model.family || "gradient boosting"} surrogate emulator&apos;s estimate, shown
+              and labelled as a fallback. It is not a weather forecast and not live road status.
+            </>
+          ) : (
+            <>
+              This block is not AI: it is the full road-network run with all five levers at their
+              defaults — the same numbers Snow Lab opens on. The cached forecast is downscaled, fresh
+              snow is computed, then Dijkstra runs from every mapped clinic and hospital over the
+              drivable road graph to all {nSett} mapped settlements{nFac ? ` (${nFac} facilities)` : ""}.
+              A fitted {model.family || "gradient boosting"} surrogate emulator
+              ({model.n_samples ?? "—"} full-network training runs, mean held-out R²{" "}
+              {num(model.mean_heldout_r2, 3)}) is reported beside it as a comparison only; a neural
+              network (MLP) was trained on the same runs, scored lower, and is shown for comparison
+              in Snow Lab. Not a weather forecast and not a live road-closure report.
+            </>
+          )}
         </p>
+        {outlookIsFallback && outlookFallback.label && (
+          <p className="mt-3 border-l-2 border-ochre bg-paper-dark/60 px-3 py-2 text-[11.5px] leading-snug text-ink-soft" data-outlook-fallback>
+            {outlookFallback.label}
+          </p>
+        )}
         {pred ? (
           <>
             <div className="mt-4 grid gap-2 border-t border-ink/15 pt-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -987,27 +1011,38 @@ export default function RealSituationView({ onOpenLab, grid }) {
                 label="Fresh snow, heaviest 24 h"
                 value={num(pred.loading_snow_cm, 1)}
                 unit="cm"
-                sub={`R² ${num(model.mean_heldout_r2, 3)} · ${model.n_samples ?? "—"} runs`}
+                sub={outlookIsFallback ? "surrogate fallback estimate" : `full road-network run${nSett ? ` · ${nSett} settlements` : ""}`}
               />
               <ValleyCard label="Snow at the valley floor" value={num(pred.valley_snow_cm, 1)} unit="cm" sub="period total" />
               <ValleyCard label="Rain at the valley floor" value={num(pred.valley_rain_mm, 1)} unit="mm" sub="period total" />
-              <ValleyCard label="Median journey to care" value={num(pred.median_effective_min, 1)} unit="min" sub="across 132 settlements" />
+              <ValleyCard label="Median journey to care" value={num(pred.median_effective_min, 1)} unit="min" sub={`across ${nSett} settlements`} />
               <ValleyCard label="Slowest tenth, journey to care" value={num(pred.p90_effective_min, 1)} unit="min" sub="90th percentile" />
               <ValleyCard
                 label="Settlements losing vehicle access"
                 value={pred.n_losing_access != null ? String(Math.round(Number(pred.n_losing_access))) : "—"}
-                unit="of 132"
+                unit={`of ${nSett}`}
                 sub="rounded to whole settlements"
               />
             </div>
+            {outlookSurro && !outlookIsFallback && (
+              <p className="mt-3 border-l-2 border-ink/25 pl-3 font-mono text-[9px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute" data-surrogate-compare>
+                Surrogate emulator at the same levers, comparison only:{" "}
+                <span className="text-ink-soft">{num(outlookSurro.loading_snow_cm, 1)} cm</span> fresh snow ·{" "}
+                <span className="text-ink-soft">{num(outlookSurro.n_losing_access, 1)}</span> of {nSett} losing access
+                {outlookCmp?.n_losing_access != null
+                  ? ` · differs from the road-network run by ${Number(outlookCmp.n_losing_access) > 0 ? "+" : ""}${num(outlookCmp.n_losing_access, 1)} settlements`
+                  : ""}
+                . It drives the live model panel in Snow Lab and the stress bench in KangriLAB, not the numbers above.
+              </p>
+            )}
             {data.note && (
               <p className="mt-3 text-[10.5px] leading-relaxed text-ink-mute">{data.note}</p>
             )}
           </>
         ) : (
           <p className="mt-3 border-l-2 border-ochre bg-paper-dark/60 px-3 py-2 text-[11.5px] leading-snug text-ink-soft">
-            No surrogate model artifact is loaded on the backend, so the valley-wide outlook is
-            unavailable.
+            The valley-wide outlook is unavailable: neither the road-network reference data nor the
+            surrogate model artifact is loaded on the backend.
           </p>
         )}
       </section>
@@ -1051,9 +1086,11 @@ export default function RealSituationView({ onOpenLab, grid }) {
           </div>
         </div>
         <p className="mt-4 border-t border-ink/15 pt-3 text-[11.5px] leading-relaxed text-ink-soft">
-          <strong className="font-semibold text-ink">Where the AI appears on this tab:</strong> in the
-          valley-wide outlook below only. The forecast, the snow depth, the road classes, the map and
-          every place or clicked-point response time are computed without it.
+          <strong className="font-semibold text-ink">Where the AI appears on this tab:</strong> nowhere in
+          the primary numbers. The valley-wide outlook is the full road-network run; the fitted surrogate
+          emulator appears only as a labelled comparison line beneath it (and as a labelled fallback if
+          that run is unavailable). The forecast, the snow depth, the road classes, the map and every
+          place or clicked-point response time are computed on the road graph without AI.
         </p>
         <p className="mt-3 border-t border-ink/10 pt-3 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-mute/80">
           Forecast data: {f.provider || "Open-Meteo"} · snapshot fingerprint {f.fingerprint || "—"}

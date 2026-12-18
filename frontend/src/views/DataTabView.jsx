@@ -826,8 +826,8 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
       {/* ---------------- storm lab levers ---------------- */}
       <Section
         kicker="Snow Lab · storm lever specifications"
-        title="The five levers fed to the AI surrogate"
-        note="Parameter ranges, defaults and the scaler (mean, scale) applied before the gradient-boosting surrogate. Defaults are the forecast as issued."
+        title="The five levers fed to the road network and the surrogate emulator"
+        note="Parameter ranges, defaults and the scaler (mean, scale) applied before the gradient-boosting surrogate. The same levers modify the forecast for the full road-network outlook. Defaults are the forecast as issued."
         right={<RawLink path="/v1/meta" />}
       >
         {specList.length > 0 ? (
@@ -868,7 +868,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
 
       {/* ---------------- surrogate structure ---------------- */}
       <Section
-        kicker="AI surrogate · structure"
+        kicker="Surrogate emulator — structure"
         title="What the fitted model is made of"
         note={
           surrogate?.available
@@ -958,14 +958,12 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
                   </tr>
                 </thead>
                 <tbody>
-                  {surrogate.heads.map((h) => {
-                    const dead = h.key === "n_over_4h";
+                  {surrogate.heads.filter((h) => h.key !== "n_over_4h").map((h) => {
                     const b = Array.isArray(h.bounds) ? h.bounds : bounds[h.key];
                     return (
                       <tr key={h.key} className="border-b border-ink/10 last:border-b-0">
                         <th scope="row" className="py-2 pr-4 text-[11.5px] font-medium text-ink">
                           {TARGET_LABELS[h.key] || h.key}
-                          {dead && <span className="mt-0.5 block font-mono text-[9px] font-normal text-ink-mute">Zero in every training run — not shown in Snow Lab</span>}
                         </th>
                         <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{h.n_trees}</td>
                         <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{Number(h.leaves).toLocaleString("en-GB")}</td>

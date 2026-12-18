@@ -1034,7 +1034,7 @@ function Overview({
             <p className="mt-3 rounded-md border border-amber-300/20 border-l-2 border-l-amber-300/70 bg-white/[0.03] px-2.5 py-2 text-[11px] leading-snug text-ink-soft" data-snow-origin>
               <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-[#f5c46a]">
                 {snowOrigin === "lab"
-                  ? "Set in Snow Lab · AI surrogate prediction"
+                  ? "Set in Snow Lab · storm depth"
                   : snowOrigin === "shared"
                     ? "From a shared link · KangriLAB or Snow Lab"
                     : "Real forecast snow · current hour"}
@@ -1042,8 +1042,9 @@ function Overview({
               <br />
               {snowOrigin === "lab" ? (
                 <>
-                  Snow Lab (04) sent the AI surrogate&apos;s predicted fresh snow to this map. Send the
-                  real forecast snow back, or try another storm, in Snow Lab.
+                  Snow Lab (04) sent this storm&apos;s fresh-snow depth from the full road-network
+                  outlook to this map. Send the real forecast snow back, or try another storm, in
+                  Snow Lab.
                 </>
               ) : snowOrigin === "shared" ? (
                 <>
@@ -1169,15 +1170,16 @@ function Overview({
           <section className="sheet pointer-events-auto p-3.5" data-ai-role>
             <p className="kicker text-glacier-dark">Where the AI is — and isn&apos;t</p>
             <h2 className="mt-1 font-display text-[17px] font-semibold leading-tight tracking-[-0.01em] text-white">
-              Snow Lab is the only place the AI runs
+              The road graph routes you; the surrogate only compares
             </h2>
             <p className="mt-1.5 text-[11.5px] leading-snug text-ink-soft">
-              This map runs on the real forecast snow and the road graph — no AI. Forecast (03) is
-              the cached Open-Meteo forecast, shown as issued.
+              This map runs on the real forecast snow and the road graph — no AI. Snow Lab&apos;s
+              valley outlook is the full road-network run too. Forecast (03) is the cached Open-Meteo
+              forecast, shown as issued.
             </p>
             <details className="group mt-2">
               <summary className="cursor-pointer list-none font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#8ea2bd] transition hover:text-white">
-                What the AI does in Snow Lab <span className="text-ink-mute" aria-hidden="true">▸</span>
+                What the two layers do in Snow Lab <span className="text-ink-mute" aria-hidden="true">▸</span>
               </summary>
             <ul className="mt-2 flex flex-col gap-2">
               <li className="flex items-start gap-2">
@@ -1186,9 +1188,11 @@ function Overview({
                 </span>
                 <span className="text-[11.5px] leading-snug text-ink-soft">
                   <strong className="font-semibold text-ink">Snow Lab (04)</strong> — five storm levers go
-                  in; fresh snow and a valley-wide outlook come out. A gradient-boosting surrogate fitted
-                  to full KangriNAV road-network runs — not a weather forecast. A neural network was trained
-                  on the same runs, scored lower, and is shown for comparison in Snow Lab.
+                  in; the full road-network run gives fresh snow and the valley-wide outlook, and a
+                  gradient-boosting surrogate emulator fitted to those runs is reported beside it as a
+                  comparison (and as a labelled fallback if the network run is unavailable). The
+                  surrogate is the only AI; a neural network was trained on the same runs, scored lower,
+                  and is shown for comparison in Snow Lab. Neither forecasts weather.
                 </span>
               </li>
               <li className="flex items-start gap-2">
@@ -1550,8 +1554,8 @@ export default function App() {
   }, []);
 
   // Snow Lab -> Overview: the only way the lying snow on the Overview map can
-  // change. "lab" sends the AI surrogate's predicted fresh snow; "forecast"
-  // sends the real forecast snow for the current hour back.
+  // change. "lab" sends the storm's fresh-snow depth from the valley outlook;
+  // "forecast" sends the real forecast snow for the current hour back.
   const applyFromLab = useCallback(
     (cm, mode = "lab") => {
       if (mode === "forecast") {

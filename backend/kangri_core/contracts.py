@@ -13,6 +13,7 @@ same way.
 from __future__ import annotations
 
 import datetime as dt
+import uuid
 from typing import Any
 
 from . import CORE_VERSION, SCHEMA_ID, SCHEMA_VERSION
@@ -51,17 +52,23 @@ ASSUMPTIONS: dict[str, list[str]] = {
         "Copernicus DEM downsampled for the overlay; elevation is terrain, not snow.",
     ],
     "outlook": [
-        "Surrogate of full KangriNAV road-network runs for the cached forecast; not a weather forecast.",
-        "Predictions are clipped to the range seen in training; the constant output head is never reported.",
+        "Valley-wide outlook from the full road-network model: forecast physics at the lever settings, then multi-source Dijkstra from mapped health facilities over the drivable graph to mapped settlements.",
+        "The fitted surrogate (boosted trees, 131 training runs) is reported beside it as an emulator comparison and is the labelled fallback if the road-network run is unavailable.",
+        "Not a weather forecast, not observed road conditions, and ETAs are free-flow simulation.",
     ],
     "simulate": [
-        "Lying-snow depth is the user's what-if unless omitted, in which case the surrogate's fresh-snow prediction is used.",
+        "Lying-snow depth is the user's what-if unless omitted, in which case fresh snow from the full road-network valley outlook is used (surrogate fallback only if labelled so).",
         "ETAs are free-flow simulation; road delay is modelled, not live traffic.",
         "Chains and off-road access are hypothetical scenario levers; off-road uses OSM tracks only.",
         "Hospital ranking is a simulation only, not medical advice; police posts are excluded.",
     ],
     "surrogate": [
-        "Boosted trees are the selected outlook model; the neural network (MLP) is a real second candidate, never the outlook model.",
+        "Boosted trees are the selected surrogate; the neural network (MLP) is a real second candidate on the same 131 runs, never the surrogate.",
+        "The surrogate is an emulator of full road-network runs: /v1/outlook reports the full road-network run as primary and the surrogate as a comparison.",
+    ],
+    "validation": [
+        "Cross-validation scores measure the surrogate's fidelity to the full road-network model over its 131-run design box; they are not forecast skill and not validation against observations.",
+        "No independent Gulmarg observation series is bundled; the report says so explicitly and lists what would close the gap.",
     ],
     "stress": [
         "All statistics are computed over the fitted surrogate's design box around the supplied storm settings.",
@@ -72,7 +79,8 @@ ASSUMPTIONS: dict[str, list[str]] = {
         "A scenario record stores the exact lever inputs and seed; the same record reproduces the same outputs.",
     ],
     "impact": [
-        "Geographical outcomes are point simulations at the storm's predicted fresh snow, not per-place forecasts.",
+        "Geographical outcomes are point simulations at the storm's fresh snow from the full road-network valley outlook, not per-place forecasts.",
+        "A labelled surrogate fallback is reported if the road-network run is unavailable.",
     ],
 }
 
@@ -103,12 +111,15 @@ class Provenance:
         assumptions: list[str] | None = None,
         uncertainty: dict[str, Any] | None = None,
         cached: bool = False,
+        mode: str | None = None,
+        inputs_key: str | None = None,
         extra: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """The ``contract`` block attached to one result."""
         cov = dict(self.coverage)
         if coverage:
             cov.update(coverage)
+        now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
         block: dict[str, Any] = {
             "schema": SCHEMA_ID,
             "schema_version": SCHEMA_VERSION,
@@ -117,7 +128,7 @@ class Provenance:
             "kind": kind,
             "source": source,
             "source_label": SOURCES.get(source, source),
-            "generated_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+            "generated_at_utc": now,
             "artifact_generated_at_utc": self.artifact_generated_at_utc,
             "coverage": cov,
             "assumptions": assumptions if assumptions is not None else ASSUMPTIONS.get(kind, []),
@@ -126,6 +137,19 @@ class Provenance:
             # re-stamps this field in KangriCore._for_audience.
             "audience": "research",
             "cached": bool(cached),
+            # Explicit execution metadata: whether this response was computed for
+            # this request, served from a cache, and under which mode.
+            "execution": {
+                "execution_id": uuid.uuid4().hex,
+                "status": "ok",
+                "mode": mode or kind,
+                "computed": True,
+                "cached": bool(cached),
+                "model_version": self.model_version,
+                "inputs_key": inputs_key,
+                "computed_at_utc": now,
+                "elapsed_ms": None,
+            },
         }
         if self.forecast:
             block["forecast"] = {
@@ -181,8 +205,13 @@ def contract_catalog() -> dict[str, Any]:
                 "uncertainty": "model uncertainty where available (candidate spread, held-out scores)",
                 "audience": "citizen | research — which surface produced this payload (research-only endpoints are gated)",
                 "hypothetical": "on citizen simulation results: true when the request changed the forecast conditions (what-if depth or chains), false for the forecast as issued",
-                "basis": "on citizen simulation results: forecast_as_issued | forecast_depth | surrogate_fresh_snow | user_what_if",
+                "basis": "on citizen simulation results: forecast_as_issued | forecast_depth | road_network_fresh_snow | surrogate_fresh_snow | user_what_if",
                 "cached": "true when served from the core's response cache",
+                "execution": (
+                    "explicit execution metadata: execution_id, status, mode, computed (true when computed "
+                    "for the request, false on a cache hit or stored-record read), cached, model_version, "
+                    "inputs_key (hash of the canonical request), computed_at_utc, elapsed_ms"
+                ),
                 "forecast": "provenance of the cached forecast snapshot used",
                 "model": "selected family, candidates and held-out fit facts",
             },

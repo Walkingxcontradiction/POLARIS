@@ -8,11 +8,14 @@ import { fmtLever } from "./ui.js";
  * Draws what the backend actually loaded (GET /surrogate) and its live state
  * at the current lever settings (POST /surrogate/trace). Two real fitted models
  * were trained on the same 131 KangriNAV runs:
- *  - gradient-boosted trees: the selected model (mean held-out R² 0.881). The
- *    panel shows the five standardised lever inputs, one head per target of
- *    boosted trees with each tree's leaf value at this setting.
+ *  - gradient-boosted trees: the selected surrogate emulator (mean held-out
+ *    R² 0.881). It is reported beside the full road-network outlook as a
+ *    comparison and drives the trace/curves/stress bench — the outlook itself
+ *    is the road-network run. The panel shows the five standardised lever
+ *    inputs, one head per target of boosted trees with each tree's leaf value
+ *    at this setting.
  *  - a neural network (MLP, 5 → 64 → 32 → 8): scored 0.792 on the same
- *    held-out runs, so it is not the model the outlook uses, but it is real,
+ *    held-out runs, so it is not the selected surrogate, but it is real,
  *    kept in the artifact, and can be run live here: every weight it learned,
  *    each neuron's activation and its own lever response curves.
  * A switch picks which candidate is drawn; the copy never claims the selected
@@ -26,9 +29,9 @@ const HEAD_META = {
   valley_rain_mm: { label: "Rain at the valley floor", short: "Valley rain", unit: "mm", digits: 1 },
   median_effective_min: { label: "Median journey to care", short: "Median journey", unit: "min", digits: 1 },
   p90_effective_min: { label: "Slowest tenth, journey to care", short: "Slowest tenth", unit: "min", digits: 1 },
-  n_over_2h: { label: "Settlements over 2 h from care", short: "Over 2 h", unit: "of 132", digits: 0 },
-  n_losing_access: { label: "Settlements losing vehicle access", short: "Losing access", unit: "of 132", digits: 0 },
-  n_over_4h: { label: "Settlements over 4 h from care", short: "Over 4 h", unit: "of 132", digits: 0 },
+  n_over_2h: { label: "Settlements over 2 h from care", short: "Over 2 h", unit: "of 52", digits: 0 },
+  n_losing_access: { label: "Settlements losing vehicle access", short: "Losing access", unit: "of 52", digits: 0 },
+  n_over_4h: { label: "Settlements over 4 h from care", short: "Over 4 h", unit: "of 52", digits: 0 },
 };
 /** Zero in every training run; kept out of the view, as everywhere else on the dashboard. */
 const HIDDEN_HEADS = new Set(["n_over_4h"]);
@@ -1012,7 +1015,7 @@ function PanelShell({ title, children, controls }) {
     <section className="sheet px-4 py-5 sm:px-7 sm:py-6" aria-labelledby="model-view-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="kicker text-signal">Inside the AI · live view of the fitted surrogate</p>
+          <p className="kicker text-signal">Inside the surrogate · live view of the fitted emulator</p>
           <h3
             id="model-view-title"
             className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink"
@@ -1200,7 +1203,7 @@ export default function SurrogatePanel({ active, paramKey }) {
 
   return (
     <PanelShell
-      title={isMlp ? "The neural network, neuron by neuron" : "The model, node by node"}
+      title={isMlp ? "The neural network candidate, neuron by neuron" : "The surrogate emulator, node by node"}
       controls={switchRow}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -1215,24 +1218,28 @@ export default function SurrogatePanel({ active, paramKey }) {
               weights trained on the same {structure.n_samples} full KangriNAV runs as the boosted trees. It
               scored mean held-out R² {Number(structure.mean_heldout_r2).toFixed(3)} against{" "}
               {Number(otherCand?.mean_heldout_r2 ?? 0).toFixed(3)} for the boosted trees, so{" "}
-              <strong className="font-semibold text-ink">it is not the model the outlook uses</strong> —
-              that stays the boosted trees. It is kept here so you can see what the neural network predicts
-              for the same levers. Every line below is a fitted weight; circle and square opacity is each
-              neuron&apos;s activation right now.
+              <strong className="font-semibold text-ink">it is not the selected surrogate</strong> —
+              that stays the boosted trees (and the valley outlook itself is the full road-network run).
+              It is kept here so you can see what the neural network predicts for the same levers. Every
+              line below is a fitted weight; circle and square opacity is each neuron&apos;s activation
+              right now.
             </>
           ) : (
             <>
-              What the backend actually loaded, drawn from the artifact rather than a sketch. The model the
-              outlook uses is a <strong className="font-semibold text-ink">{structure.family}</strong>{" "}
+              What the backend actually loaded, drawn from the artifact rather than a sketch. The selected
+              surrogate emulator is a <strong className="font-semibold text-ink">{structure.family}</strong>{" "}
               ensemble — boosted trees, <strong className="font-semibold text-ink">not a neural network</strong>:
-              there are no hidden layers of neurons. Five levers are standardised, and each of the{" "}
+              there are no hidden layers of neurons. The valley outlook itself is the full road-network
+              run, not this emulator; the emulator is reported beside it as a comparison and drives the
+              trace, curves and stress bench. Five levers are standardised, and each of the{" "}
               {totals.heads} target heads adds the leaf values of its {heads[0]?.n_trees ?? 300} boosted
               trees to a baseline.{" "}
               {otherCand && (
                 <>
                   A neural network was also fitted to the same {structure.n_samples} runs and scored mean
                   held-out R² {Number(otherCand.mean_heldout_r2).toFixed(3)} against{" "}
-                  {Number(structure.mean_heldout_r2).toFixed(3)} here, so the outlook keeps the trees. Switch
+                  {Number(structure.mean_heldout_r2).toFixed(3)} here, so the boosted trees stay the selected
+                  surrogate. Switch
                   to <strong className="font-semibold text-ink">Neural network · MLP</strong> above to see
                   it.{" "}
                 </>
@@ -1358,8 +1365,9 @@ export default function SurrogatePanel({ active, paramKey }) {
                   solid block. Trained on {structure.n_samples} full KangriNAV runs
                   {trainedLabel(structure.trained_at_utc) ? ` (artifact trained ${trainedLabel(structure.trained_at_utc)})` : ""}
                   , mean held-out R² {Number(structure.mean_heldout_r2).toFixed(3)} — lower than the boosted
-                  trees, so it is shown for comparison and the outlook does not use it. Output values are
-                  clipped to the range seen in training.
+                  trees, so it is shown for comparison and is not the selected surrogate (nor the valley
+                  outlook, which is the full road-network run). Output values are clipped to the range
+                  seen in training.
                 </p>
               </>
             ) : (

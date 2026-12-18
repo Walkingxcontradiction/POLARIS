@@ -22,7 +22,8 @@ GET  /v1/geo/terrain       point terrain (elevation, slope, snowline comparison)
 GET  /v1/hubs              mapped health facilities and police posts
 GET  /v1/surrogate         fitted surrogate structure (trees or MLP weights)
 GET  /v1/model             model evaluation: candidate race, held-out scores
-POST /v1/outlook           valley-wide outlook from the fitted surrogate
+GET  /v1/validation        cross-validation vs baselines, error distribution, uncertainty taxonomy
+POST /v1/outlook           valley-wide outlook from the full road-network run (+ surrogate comparison)
 POST /v1/outlook/trace     live internals + one-lever response curves
 POST /v1/simulate          one point scenario on the road network
 POST /v1/impact/places     designed storm impacts on every reference place
@@ -313,7 +314,7 @@ def root() -> dict[str, Any]:
                  "/situation", "/terrain-grid", "/surrogate", "/surrogate/trace", "/stress",
                  "/v1/health", "/v1/contracts", "/v1/meta", "/v1/forecast", "/v1/situation",
                  "/v1/terrain-grid", "/v1/geo/terrain", "/v1/hubs", "/v1/surrogate", "/v1/model",
-                 "/v1/outlook", "/v1/outlook/trace", "/v1/simulate", "/v1/impact/places",
+                 "/v1/validation", "/v1/outlook", "/v1/outlook/trace", "/v1/simulate", "/v1/impact/places",
                  "/v1/stress", "/v1/scenarios", "/v1/scenarios/compare"]
     return {
         "name": f"{CORE_NAME} — winter emergency intelligence API",
@@ -415,12 +416,23 @@ def model_card(_: str = Depends(research_only)) -> dict[str, Any]:
     return _core().model_card()
 
 
+@app.get("/v1/validation")
+def validation(_: str = Depends(research_only)) -> dict[str, Any]:
+    """Validation report: 5-fold CV vs baselines, error distribution, uncertainty taxonomy.
+
+    Built at build time from the 131-run design table (see backend/build_validation.py);
+    the execution block reports mode=validation_report_baked. Observational validation
+    is explicitly not claimed.
+    """
+    return _core().validation()
+
+
 # ------------------------------------------------------------- model endpoints
 
 @app.post("/outlook")
 @app.post("/v1/outlook")
 def outlook(req: OutlookRequest | None = None, _: str = Depends(research_only)) -> dict[str, Any]:
-    """Valley-wide outlook from the fitted surrogate (research surface: accepts hypothetical storms)."""
+    """Valley-wide outlook from the full road-network run; surrogate beside it as comparison."""
     return _core().outlook(_storm(req), model=req.model if req else None)
 
 

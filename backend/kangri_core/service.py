@@ -8,8 +8,11 @@ same way, from the same code path.
 from __future__ import annotations
 
 import copy
+import datetime as dt
 import hashlib
+import json
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -70,13 +73,25 @@ class KangriCore:
         }
         area = getattr(engine, "area", {}) or {}
         graph = (getattr(engine, "meta", {}) or {}).get("graph") or {}
+        # The mapped settlements the valley outlook routes over (52 in the
+        # bundled Gulmarg OSM bundle), not the road-graph node count.
+        ref_path = self.artifacts_dir / "settlements.json"
+        ref = None
+        try:
+            if ref_path.exists():
+                ref = json.loads(ref_path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            ref = None
+        self._reference = ref
         coverage = {
             "area": area.get("name"),
             "admin": area.get("admin"),
             "bbox_lng_lat": area.get("bbox"),
             "reference_elevation_m": area.get("reference_elevation_m"),
-            "mapped_settlements": graph.get("core_nodes"),
+            "mapped_settlements": len(ref.get("settlements") or []) if ref else None,
+            "mapped_health_facilities": len(ref.get("health_facilities") or []) if ref else None,
             "mapped_nodes": len(getattr(engine, "node_coords", []) or []) or graph.get("nodes"),
+            "mapped_road_edges": graph.get("drivable_edges"),
         }
         self.provenance = Provenance(
             model_version=self.artifact_facts.get("model_version", "unknown"),
@@ -114,20 +129,66 @@ class KangriCore:
             out["error"] = str(exc)
         return out
 
-    # ---- cache helper ---------------------------------------------------------
-    def _cached(self, kind: str, key_parts: Any, build: Any) -> dict[str, Any]:
+    # ---- cache + execution metadata ---------------------------------------------
+    def _cached(self, kind: str, key_parts: Any, build: Any, *, mode: str | None = None) -> dict[str, Any]:
+        """Serve a deterministic result with explicit execution metadata.
+
+        On a miss the build runs now: ``execution.computed = True`` and the
+        elapsed time is recorded. On a hit the cached payload is returned with
+        ``execution.computed = False, cached = True`` and a new served time, so a
+        client can always tell actual recomputation from a cache hit.
+        """
         key = f"{kind}:{canonical_key(key_parts)}"
         hit, val = self.cache.get(key)
         if hit and isinstance(val, dict):
-            out = copy.copy(val)
+            out = copy.deepcopy(val)
             c = dict(out.get("contract") or {})
             c["cached"] = True
+            ex = dict(c.get("execution") or {})
+            ex.update({
+                "cached": True,
+                "computed": False,
+                "status": "cached",
+                "served_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+            })
+            if mode:
+                ex["mode"] = mode
+            c["execution"] = ex
             out["contract"] = c
             return out
+        t0 = time.perf_counter()
         val = build()
+        elapsed = round((time.perf_counter() - t0) * 1000.0, 1)
         if isinstance(val, dict) and "contract" in val:
+            c = dict(val["contract"])
+            ex = dict(c.get("execution") or {})
+            ex.setdefault("execution_id", uuid.uuid4().hex)
+            ex.update({
+                "computed": True,
+                "cached": False,
+                "status": "ok",
+                "inputs_key": hashlib.sha256(key.encode("utf-8")).hexdigest()[:12],
+                "elapsed_ms": elapsed,
+            })
+            if mode:
+                ex["mode"] = mode
+            c["execution"] = ex
+            val = {**val, "contract": c}
             self.cache.set(key, val)
         return val
+
+    @staticmethod
+    def _stamp_execution(payload: dict[str, Any], **updates: Any) -> dict[str, Any]:
+        """Patch the contract's execution block after a non-cached result."""
+        if not isinstance(payload, dict) or not isinstance(payload.get("contract"), dict):
+            return payload
+        c = dict(payload["contract"])
+        ex = dict(c.get("execution") or {})
+        ex.update(updates)
+        c["execution"] = ex
+        out = dict(payload)
+        out["contract"] = c
+        return out
 
     def _storm_key(self, params: dict[str, Any] | None, model: str | None) -> dict[str, Any]:
         if getattr(self.engine, "surrogate", None) is None:
@@ -159,7 +220,7 @@ class KangriCore:
         def build() -> dict[str, Any]:
             f = self.weather.forecast()
             sl = f.get("snowline_m")
-            return self.provenance.attach(f, "forecast", source="forecast", coverage={
+            return self.provenance.attach(f, "forecast", source="forecast", mode="forecast_snapshot", coverage={
                 "forecast_snowline_m": sl, "snowline_basis": f.get("snowline_basis"),
                 "next_24h_snowfall_cm": f.get("next_24h_snowfall_cm"),
                 "next_48h_snowfall_cm": f.get("next_48h_snowfall_cm"),
@@ -237,6 +298,21 @@ class KangriCore:
     def situation(self, audience: str = RESEARCH) -> dict[str, Any]:
         def build() -> dict[str, Any]:
             payload = _prune_hidden(self.impact.situation())
+            if payload.get("available") is not False:
+                # Valley-wide outlook from the full road-network run for the
+                # unmodified forecast (surrogate kept as a labelled comparison).
+                try:
+                    outlook = _prune_hidden(self.snow.outlook(None))
+                except Exception as exc:  # noqa: BLE001 - point sims still stand if the outlook fails
+                    outlook = {"available": False, "reason": f"Valley outlook failed: {type(exc).__name__}"}
+                payload["outlook"] = outlook
+                payload["note"] = (
+                    "The forecast as issued, with every Snow Lab lever at its default. Lying snow is "
+                    "the cached forecast's snow depth at Gulmarg town; routes and ETAs come from the "
+                    "road graph at that depth. The valley-wide figures come from the full road-network "
+                    "model for the same unmodified forecast, with the surrogate shown beside it as an "
+                    "emulator comparison."
+                )
             unc = self.snow.uncertainty(None) if getattr(self.engine, "surrogate", None) else None
             uncertainty = None
             if unc:
@@ -244,24 +320,57 @@ class KangriCore:
                     "type": unc["type"], "label": unc["label"],
                     "spread": unc["spread"], "surrogate_heldout_r2": unc["surrogate_heldout_r2"],
                 }
-            return self.provenance.attach(payload, "situation", source="simulation", uncertainty=uncertainty)
+            mode = "road_network_valley"
+            if payload.get("outlook", {}).get("method") == "surrogate_fallback":
+                mode = "surrogate_fallback_valley"
+            return self.provenance.attach(
+                payload, "situation", source="simulation", uncertainty=uncertainty,
+                mode=mode, coverage={"outlook_method": (payload.get("outlook") or {}).get("method")},
+            )
         full = self._cached("situation", [], build)
         return self._for_audience(full, audience, hypothetical=False, basis="forecast_as_issued")
 
     # ---- snow model: outlook / trace / stress ---------------------------------
-    def outlook(self, storm_params: dict[str, Any] | None = None, model: str | None = None) -> dict[str, Any]:
-        if getattr(self.engine, "surrogate", None) is None:
-            return self.provenance.attach({"available": False, "reason": "No surrogate model artifact is loaded."}, "outlook", source="simulation")
-        key = self._storm_key(storm_params, model)
+    def outlook(
+        self,
+        storm_params: dict[str, Any] | None = None,
+        model: str | None = None,
+        has_chains: bool = False,
+    ) -> dict[str, Any]:
+        key = {**self._storm_key(storm_params, model), "chains": bool(has_chains)}
 
         def build() -> dict[str, Any]:
-            out = _prune_hidden(self.snow.predict(storm_params or None, model=model))
-            unc = self.snow.uncertainty(storm_params or None)
-            payload = {"available": True, **out}
-            return self.provenance.attach(payload, "outlook", source="simulation", uncertainty={
-                "type": unc.get("type"), "label": unc.get("label"),
-                "spread": unc.get("spread"), "surrogate_heldout_r2": unc.get("surrogate_heldout_r2"),
-            })
+            out = _prune_hidden(self.snow.outlook(storm_params or None, model=model, has_chains=has_chains))
+            if out.get("available") is False:
+                return self.provenance.attach(
+                    out, "outlook", source="simulation", mode="unavailable",
+                    coverage={"outlook_method": "unavailable"},
+                )
+            unc = self.snow.uncertainty(storm_params or None) if getattr(self.engine, "surrogate", None) else {}
+            comparison = out.get("comparison") or {}
+            uncertainty = {
+                "type": unc.get("type") or "road_network_and_model_form",
+                "label": (
+                    "Primary prediction is the full road-network run; the surrogate comparison and the "
+                    "boosted-tree vs neural-network spread are model-form diagnostics, not a weather "
+                    "confidence interval."
+                ),
+                "spread": unc.get("spread"),
+                "surrogate_heldout_r2": unc.get("surrogate_heldout_r2"),
+                "network_minus_surrogate": comparison.get("network_minus_surrogate"),
+                "candidate_mean_heldout_r2": {
+                    c.get("name"): c.get("mean_heldout_r2") for c in (out.get("candidates") or [])
+                },
+            }
+            mode = "road_network_valley" if out.get("method") == "road_network" else "surrogate_fallback_valley"
+            return self.provenance.attach(
+                out, "outlook", source="simulation", uncertainty=uncertainty, mode=mode,
+                coverage={
+                    "outlook_method": out.get("method"),
+                    "fallback_used": bool((out.get("fallback") or {}).get("used")),
+                    "n_settlements": (out.get("prediction") or {}).get("n_settlements"),
+                },
+            )
         return self._cached("outlook", key, build)
 
     def trace(self, storm_params: dict[str, Any] | None = None, model: str | None = None) -> dict[str, Any]:
@@ -271,7 +380,7 @@ class KangriCore:
 
         def build() -> dict[str, Any]:
             out = _prune_hidden(self.snow.trace(storm_params or None, model=model))
-            return self.provenance.attach({"available": True, **out}, "surrogate", source="model_internals")
+            return self.provenance.attach({"available": True, **out}, "surrogate", source="model_internals", mode="surrogate_trace")
         return self._cached("trace", key, build)
 
     def stress(
@@ -314,22 +423,62 @@ class KangriCore:
                 "gev_bootstrap": (out.get("gev") or {}).get("bootstrap"),
                 "surrogate_heldout_r2": out.get("model", {}).get("mean_heldout_r2"),
             }
-            return self.provenance.attach({"available": True, **out}, "stress", source="model_fit", uncertainty=uncertainty)
+            return self.provenance.attach(
+                {"available": True, **out}, "stress", source="model_fit", uncertainty=uncertainty,
+                mode="surrogate_stress_recomputed",
+            )
         return self._cached("stress", key, build)
 
     def model_card(self) -> dict[str, Any]:
         def build() -> dict[str, Any]:
             payload = _prune_hidden(self.evaluation.model_card())
-            return self.provenance.attach(payload, "model", source="model_fit")
+            return self.provenance.attach(payload, "model", source="model_fit", mode="model_card")
         return self._cached("model", [], build)
 
     def structure(self, model: str | None = None) -> dict[str, Any]:
         def build() -> dict[str, Any]:
             payload = _prune_hidden(self.evaluation.structure(model=model))
-            if isinstance(payload, dict) and "available" in payload and payload["available"] is False:
-                return self.provenance.attach(payload, "surrogate", source="model_fit")
-            return self.provenance.attach(payload, "surrogate", source="model_fit")
+            return self.provenance.attach(payload, "surrogate", source="model_fit", mode="surrogate_structure")
         return self._cached("structure", {"model": model or "default"}, build)
+
+    # ---- validation report ---------------------------------------------------
+    def validation(self) -> dict[str, Any]:
+        """Cross-validation / baseline / uncertainty report (baked artifact).
+
+        The report is built by ``backend/build_validation.py`` (5-fold CV over the
+        131 design runs, seed 7) and read here, so the endpoint is instant and
+        deterministic. It is not recomputed per request; the contract's execution
+        block says so.
+        """
+        def build() -> dict[str, Any]:
+            p = self.artifacts_dir / "validation_report.json"
+            if not p.exists():
+                return self.provenance.attach({
+                    "available": False,
+                    "reason": (
+                        "validation_report.json is not bundled with this backend; "
+                        "run backend/build_validation.py against the cached design table."
+                    ),
+                }, "validation", source="model_fit", mode="validation_report_missing")
+            report = _prune_hidden(json.loads(p.read_text(encoding="utf-8")))
+            report.setdefault("available", True)
+            head = report.get("headline") or {}
+            return self.provenance.attach(
+                report, "validation", source="model_fit", mode="validation_report_baked",
+                uncertainty={
+                    "type": "cross_validation",
+                    "label": (report.get("method") or {}).get("note"),
+                    "best_model": head.get("best_model"),
+                    "mean_mae_best": head.get("mean_mae_boosted"),
+                    "independent_observations": bool(head.get("independent_observations")),
+                },
+                coverage={
+                    "observational_validation": False,
+                    "n_rows": (report.get("dataset") or {}).get("n_rows"),
+                    "n_folds": (report.get("method") or {}).get("n_folds"),
+                },
+            )
+        return self._cached("validation", [], build, mode="validation_report_baked")
 
     # ---- impact: point simulation and reference places -------------------------
     def simulate(
@@ -350,25 +499,60 @@ class KangriCore:
         }
 
         def build() -> dict[str, Any]:
+            # Valley context always comes from the full road-network outlook for
+            # the levers (or the unmodified forecast); the surrogate is carried
+            # beside it as a labelled comparison.
+            outlook = _prune_hidden(self.snow.outlook(storm_params or None, has_chains=has_chains))
+            net_ok = outlook.get("method") == "road_network"
+            if snowfall_cm is None:
+                if outlook.get("available") is False:
+                    raise LookupError(outlook.get("reason") or "No fresh-snow outlook is available.")
+                depth = float(outlook["prediction"]["loading_snow_cm"])
+                depth_source = (
+                    "full road-network outlook fresh snow" if net_ok
+                    else "surrogate fallback fresh snow"
+                )
+            else:
+                depth = float(snowfall_cm)
+                depth_source = "user what-if depth in the request"
             out = self.impact.simulate(
-                lat=lat, lng=lng, snowfall_cm=snowfall_cm, has_chains=has_chains,
+                lat=lat, lng=lng, snowfall_cm=depth, has_chains=has_chains,
                 storm_params=storm_params or None, is_snowing=is_snowing,
             )
             out = _prune_hidden(out)
+            out["valley_context"] = outlook
+            out["depth_source"] = depth_source
             unc = None
             if snowfall_cm is None and getattr(self.engine, "surrogate", None):
                 u = self.snow.uncertainty(storm_params or None)
                 unc = {
-                    "type": "surrogate_fresh_snow",
-                    "label": "The default depth came from the surrogate's fresh-snow prediction; the spread between the boosted-tree and neural-network candidates is shown.",
+                    "type": "road_network_fresh_snow" if net_ok else "surrogate_fresh_snow",
+                    "label": (
+                        "Fresh snow is the full road-network valley outlook's heaviest-24 h load; "
+                        "the surrogate comparison and boosted-tree vs neural-network spread are "
+                        "model-form diagnostics, not a weather confidence interval."
+                        if net_ok else
+                        "Full road-network run unavailable: fresh snow is the surrogate's estimate; "
+                        "the candidate spread is model-form uncertainty, not a weather confidence interval."
+                    ),
                     "candidate_spread_loading_snow_cm": (u.get("spread") or {}).get("loading_snow_cm"),
                     "surrogate_heldout_r2": u.get("surrogate_heldout_r2"),
                 }
+            mode = (
+                ("road_network_point" if net_ok else "surrogate_fallback_point")
+                if snowfall_cm is None else "road_network_point_what_if_depth"
+            )
             return self.provenance.attach(out, "simulate", source="simulation", coverage={
                 "point": [round(float(lat), 5), round(float(lng), 5)],
-                "depth_source": "surrogate fresh-snow prediction" if snowfall_cm is None else "user what-if depth in the request",
-            }, uncertainty=unc)
-        full = self._cached("simulate", key, build)
+                "depth_source": depth_source,
+                "outlook_method": outlook.get("method"),
+            }, uncertainty=unc, mode=mode)
+        try:
+            full = self._cached("simulate", key, build)
+        except LookupError as exc:
+            return self.provenance.attach(
+                {"available": False, "reason": str(exc)}, "simulate", source="simulation", mode="unavailable",
+            )
         # Forecast as issued vs hypothetical what-if, judged against the cached
         # forecast's lying snow. The road graph is a simulation either way; the
         # flag tells a citizen whether they are looking at the forecast's own
@@ -376,13 +560,13 @@ class KangriCore:
         forecast_cm = self._forecast_lying_cm()
         what_if = bool(has_chains)
         if snowfall_cm is None:
-            basis = "surrogate_fresh_snow"
+            basis = "road_network_fresh_snow" if full.get("depth_source", "").startswith("full road-network") else "surrogate_fresh_snow"
         elif forecast_cm is not None and abs(float(snowfall_cm) - forecast_cm) <= 0.6 and not has_chains:
             basis = "forecast_depth"
         else:
             basis = "user_what_if"
             what_if = True
-        if basis == "surrogate_fresh_snow":
+        if basis in ("road_network_fresh_snow", "surrogate_fresh_snow"):
             what_if = False
         return self._for_audience(full, audience, hypothetical=what_if, basis=basis)
 
@@ -411,12 +595,25 @@ class KangriCore:
         def build() -> dict[str, Any]:
             out = _prune_hidden(self.impact.places(storm_params or None, lat=lat, lng=lng, has_chains=has_chains))
             if out.get("available") is False:
-                return self.provenance.attach(out, "impact", source="simulation")
-            unc = self.snow.uncertainty(storm_params or None)
-            return self.provenance.attach(out, "impact", source="simulation", uncertainty={
-                "type": unc.get("type"), "label": unc.get("label"), "spread": unc.get("spread"),
-                "surrogate_heldout_r2": unc.get("surrogate_heldout_r2"),
-            })
+                return self.provenance.attach(out, "impact", source="simulation", mode="unavailable")
+            unc = self.snow.uncertainty(storm_params or None) if getattr(self.engine, "surrogate", None) else {}
+            net_ok = out.get("method") == "road_network"
+            return self.provenance.attach(
+                out, "impact", source="simulation",
+                mode="road_network_impact_places" if net_ok else "surrogate_fallback_impact_places",
+                coverage={"depth_source": out.get("depth_source"), "fallback_used": bool((out.get("fallback") or {}).get("used"))},
+                uncertainty={
+                    "type": unc.get("type"),
+                    "label": (
+                        "Place routes use the road graph at the designed storm's full-network fresh snow; "
+                        "the surrogate comparison is model-form diagnostics, not a weather confidence interval."
+                        if net_ok else
+                        "Full road-network run unavailable: depth uses the labelled surrogate fallback."
+                    ),
+                    "spread": unc.get("spread"),
+                    "surrogate_heldout_r2": unc.get("surrogate_heldout_r2"),
+                },
+            )
         return self._cached("impact_places", key, build)
 
     # ---- scenario management -----------------------------------------------------
@@ -428,27 +625,46 @@ class KangriCore:
                 seed=int(body.get("seed") if body.get("seed") is not None else 7), model=body.get("model"),
             )
         except LookupError as exc:
-            return self.provenance.attach({"available": False, "reason": str(exc)}, "scenario", source="simulation")
-        payload = {"available": True, **rec}
+            return self.provenance.attach({"available": False, "reason": str(exc)}, "scenario", source="simulation", mode="scenario_record_failed")
+        payload = {"available": True, **rec, "persistence": rec.get("persistence")}
         unc = {
             "type": "sampling_and_model",
             "label": "Scenario outputs are deterministic given the spec; the stress ensemble carries its own sampling intervals.",
             "surrogate_heldout_r2": rec["outlook"]["model"].get("mean_heldout_r2"),
         }
-        return self.provenance.attach(payload, "scenario", source="simulation", uncertainty=unc)
+        out = self.provenance.attach(payload, "scenario", source="simulation", uncertainty=unc, mode="scenario_record")
+        return self._stamp_execution(out, inputs_key=rec["id"], computed=True, cached=False, status="ok")
 
     def scenario_get(self, scenario_id: str) -> dict[str, Any] | None:
         rec = self.scenarios.get(scenario_id)
         if rec is None:
             return None
-        return self.provenance.attach({"available": True, **rec}, "scenario", source="simulation")
+        persistence = rec.get("persistence") or self.scenarios.persistence()
+        recomputed = persistence.get("retrieval") == "recomputed_from_id"
+        out = self.provenance.attach(
+            {"available": True, **rec, "persistence": persistence}, "scenario", source="simulation",
+            mode="scenario_read",
+        )
+        return self._stamp_execution(
+            out, inputs_key=scenario_id, computed=bool(recomputed), cached=False,
+            status=str(persistence.get("retrieval") or "read"),
+            retrieval=persistence.get("retrieval"),
+        )
 
     def scenario_list(self) -> dict[str, Any]:
         rows = self.scenarios.list()
-        return self.provenance.attach({
-            "scenarios": rows,
-            "note": "Scenarios are held in this running instance only; post the same spec again to reproduce one.",
-        }, "scenario", source="simulation")
+        persistence = self.scenarios.persistence()
+        note = (
+            "Scenarios are stored in the configured durable key/value store and survive cold starts."
+            if persistence["durable"] else
+            "Scenarios listed here are held by this running instance. Records created in another instance "
+            "(or before a cold start) are not listed, but GET /v1/scenarios/{id} can rebuild one from the "
+            "canonical spec encoded in its id (labelled recomputed_from_id)."
+        )
+        out = self.provenance.attach({
+            "scenarios": rows, "persistence": persistence, "note": note,
+        }, "scenario", source="simulation", mode="scenario_list")
+        return self._stamp_execution(out, computed=True, cached=False, status="ok")
 
     def scenario_compare(self, a: dict[str, Any] | str, b: dict[str, Any] | str) -> dict[str, Any]:
         out = self.scenarios.compare(a, b)
@@ -460,7 +676,8 @@ class KangriCore:
                 "label": "Model-form spread is reported on each side's own outlook; see /v1/outlook for candidate disagreement.",
                 "surrogate_heldout_r2": unc.get("surrogate_heldout_r2"),
             }
-        return self.provenance.attach(out, "scenario", source="simulation", uncertainty=uncertainty)
+        out = self.provenance.attach(out, "scenario", source="simulation", uncertainty=uncertainty, mode="scenario_compare")
+        return self._stamp_execution(out, computed=True, cached=False, status="ok")
 
     # ---- convenience for the legacy `/surrogate` response -------------------------
     def surrogate_public(self, model: str | None = None) -> dict[str, Any]:

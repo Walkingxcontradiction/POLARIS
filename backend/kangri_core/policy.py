@@ -94,6 +94,7 @@ RESEARCH_ONLY_KEYS = frozenset({
     "features",
     "param_specs",
     "surrogate",
+    "comparison",
     "design_point",
     "band",
     "box",

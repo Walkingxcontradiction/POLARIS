@@ -479,25 +479,30 @@ export function DelayCard({ careRoute, delayModel, hubName }) {
 export function OutlookCard({ valley, forecastCm }) {
   const pred = valley?.prediction;
   const model = valley?.model || {};
+  const fallback = valley?.fallback || {};
+  const cmp = valley?.comparison?.network_minus_surrogate || null;
   if (!pred) return null;
   // n_over_4h is deliberately never shown: that head is a constant in the fitted model.
+  const nSett = pred.n_settlements != null ? pred.n_settlements : 52;
   const tiles = [
-    { l: "Fresh snow · heaviest 24 h", k: "loading_snow_cm", u: "cm", dec: 1 },
+    { l: "Fresh snow \u00b7 heaviest 24 h", k: "loading_snow_cm", u: "cm", dec: 1 },
     { l: "Snow at the valley floor", k: "valley_snow_cm", u: "cm", dec: 1 },
     { l: "Median journey to care", k: "median_effective_min", u: "min", dec: 1 },
     { l: "Slowest tenth", k: "p90_effective_min", u: "min", dec: 1 },
-    { l: "Over 2 h from care", k: "n_over_2h", u: "of 132", dec: 0 },
-    { l: "Losing vehicle access", k: "n_losing_access", u: "of 132", dec: 0 },
+    { l: "Over 2 h from care", k: "n_over_2h", u: `of ${nSett}`, dec: 0 },
+    { l: "Losing vehicle access", k: "n_losing_access", u: `of ${nSett}`, dec: 0 },
   ];
+  const r2 = model.mean_heldout_r2 != null ? Number(model.mean_heldout_r2).toFixed(3) : "\u2014";
+  const nRuns = model.n_samples ?? "\u2014";
   return (
-    <section className="sheet px-4 pb-4 pt-4" data-outlook-card>
+    <section className="sheet px-4 pb-4 pt-4" data-outlook-card data-outlook-method={valley?.method || ""}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="kicker text-signal">The whole valley</p>
-          <h2 className="mt-1 font-display text-[19px] font-semibold leading-tight tracking-[-0.01em] text-white">KangriNAV outlook · forecast as issued</h2>
+          <h2 className="mt-1 font-display text-[19px] font-semibold leading-tight tracking-[-0.01em] text-white">KangriNAV outlook \u00b7 forecast as issued</h2>
         </div>
         <a href={LAB_URL} className="btn shrink-0 border-[#c4b5fd]/50 px-3 text-[#e4dcff] hover:border-[#c4b5fd] hover:bg-violet hover:text-[#12082b]" data-lab-link>
-          KangriLAB ↗
+          KangriLAB \u2197
         </a>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
@@ -511,13 +516,29 @@ export function OutlookCard({ valley, forecastCm }) {
           </div>
         ))}
       </div>
+      {fallback.used && (
+        <p className="mt-2.5 rounded-[8px] border border-[#fbbf24]/45 bg-[#fbbf24]/[0.07] px-3 py-2 text-[10.5px] leading-relaxed text-[#fde9b8]" data-outlook-fallback>
+          {fallback.label || "Surrogate estimate: the full road-network run was unavailable for this request."}
+        </p>
+      )}
       <p className="mt-2.5 text-[10.5px] leading-relaxed text-ink-mute">
-        From the Storm Lab surrogate ({model.family || "gradient boosting"}, held-out R²{" "}
-        {model.mean_heldout_r2 != null ? Number(model.mean_heldout_r2).toFixed(3) : "—"}), fitted to {model.n_samples ?? "—"} full
-        road-network runs at the cached forecast depth ({forecastCm != null ? `${Math.round(forecastCm)} cm` : "—"}). It is a
-        separate AI layer from the road model that routes you. Push the storm harder in{" "}
+        {fallback.used ? (
+          <>Surrogate estimate: the full road-network run was unavailable for this request.</>
+        ) : (
+          <>
+            Full road-network run: the cached forecast ({forecastCm != null ? `${Math.round(forecastCm)} cm` : "\u2014"} lying snow at
+            Gulmarg town) moved by the Storm Lab levers, then Dijkstra from every mapped clinic and hospital over the drivable road graph
+            to all {nSett} mapped settlements. A fixed graph calculation, not AI \u2014 and not a weather forecast or live road status.
+          </>
+        )}{" "}
+        The fitted surrogate emulator ({model.family || "gradient boosting"}, {nRuns} training runs, held-out R\u00b2 {r2}) is
+        reported beside it as a comparison
+        {cmp && cmp.n_losing_access != null
+          ? ` (at these levers it differs from the network run by ${fmtVal(Math.abs(cmp.n_losing_access), 1)} settlements losing access)`
+          : ""}
+        . Push the storm harder in{" "}
         <a href={LAB_URL} className="underline decoration-white/30 underline-offset-2 hover:text-white">KangriLAB</a> to see where
-        the valley breaks — then open that storm here with a link.
+        the valley breaks \u2014 then open that storm here with a link.
       </p>
     </section>
   );
@@ -534,26 +555,29 @@ function fmtVal(v, dec = 1) {
 export function AiCard({ result, chainsOn }) {
   const model = result?.valley_context?.model || {};
   const rc = result?.care_choice || {};
+  const r2 = model.mean_heldout_r2 != null ? Number(model.mean_heldout_r2).toFixed(3) : "\u2014";
   return (
     <section className="sheet px-4 pb-4 pt-4" data-ai-role>
       <p className="kicker text-[#8fd8ff]">What is doing the work</p>
-      <h2 className="mt-1 font-display text-[19px] font-semibold leading-tight tracking-[-0.01em] text-white">Two AI layers, one shared model</h2>
+      <h2 className="mt-1 font-display text-[19px] font-semibold leading-tight tracking-[-0.01em] text-white">One road-network model, one fitted emulator</h2>
       <div className="mt-3 flex flex-col gap-2.5 text-[11.5px] leading-relaxed text-ink-soft">
         <div className="rounded-[9px] border border-white/10 bg-white/[0.03] px-3 py-2.5">
-          <p className="font-mono text-[8px] font-semibold uppercase tracking-[0.12em] text-[#9ed9ff]">1 · Road model — routes you</p>
+          <p className="font-mono text-[8px] font-semibold uppercase tracking-[0.12em] text-[#9ed9ff]">1 \u00b7 Road-network model \u2014 routes you and the valley outlook</p>
           <p className="mt-1">
-            Dijkstra on the mapped OpenStreetMap road graph with this snow depth's speed factors and closure thresholds, then every
-            mapped clinic and hospital is scored. Not AI: a fixed graph calculation, so the same pin and depth always give the same
-            answer. Delays are modelled, not live traffic.
+            Dijkstra on the mapped OpenStreetMap road graph with this snow depth&apos;s speed factors and closure thresholds, then every
+            mapped clinic and hospital is scored. The same graph run, across all mapped settlements, produces the valley outlook above.
+            Not AI: a fixed graph calculation, so the same pin, depth and levers always give the same answer. ETAs are free-flow
+            simulation and delays are modelled, not live traffic.
           </p>
         </div>
         <div className="rounded-[9px] border border-white/10 bg-white/[0.03] px-3 py-2.5">
-          <p className="font-mono text-[8px] font-semibold uppercase tracking-[0.12em] text-[#c4b5fd]">2 · Storm Lab surrogate — answers valley-wide</p>
+          <p className="font-mono text-[8px] font-semibold uppercase tracking-[0.12em] text-[#c4b5fd]">2 \u00b7 Fitted surrogate \u2014 emulator, stress bench and comparison</p>
           <p className="mt-1">
-            Gradient-boosted trees ({model.family || "gradient boosting"}, {model.n_samples ?? "—"} runs, held-out R²{" "}
-            {model.mean_heldout_r2 != null ? Number(model.mean_heldout_r2).toFixed(3) : "—"}) that stand in for full road-network runs
-            when you design a storm. A neural-network candidate was trained too and lost the bake-off; it is never the outlook model.
-            The surrogate never routes you.
+            Gradient-boosted trees ({model.family || "gradient boosting"}, {model.n_samples ?? "\u2014"} full road-network training runs,
+            held-out R\u00b2 {r2}) that emulate the road-network model in milliseconds. It is reported beside the valley outlook as a
+            comparison, and it powers KangriLAB&apos;s stress bench and response curves. If a full road-network run is unavailable, its
+            estimate is shown and labelled as a fallback. A neural-network candidate was trained too and lost the bake-off; it is never
+            the outlook model. The surrogate never routes you.
           </p>
         </div>
         <p className="text-[10.5px] text-ink-mute">
@@ -563,14 +587,14 @@ export function AiCard({ result, chainsOn }) {
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <a href={LAB_URL} className="btn flex-1 border-[#c4b5fd]/50 text-[#e4dcff] hover:border-[#c4b5fd] hover:bg-violet hover:text-[#12082b]">
-          Open KangriLAB ↗
+          Open KangriLAB \u2197
         </a>
         <a href={TWIN_URL} className="btn flex-1 border-glacier/50 text-[#9ed9ff] hover:border-glacier hover:bg-glacier hover:text-[#04121e]">
-          Digital twin ↗
+          Digital twin \u2197
         </a>
       </div>
       <p className="mt-2.5 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
-        KangriNAV phone app · KangriLAB · KangriNAV digital twin — three front doors, one API, one model at kangrinav-api.vercel.app
+        KangriNAV phone app \u00b7 KangriLAB \u00b7 KangriNAV digital twin \u2014 three front doors, one API, one model at kangrinav-api.vercel.app
       </p>
     </section>
   );

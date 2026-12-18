@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from engine import SITUATION_PLACES
+from .network_model import valley_run
 
 
 def _care_name(res: dict[str, Any]) -> str | None:
@@ -62,15 +63,32 @@ class ImpactService:
     ) -> dict[str, Any]:
         """Geographical impact of a designed storm on each reference place.
 
-        The storm's fresh snow is read from the snow model (selected candidate)
-        and used as the lying-snow depth for every place, so the result is the
-        road graph's answer to "the storm the lab just designed", not a
-        per-place forecast.
+        The storm's fresh snow is read from the full road-network valley
+        outlook and used as the lying-snow depth for every place, so the result
+        is the road graph's answer to "the storm the lab just designed", not a
+        per-place forecast. If the network run is unavailable the surrogate's
+        fresh-snow estimate is used and labelled as a fallback.
         """
+        net = valley_run(self.engine, storm_params or None, has_chains=has_chains)
         surro = self.engine.surrogate_predict(storm_params or None)
-        if surro is None:
-            return {"available": False, "reason": "No surrogate model artifact is loaded."}
-        pred = surro["prediction"]
+        net_ok = bool(net.get("available"))
+        if net_ok:
+            pred = net["prediction"]
+            depth_source = "full road-network outlook"
+            fallback = {"used": False, "reason": None}
+        elif surro is not None:
+            pred = surro["prediction"]
+            depth_source = "surrogate_fallback"
+            fallback = {
+                "used": True,
+                "reason": net.get("reason"),
+                "label": (
+                    "Full road-network run unavailable for this request; fresh snow is the fitted "
+                    "surrogate's estimate."
+                ),
+            }
+        else:
+            return {"available": False, "reason": net.get("reason") or "No surrogate model artifact is loaded."}
         depth_cm = round(max(0.0, float(pred.get("loading_snow_cm", 0.0))), 1)
         snowing = depth_cm > 0.0
         points: list[dict[str, Any]] = [dict(p) for p in SITUATION_PLACES]
@@ -108,13 +126,21 @@ class ImpactService:
         return {
             "available": True,
             "depth_cm": depth_cm,
+            "depth_source": depth_source,
+            "method": "road_network" if net_ok else "surrogate_fallback",
+            "fallback": fallback,
             "is_snowing": snowing,
             "has_chains": bool(has_chains),
-            "storm_params": surro.get("params"),
-            "surrogate_prediction": pred,
+            "storm_params": (surro or {}).get("params"),
+            "valley_prediction": pred,
+            "surrogate_prediction": surro["prediction"] if surro is not None else None,
             "places": out_places,
             "note": (
-                "Each place is a point simulation on the road graph at the storm's predicted fresh snow "
-                "as lying snow, chains off unless set. It is not a per-place forecast."
+                "Each place is a point simulation on the road graph at the designed storm's fresh snow "
+                "from the full road-network valley outlook, used as lying snow, chains off unless set. "
+                "It is not a per-place forecast."
+                if net_ok else
+                "Full road-network outlook unavailable: each place is a point simulation at the "
+                "surrogate's fresh-snow estimate, labelled as a fallback. Not a per-place forecast."
             ),
         }

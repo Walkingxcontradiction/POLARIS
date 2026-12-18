@@ -11,11 +11,12 @@ const NAV_POINT = { lat: 34.049, lng: 74.3921, label: "Gulmarg Market" };
 const SWEEP_LEVER = "precip_multiplier";
 const SWEEP_POINTS = 13;
 /**
- * Thresholds the sweep looks for. 40 of 132 mapped settlements lose vehicle
- * access: the surrogate's training bounds cap that head at 52 of 132, so
- * "half the valley" (66) can never be reached by the fitted model.
+ * Thresholds the sweep looks for. The full road-network run covers 52 mapped
+ * settlements, so the access break is half the mapped valley (26 of 52). The
+ * sweep calls /v1/outlook and gets the full road-network number at each
+ * precipitation setting.
  */
-const ACCESS_LIMIT = 40;
+const ACCESS_LIMIT = 26;
 const SLOW_LIMIT_MIN = 120;
 
 /**
@@ -28,14 +29,14 @@ const TARGETS = {
   valley_rain_mm: { label: "Rain at the valley floor", short: "Valley rain", unit: "mm", dec: 1, color: "#34d399" },
   median_effective_min: { label: "Median journey to care", short: "Median to care", unit: "min", dec: 1, color: "#fbbf24" },
   p90_effective_min: { label: "Slowest tenth, journey to care", short: "Slowest 10%", unit: "min", dec: 1, color: "#fb923c" },
-  n_over_2h: { label: "Settlements over 2 h from care", short: "Over 2 h", unit: "of 132", dec: 0, color: "#f43f5e" },
-  n_losing_access: { label: "Settlements losing vehicle access", short: "Losing access", unit: "of 132", dec: 0, color: "#f0563a" },
+  n_over_2h: { label: "Settlements over 2 h from care", short: "Over 2 h", unit: "of 52", dec: 0, color: "#f43f5e" },
+  n_losing_access: { label: "Settlements losing vehicle access", short: "Losing access", unit: "of 52", dec: 0, color: "#f0563a" },
 };
 const SHOWN = Object.keys(TARGETS);
 const TILES = SHOWN.filter((k) => k !== "loading_snow_cm");
 
 const SWEEP_METRICS = [
-  { key: "n_losing_access", label: "Settlements losing access", unit: "of 132", threshold: ACCESS_LIMIT, thresholdLabel: `break point · ${ACCESS_LIMIT} of 132` },
+  { key: "n_losing_access", label: "Settlements losing access", unit: "of 52", threshold: ACCESS_LIMIT, thresholdLabel: `break point · ${ACCESS_LIMIT} of 52` },
   { key: "p90_effective_min", label: "Slowest tenth · journey to care", unit: "min", threshold: SLOW_LIMIT_MIN, thresholdLabel: `2 h line` },
   { key: "loading_snow_cm", label: "Fresh snow · heaviest 24 h", unit: "cm", threshold: null },
 ];
@@ -364,6 +365,46 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lab, paramKey]);
 
+  // ---- valley outlook: the full road-network run is the headline (primary) ---
+  // The surrogate trace above stays for the model race, curves and candidate
+  // spread; /v1/outlook returns the full road-network run with the surrogate
+  // beside it as a labelled comparison.
+  const [outlook, setOutlook] = useState(null);
+  const [outlookState, setOutlookState] = useState({ loading: false, error: null });
+  const [baseOutlook, setBaseOutlook] = useState(null);
+  useEffect(() => {
+    if (!lab) return undefined;
+    const ctrl = new AbortController();
+    postJson("/v1/outlook", { storm_params: {} }, ctrl.signal)
+      .then((data) => {
+        if (data && data.available !== false) setBaseOutlook(data);
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [lab]);
+  useEffect(() => {
+    if (!lab) return undefined;
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setOutlookState({ loading: true, error: null });
+      try {
+        const data = await postJson("/v1/outlook", { storm_params: { ...activeRef.current } }, ctrl.signal);
+        if (!data || data.available === false) throw new Error(data?.reason || "Road-network outlook is not available");
+        setOutlook(data);
+        setOutlookState({ loading: false, error: null });
+      } catch (e) {
+        if (e.name === "AbortError") return;
+        setOutlookState({ loading: false, error: e.message || "Outlook request failed" });
+      }
+    }, 200);
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
+    // paramKey captures every lever value.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lab, paramKey]);
+
   // ---- breaking-point sweep: push precipitation across its whole range ------
   const sweepDeps = features.filter((k) => k !== SWEEP_LEVER).map((k) => active[k]).join("|");
   const [sweep, setSweep] = useState({ loading: false, error: null, points: null });
@@ -377,16 +418,24 @@ export default function App() {
         Math.round((Number(spec.min) + ((Number(spec.max) - Number(spec.min)) * i) / (SWEEP_POINTS - 1)) * 100) / 100
       );
       try {
-        const points = await Promise.all(
+        // 13 live full road-network runs (one per precipitation point). A
+        // single failed point does not blank the chart; fewer than 5 do.
+        const settled = await Promise.allSettled(
           xs.map(async (x) => {
             const r = await postJson("/v1/outlook", { storm_params: { ...activeRef.current, [SWEEP_LEVER]: x } }, ctrl.signal);
             if (!r || r.available === false) throw new Error(r?.reason || "Model is not loaded");
             return { x, ...r.prediction };
           })
         );
+        if (ctrl.signal.aborted) return;
+        const points = settled.filter((s) => s.status === "fulfilled").map((s) => s.value);
+        if (points.length < 5) {
+          const firstErr = settled.find((s) => s.status === "rejected")?.reason;
+          throw new Error(firstErr?.message || "Sweep failed");
+        }
         setSweep({ loading: false, error: null, points });
       } catch (e) {
-        if (e.name === "AbortError") return;
+        if (e.name === "AbortError" || ctrl.signal.aborted) return;
         setSweep({ loading: false, error: e.message || "Sweep failed", points: null });
       }
     }, 450);
@@ -439,6 +488,12 @@ export default function App() {
   const mlpPred = mlp ? candPreds[mlp.name] : null;
   const curves = trace?.curves || {};
   const model = trace?.model || lab.surrogate || {};
+  // Headline = full road-network run; trace stays the surrogate diagnostics.
+  const outlookPred = outlook?.prediction || null;
+  const basePred = baseOutlook?.prediction || null;
+  const heroPred = outlookPred || pred;
+  const outlookCmp = outlook?.comparison?.network_minus_surrogate || null;
+  const outlookSurro = outlook?.surrogate?.prediction || null;
 
   const sweepSpec = specs[SWEEP_LEVER];
   const sweepPoints = sweep.points;
@@ -453,7 +508,7 @@ export default function App() {
   const headBreakKind = headBreak && accessBreak && headBreak === accessBreak ? "access" : headBreak ? "slow" : null;
 
   // Link into the citizen app: opens KangriNAV with this predicted lying snow.
-  const shareCm = pred ? Math.max(0, Math.min(100, Math.round(Number(pred.loading_snow_cm)))) : null;
+  const shareCm = heroPred ? Math.max(0, Math.min(100, Math.round(Number(heroPred.loading_snow_cm)))) : null;
   const navLink = `${NAV_URL}/?lat=${NAV_POINT.lat}&lng=${NAV_POINT.lng}&cm=${shareCm ?? ""}`;
   const copyNavLink = async () => {
     try {
@@ -478,20 +533,22 @@ export default function App() {
             <div>
               <p className="flex items-center gap-1.5 font-mono text-[8.5px] font-medium uppercase tracking-[0.18em] text-[#c4b5fd]">
                 <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-violet shadow-[0_0_8px_rgba(167,139,250,0.9)]" aria-hidden="true" />
-                AI prediction · fresh snow in the heaviest 24 h
+                Live full road-network run · fresh snow in the heaviest 24 h
               </p>
               <div className="mt-2 flex items-end gap-2.5">
                 <span className="hero-num font-display text-[72px] font-semibold leading-[0.82] tracking-[-0.035em] sm:text-[86px]">
-                  {pred ? fmtVal("loading_snow_cm", pred.loading_snow_cm) : "…"}
+                  {heroPred ? fmtVal("loading_snow_cm", heroPred.loading_snow_cm) : "…"}
                 </span>
                 <span className="mb-2 font-mono text-[12px] font-medium uppercase tracking-[0.2em] text-ink-mute">cm</span>
               </div>
             </div>
             <div className="text-right">
               <p className="font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.12em] text-ink-soft">
-                {model.family || lab.surrogate?.family} · {model.n_samples ?? lab.surrogate?.n_samples} runs
+                full road-network run{outlookPred?.n_settlements != null ? ` · ${outlookPred.n_settlements} settlements` : ""}
+                {outlookPred?.n_facilities != null ? ` · ${outlookPred.n_facilities} facilities` : ""}
                 <br />
-                mean held-out R² {model.mean_heldout_r2 != null ? Number(model.mean_heldout_r2).toFixed(3) : "—"}
+                surrogate emulator: {model.family || lab.surrogate?.family} · {model.n_samples ?? lab.surrogate?.n_samples} runs ·
+                held-out R² {model.mean_heldout_r2 != null ? Number(model.mean_heldout_r2).toFixed(3) : "—"}
               </p>
               <span className={`mt-2 inline-block rounded-full border px-2 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-[0.14em] ${isBaseline ? "border-moss/50 text-moss" : "border-glacier/60 text-[#9ed9ff]"}`}>
                 {isBaseline ? "Forecast as issued" : "Storm modified"}
@@ -499,17 +556,44 @@ export default function App() {
             </div>
           </div>
           <p className="relative mt-3 max-w-[52ch] text-[11.5px] leading-relaxed text-ink-soft">
-            One fitted model behind both apps. It reads the cached forecast at Gulmarg town and the
-            lever settings below, and answers in milliseconds. It is a surrogate of full KangriNAV
-            road-network runs — not a weather forecast. Design one storm here, then push it through
-            the research stress-test bench below: thousands of scenarios, sensitivity, tail fits,
-            reliability and fragility, the way a forecasting desk stress-tests a warning system.
+            One shared engine behind both apps. The headline figures come from the full road-network model:
+            the cached forecast at Gulmarg town moved by the levers below, then Dijkstra from every mapped
+            clinic and hospital over the drivable road graph to all 52 mapped settlements. A gradient-boosted
+            emulator (fitted to 131 full-network runs) is reported beside it as a comparison and drives the
+            live trace, response curves and stress bench. Not a weather forecast. Design one storm here, then
+            push it through the research stress-test bench below: thousands of scenarios, sensitivity, tail
+            fits, reliability and fragility, the way a forecasting desk stress-tests a warning system.
           </p>
           <div className="relative mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {TILES.map((k) => (
-              <Tile key={k} k={k} value={pred?.[k]} baseline={baseline?.[k]} />
+              <Tile key={k} k={k} value={heroPred?.[k]} baseline={basePred?.[k] ?? baseline?.[k]} />
             ))}
           </div>
+          {outlookState.loading && (
+            <p className="relative mt-3 font-mono text-[8.5px] uppercase tracking-[0.12em] text-glacier" data-outlook-running>
+              Running the full road network…
+            </p>
+          )}
+          {outlookState.error && !outlookPred && (
+            <p className="relative mt-3 text-[11px] text-[#ffb3a3]">
+              Road-network outlook did not return: {outlookState.error}. Showing the surrogate trace instead.
+            </p>
+          )}
+          {outlook?.fallback?.used && (
+            <p className="relative mt-3 rounded-[8px] border border-[#fbbf24]/45 bg-[#fbbf24]/[0.07] px-3 py-2 text-[10.5px] leading-relaxed text-[#fde9b8]" data-outlook-fallback>
+              {outlook.fallback.label}
+            </p>
+          )}
+          {outlookSurro && !outlook?.fallback?.used && (
+            <p className="relative mt-3 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.1em] text-ink-mute" data-surrogate-compare>
+              surrogate emulator at the same levers: {fmtVal("loading_snow_cm", outlookSurro.loading_snow_cm)} cm fresh snow ·{" "}
+              {fmtVal("n_losing_access", outlookSurro.n_losing_access)} of 52 losing access — comparison only; it drives the
+              trace, curves and stress bench below
+              {outlookCmp?.n_losing_access != null
+                ? ` (differs from the road-network run by ${Number(outlookCmp.n_losing_access) > 0 ? "+" : ""}${Number(outlookCmp.n_losing_access).toFixed(1)} settlements)`
+                : ""}
+            </p>
+          )}
         </section>
 
         <section className="sheet px-5 pb-5 pt-5 sm:px-6">
@@ -556,17 +640,17 @@ export default function App() {
             </h2>
           </div>
           <span className="rounded-full border border-white/15 px-2.5 py-1 font-mono text-[8px] font-medium uppercase tracking-[0.12em] text-ink-soft">
-            {SWEEP_POINTS} live model calls along precipitation
+            {SWEEP_POINTS} live full road-network runs along precipitation
           </span>
         </div>
         <p className="mt-2 max-w-[82ch] text-[12px] leading-relaxed text-ink-soft">
           The precipitation lever is swept from {fmtLever(SWEEP_LEVER, sweepSpec.min)} to{" "}
           {fmtLever(SWEEP_LEVER, sweepSpec.max)} with your other levers held where they are. Each point is a real
-          call to the same model — nothing is extrapolated by hand. Breaking point = first time{" "}
-          {ACCESS_LIMIT} of the {`132`} mapped settlements lose vehicle access (about 30 %; the fitted model
-          never predicts past 52, so half the valley is not reachable by this surrogate), or the slowest
-          tenth of journeys passes 2 hours. For the full stress test — many levers moving at once, with
-          probabilities attached — see the research bench below.
+          call to the same engine — the full road-network run, not the emulator — and only the crossing between two
+          points is interpolated. Breaking point = first time half the mapped valley ({ACCESS_LIMIT} of the 52
+          mapped settlements) loses vehicle access, or the slowest tenth of journeys passes 2 hours. For the full
+          stress test — many levers moving at once, with probabilities attached — see the research bench below
+          (that bench samples the fitted surrogate).
         </p>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-center">
@@ -596,7 +680,7 @@ export default function App() {
                 </div>
                 <dl className="mt-4 grid gap-2 sm:grid-cols-2">
                   <div className="rounded-[9px] border border-white/10 bg-white/[0.035] px-3 py-2.5">
-                    <dt className="font-mono text-[8px] uppercase tracking-[0.14em] text-ink-mute">Access breaks · {ACCESS_LIMIT} of 132 lose vehicles</dt>
+                    <dt className="font-mono text-[8px] uppercase tracking-[0.14em] text-ink-mute">Access breaks · {ACCESS_LIMIT} of 52 lose vehicles</dt>
                     <dd className="mt-1 font-display text-[22px] font-semibold text-ink">
                       {accessBreak ? `${accessBreak.already ? "≤ " : ""}×${accessBreak.x.toFixed(2)}` : "not in range"}
                     </dd>
@@ -678,9 +762,9 @@ export default function App() {
             Two candidates, same levers
           </h2>
           <p className="mt-2 text-[11.5px] leading-relaxed text-ink-soft">
-            Both were fitted on the same {lab.surrogate?.n_samples ?? "—"} full road-network runs. The outlook
-            keeps the boosted trees because they scored higher on held-out runs; the neural network is kept
-            as a live comparison, never as the outlook model.
+            Both were fitted on the same {lab.surrogate?.n_samples ?? "—"} full road-network runs. The boosted trees
+            stay as the selected surrogate because they scored higher on held-out runs — the valley outlook above is
+            the full road-network run itself. The neural network is kept as a live comparison, never as the surrogate.
           </p>
           <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
             {[boosted, mlp].filter(Boolean).map((c) => {
@@ -698,7 +782,7 @@ export default function App() {
                       {isTrees ? "Boosted trees" : "Neural network · MLP"}
                     </p>
                     <span className={`rounded-full border px-1.5 py-0.5 font-mono text-[7.5px] font-semibold uppercase tracking-[0.1em] ${c.selected ? "border-glacier/60 text-[#9ed9ff]" : "border-white/15 text-ink-mute"}`}>
-                      {c.selected ? "outlook model" : "comparison"}
+                      {c.selected ? "selected surrogate" : "comparison"}
                     </span>
                   </div>
                   <p className="mt-2 font-display text-[16px] font-semibold leading-snug text-white">{c.name}</p>
@@ -715,7 +799,7 @@ export default function App() {
                     </div>
                     <div className="flex justify-between gap-2">
                       <dt className="text-ink-mute">losing vehicle access</dt>
-                      <dd>{p ? `${fmtVal("n_losing_access", p.n_losing_access)} of 132` : "—"}</dd>
+                      <dd>{p ? `${fmtVal("n_losing_access", p.n_losing_access)} of 52` : "—"}</dd>
                     </div>
                     <div className="flex justify-between gap-2">
                       <dt className="text-ink-mute">slowest tenth</dt>
@@ -736,7 +820,8 @@ export default function App() {
               <span className="text-white">
                 {Math.abs(Number(boostedPred.n_losing_access) - Number(mlpPred.n_losing_access)).toFixed(1)}
               </span>{" "}
-              settlements losing access. The gap is the model's honest uncertainty.
+              settlements losing access. The gap is model-form uncertainty (candidate disagreement), not a weather
+              confidence interval.
             </p>
           )}
         </section>
@@ -812,8 +897,9 @@ export default function App() {
             <p className="mt-2 text-[11.5px] leading-relaxed text-ink-soft">
               Opens KangriNAV at {NAV_POINT.label} with{" "}
               <strong className="font-semibold text-ink">{shareCm != null ? `${shareCm} cm` : "…"}</strong> of lying
-              snow — this prediction, from the same model — so the road graph can route the nearest care and
-              show the delay along the way. It is read as a shared-lab depth there, not the forecast.
+              snow — this storm&apos;s fresh-snow figure from the same full road-network run — so the road graph can
+              route the nearest care and show the delay along the way. It is read as a shared-lab depth there, not the
+              forecast.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -873,10 +959,10 @@ function Shell({ children, core }) {
       </header>
       <main className="relative z-10 mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 pb-10 pt-2 sm:px-6">{children}</main>
       <footer className="relative z-10 mx-auto w-full max-w-[1240px] px-4 pb-8 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.1em] text-[#5d6f89] sm:px-6">
-        Simulation only · surrogate of full KangriNAV road-network runs on the cached Open-Meteo forecast ·
-        stress-bench statistics are computed over the fitted surrogate&apos;s design box, not weather or climate
-        probabilities · cached forecast, not an observation · not operational advice · KangriLAB and KangriNAV
-        share one API (Kangri Core)
+        Simulation only · valley outlook from the full road-network run (surrogate shown beside it as a comparison)
+        on the cached Open-Meteo forecast · trace, curves and stress-bench statistics are computed on the fitted
+        surrogate over its design box, not weather or climate probabilities · cached forecast, not an observation ·
+        not operational advice · KangriLAB and KangriNAV share one API (Kangri Core)
         {core ? (
           <>
             <br />
