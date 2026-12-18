@@ -25,8 +25,10 @@ import datetime as dt
 import json
 import math
 import pickle
+import time
 from pathlib import Path
-from typing import Any
+from statistics import NormalDist
+from typing import Any, Callable
 
 import joblib
 import numpy as np
@@ -40,6 +42,163 @@ CHAINS_CLOSURE_MULTIPLIER = 1.5
 CHAINS_LOW_SPEED_FACTOR = 0.45
 #: Points on each one-lever response curve returned by ``surrogate_trace``.
 SURROGATE_CURVE_POINTS = 21
+#: Stress-test definitions for the KangriLAB research bench. The surrogate's
+#: training bounds cap "n_losing_access" at 52 of 132 settlements, so "half the
+#: valley" (66) can never be reached by the fitted model; the access-failure
+#: line is therefore 40 of 132 (about 30 %), which is attainable.
+STRESS_ACCESS_LIMIT = 40.0
+STRESS_SLOW_MIN = 120.0
+#: Default half-width ("band") of the stress box per lever, in native units.
+STRESS_BAND_DEFAULTS = {
+    "precip_multiplier": 0.35,
+    "temperature_offset_c": 2.0,
+    "humidity_offset_pct": 8.0,
+    "duration_multiplier": 0.2,
+    "orographic_gradient_pct_per_km": 10.0,
+}
+#: Targets with statistics returned by the stress bench (n_over_4h is excluded:
+#: it is a constant in the fitted model and never shown anywhere).
+STRESS_TARGETS = (
+    "loading_snow_cm", "valley_snow_cm", "valley_rain_mm",
+    "median_effective_min", "p90_effective_min", "n_over_2h", "n_losing_access",
+)
+#: Outputs that get variance-based sensitivity (Sobol) indices and a GEV fit.
+STRESS_SOBOL_OUTPUTS = ("loading_snow_cm", "median_effective_min", "p90_effective_min", "n_losing_access")
+STRESS_GEV_OUTPUTS = ("loading_snow_cm", "p90_effective_min")
+#: Exceedance thresholds reported for each target in the stress ensemble.
+STRESS_THRESHOLDS = {
+    "loading_snow_cm": [50.0, 75.0, 90.0, 100.0],
+    "valley_snow_cm": [50.0, 100.0, 150.0],
+    "valley_rain_mm": [25.0, 50.0, 100.0],
+    "median_effective_min": [30.0, 45.0],
+    "p90_effective_min": [60.0, 90.0, 120.0, 150.0],
+    "n_over_2h": [1.0, 3.0, 5.0],
+    "n_losing_access": [20.0, 30.0, 40.0, 45.0],
+}
+#: Default limit states for the reliability index and fragility curves.
+STRESS_STATES = (
+    {"id": "access", "label": "Access failure", "target": "n_losing_access",
+     "limit": STRESS_ACCESS_LIMIT, "unit": "of 132 settlements"},
+    {"id": "slow", "label": "Slowest tenth over 2 h", "target": "p90_effective_min",
+     "limit": STRESS_SLOW_MIN, "unit": "min"},
+    {"id": "loading", "label": "Extreme snow load", "target": "loading_snow_cm",
+     "limit": 90.0, "unit": "cm fresh snow"},
+)
+#: GEV return periods reported for the fitted tail model.
+STRESS_RETURN_PERIODS = (2, 5, 10, 20, 50, 100)
+#: Design box for the 2-D stress matrix when the client does not override it.
+STRESS_MATRIX_DEFAULTS = {"x": "precip_multiplier", "y": "temperature_offset_c", "nx": 9, "ny": 9, "inner": 48}
+
+
+def _unit_sample(rng: np.random.Generator, n: int, d: int, method: str = "lhs") -> np.ndarray:
+    """n x d sample of the unit hypercube: Latin hypercube (default), crude
+    Monte Carlo, or a scrambled Halton sequence."""
+    n = int(n)
+    if method == "halton":
+        try:
+            from scipy.stats import qmc
+
+            sampler = qmc.Halton(d=d, scramble=True, seed=int(rng.integers(0, 2**31 - 1)))
+            return np.clip(np.asarray(sampler.random(n), dtype=float), 0.0, 1.0)
+        except Exception:
+            method = "lhs"
+    if method == "mc":
+        return rng.random((n, d))
+    u = np.empty((n, d), dtype=float)
+    for j in range(d):
+        u[:, j] = (rng.permutation(n) + rng.random(n)) / n
+    return u
+
+
+def _first_crossing(xs: np.ndarray, ps: list[float], level: float) -> float | None:
+    """First x where a probability curve reaches `level`, linearly interpolated."""
+    if not ps:
+        return None
+    if ps[0] >= level:
+        return float(xs[0])
+    for i in range(1, len(ps)):
+        a, b = ps[i - 1], ps[i]
+        if a < level <= b:
+            t = (level - a) / (b - a or 1e-12)
+            return float(xs[i - 1] + t * (xs[i] - xs[i - 1]))
+    return None
+
+
+def _wilson_interval(k: int, n: int, z: float = 1.959963984540054) -> list[float]:
+    """95 % Wilson score interval for a binomial proportion k/n."""
+    if n <= 0:
+        return [0.0, 1.0]
+    p = k / n
+    den = 1.0 + z * z / n
+    centre = (p + z * z / (2.0 * n)) / den
+    half = z * math.sqrt(p * (1.0 - p) / n + z * z / (4.0 * n * n)) / den
+    return [max(0.0, centre - half), min(1.0, centre + half)]
+
+
+def _norm_ppf(p: float) -> float:
+    """Inverse standard normal CDF (stdlib, no SciPy stats import needed)."""
+    return NormalDist().inv_cdf(min(1.0 - 1e-12, max(1e-12, float(p))))
+
+
+def _gev_lmoments(x: np.ndarray) -> tuple[float, float, float] | None:
+    """GEV fit by probability-weighted-moment ratios (Hosking, Wallis & Wood 1985).
+
+    Returns (xi, mu, sigma) in the convention of ``scipy.stats.genextreme``:
+    F(x) = exp(-(1 + xi*(x-mu)/sigma)^(-1/xi)). L-moments are closed-form and
+    fast enough to bootstrap hundreds of times, unlike maximum likelihood on
+    the clipped, sometimes non-smooth ensemble the surrogate produces.
+    """
+    xs = np.sort(np.asarray(x, dtype=float))
+    n = xs.size
+    if n < 20 or not np.all(np.isfinite(xs)):
+        return None
+    i = np.arange(1, n + 1, dtype=float)
+    b0 = float(xs.mean())
+    b1 = float(np.dot(xs, i - 1.0)) / (n * (n - 1.0))
+    b2 = float(np.dot(xs, (i - 1.0) * (i - 2.0))) / (n * (n - 1.0) * (n - 2.0))
+    l2 = 2.0 * b1 - b0
+    l3 = 6.0 * b2 - 6.0 * b1 + b0
+    if not (l2 > 1e-12):
+        return None
+    t3 = l3 / l2
+
+    def tau3(k: float) -> float:
+        if abs(k) < 1e-9:
+            return 2.0 * math.log(3.0) / math.log(2.0) - 3.0
+        return 2.0 * (1.0 - 3.0 ** (-k)) / (1.0 - 2.0 ** (-k)) - 3.0
+
+    lo, hi = -0.9, 0.9  # Hosking's shape k = -xi; tau3 is decreasing in k
+    if t3 >= tau3(lo):
+        k = lo
+    elif t3 <= tau3(hi):
+        k = hi
+    else:
+        for _ in range(80):
+            mid = 0.5 * (lo + hi)
+            if tau3(mid) > t3:
+                lo = mid
+            else:
+                hi = mid
+        k = 0.5 * (lo + hi)
+    if abs(k) < 1e-6:
+        sigma = l2 / math.log(2.0)
+        mu = b0 - sigma * 0.5772156649015329
+        k = 0.0
+    else:
+        g = math.gamma(1.0 + k)
+        sigma = l2 * k / ((1.0 - 2.0 ** (-k)) * g)
+        mu = b0 - sigma * (1.0 - g) / k
+    if not (sigma > 0.0 and math.isfinite(mu) and math.isfinite(sigma)):
+        return None
+    return -k, float(mu), float(sigma)
+
+
+def _gev_return_level(xi: float, mu: float, sigma: float, T: float) -> float:
+    """x_T with P(X > x_T) = 1/T for a GEV(xi, mu, sigma)."""
+    y = -math.log1p(-1.0 / T)
+    if abs(xi) < 1e-8:
+        return mu - sigma * math.log(y)
+    return mu + sigma / xi * (y ** (-xi) - 1.0)
 #: Display names for the surrogate's eight output targets (training order).
 TARGET_LABELS = {
     "loading_snow_cm": "Fresh snow, heaviest 24 h (cm)",
@@ -788,6 +947,531 @@ class GulmargEngine:
             )
         )
         return out
+
+    # ------------------------------------------------------- stress testing
+    def _stress_box(
+        self, params: dict[str, Any] | None, band: dict[str, Any] | None
+    ) -> tuple[dict[str, float], dict[str, float], dict[str, float], dict[str, float]]:
+        """Base lever setting and the half-width of the design box per lever,
+        clipped to the surrogate's trained range. A band of 0 pins a lever."""
+        s = self.surrogate
+        base = self._surrogate_params(params)
+        want = dict(STRESS_BAND_DEFAULTS)
+        for f, v in (band or {}).items():
+            if f in want:
+                try:
+                    want[f] = max(0.0, float(v))
+                except (TypeError, ValueError):
+                    pass
+        lo: dict[str, float] = {}
+        hi: dict[str, float] = {}
+        used: dict[str, float] = {}
+        for f in s["features"]:
+            spec = s["param_specs"][f]
+            smin, smax = float(spec["min"]), float(spec["max"])
+            b = min(want[f], max(0.0, smax - smin))
+            lo[f] = max(smin, base[f] - b)
+            hi[f] = min(smax, base[f] + b)
+            used[f] = b
+        return base, lo, hi, used
+
+    def stress(
+        self,
+        params: dict[str, Any] | None = None,
+        *,
+        band: dict[str, Any] | None = None,
+        n: int = 2000,
+        method: str = "lhs",
+        seed: int = 7,
+        model: str | None = None,
+        thresholds: dict[str, list[float]] | None = None,
+        states: list[dict[str, Any]] | None = None,
+        fragility_lever: str | None = None,
+        fragility_points: int = 11,
+        fragility_n: int = 256,
+        sobol_n: int | None = None,
+        matrix: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
+        """Research-grade stress test of the fitted surrogate around one storm.
+
+        All the statistics are computed from the fitted model's own predictions
+        over a design box of lever values: a Latin-hypercube (or Monte Carlo /
+        Halton) ensemble, Wilson intervals on exceedance probabilities, a
+        Saltelli/Jansen variance-based sensitivity decomposition (Sobol S1 and
+        ST), partial rank correlation coefficients, a GEV tail fit by
+        L-moments with bootstrap return levels, a first-order reliability
+        index (beta = -Phi^-1(P_f)) with the minimum-norm failing scenario,
+        fragility curves against one swept lever, and a 2-D critical-scenario
+        matrix. Everything is batched into one call to the fitted pipeline.
+
+        They are NOT weather probabilities, climate return periods or observed
+        data: the box is a design choice around the user's storm settings and
+        the distribution is the surrogate's, clipped to its training bounds.
+        """
+        t_start = time.perf_counter()
+        if self.surrogate is None:
+            return None
+        s = self.surrogate
+        feats = s["features"]
+        d = len(feats)
+        targets = s["targets"]
+        tindex = {k: i for i, k in enumerate(targets)}
+        name, cand = self._candidate(model)
+        pipe = cand["pipeline"]
+
+        base, lo, hi, used_band = self._stress_box(params, band)
+        lo_v = np.array([lo[f] for f in feats], dtype=float)
+        hi_v = np.array([hi[f] for f in feats], dtype=float)
+        span = hi_v - lo_v
+
+        rng = np.random.default_rng(int(seed))
+        n = int(max(200, min(20000, int(n))))
+        method = method if method in ("lhs", "mc", "halton") else "lhs"
+
+        # ---- limit states and thresholds -----------------------------------
+        states_res: list[dict[str, Any]] = []
+        for st in (states if isinstance(states, list) and states else list(STRESS_STATES)):
+            if not isinstance(st, dict) or st.get("target") not in tindex:
+                continue
+            if st["target"] not in STRESS_TARGETS:
+                continue
+            try:
+                limit = float(st.get("limit"))
+            except (TypeError, ValueError):
+                continue
+            states_res.append({
+                "id": str(st.get("id") or st["target"]),
+                "label": str(st.get("label") or TARGET_LABELS.get(st["target"], st["target"])),
+                "target": st["target"],
+                "limit": limit,
+                "unit": str(st.get("unit") or ""),
+            })
+        if not states_res:
+            states_res = [dict(x) for x in STRESS_STATES]
+        thr_in = thresholds if isinstance(thresholds, dict) else {}
+
+        # ---- sample design: every block predicted in one batch ------------
+        blocks: list[tuple[str, np.ndarray]] = []
+        u_ens = _unit_sample(rng, n, d, method)
+        x_ens = lo_v + u_ens * span
+        blocks.append(("ens", x_ens))
+
+        sobol_big_n = int(sobol_n) if sobol_n else max(512, min(1024, n // 2))
+        sobol_big_n = max(64, min(2048, sobol_big_n))
+        ua = _unit_sample(rng, sobol_big_n, d, "mc")
+        ub = _unit_sample(rng, sobol_big_n, d, "mc")
+        blocks.append(("A", lo_v + ua * span))
+        blocks.append(("B", lo_v + ub * span))
+        for j in range(d):
+            uab = ua.copy()
+            uab[:, j] = ub[:, j]
+            blocks.append((f"AB_{j}", lo_v + uab * span))
+
+        frag_lever = fragility_lever if fragility_lever in feats else "precip_multiplier"
+        if frag_lever not in feats:
+            frag_lever = feats[0]
+        fi = feats.index(frag_lever)
+        fspec = s["param_specs"][frag_lever]
+        fp = int(max(5, min(41, int(fragility_points))))
+        fxs = np.linspace(float(fspec["min"]), float(fspec["max"]), fp)
+        nf = int(max(64, min(1000, int(fragility_n))))
+        frag_u = _unit_sample(rng, nf, d, "lhs")
+        for xi_, xv in enumerate(fxs):
+            xb = lo_v + frag_u * span
+            xb[:, fi] = float(xv)
+            blocks.append((f"frag_{xi_}", xb))
+
+        mx = dict(STRESS_MATRIX_DEFAULTS)
+        if isinstance(matrix, dict):
+            mx.update({k: v for k, v in matrix.items() if v is not None})
+        mx_lever = mx.get("x") if mx.get("x") in feats else "precip_multiplier"
+        my_lever = mx.get("y") if mx.get("y") in feats else "temperature_offset_c"
+        if mx_lever not in feats:
+            mx_lever = feats[0]
+        if my_lever not in feats or my_lever == mx_lever:
+            my_lever = next(f for f in feats if f != mx_lever)
+        mix = feats.index(mx_lever)
+        miy = feats.index(my_lever)
+        nx = int(max(3, min(15, int(mx.get("nx", 9)))))
+        ny = int(max(3, min(15, int(mx.get("ny", 9)))))
+        inner = int(max(16, min(128, int(mx.get("inner", 48)))))
+        mxs = np.linspace(lo[mx_lever], hi[mx_lever], nx)
+        mys = np.linspace(lo[my_lever], hi[my_lever], ny)
+        inner_u = _unit_sample(rng, inner, d, "lhs")
+        mat_blocks: list[tuple[str, int, int]] = []
+        for yi_ in range(ny):
+            for xi_ in range(nx):
+                xb = lo_v + inner_u * span
+                xb[:, mix] = float(mxs[xi_])
+                xb[:, miy] = float(mys[yi_])
+                key = f"mat_{yi_}_{xi_}"
+                blocks.append((key, xb))
+                mat_blocks.append((key, yi_, xi_))
+
+        x_all = np.vstack([b[1] for b in blocks])
+        raw_all = pipe.predict(x_all)
+        lo_t = np.array([float(s["bounds"].get(k, (-np.inf, np.inf))[0]) for k in targets])
+        hi_t = np.array([float(s["bounds"].get(k, (np.inf, np.inf))[1]) for k in targets])
+        y_all = np.clip(np.asarray(raw_all, dtype=float), lo_t, hi_t)
+        slices: dict[str, tuple[int, int]] = {}
+        pos = 0
+        for key, xb in blocks:
+            slices[key] = (pos, pos + xb.shape[0])
+            pos += xb.shape[0]
+
+        def ys(key: str) -> np.ndarray:
+            a, b = slices[key]
+            return y_all[a:b]
+
+        def rnd(v: Any, nd: int = 3) -> float | None:
+            try:
+                f = float(v)
+            except (TypeError, ValueError):
+                return None
+            if not math.isfinite(f):
+                return None
+            return round(f, nd)
+
+        y_ens = ys("ens")
+
+        # ---- 1. ensemble summary + exceedance probabilities ---------------
+        ens_targets: dict[str, Any] = {}
+        for j, k in enumerate(targets):
+            if j >= y_ens.shape[1] or k not in STRESS_TARGETS:
+                continue
+            col = y_ens[:, j]
+            qs = np.percentile(col, [0, 5, 25, 50, 75, 95, 100])
+            ens_targets[k] = {
+                "label": TARGET_LABELS.get(k, k),
+                "mean": rnd(col.mean(), 3), "sd": rnd(col.std(ddof=1), 3),
+                "min": rnd(qs[0], 2), "q05": rnd(qs[1], 2), "q25": rnd(qs[2], 2),
+                "q50": rnd(qs[3], 2), "q75": rnd(qs[4], 2), "q95": rnd(qs[5], 2),
+                "max": rnd(qs[6], 2),
+            }
+        exceed: list[dict[str, Any]] = []
+        for k in STRESS_TARGETS:
+            if k not in tindex or k not in [t for t in targets if t in STRESS_TARGETS]:
+                continue
+            if k not in ens_targets:
+                continue
+            col = y_ens[:, tindex[k]]
+            ths = thr_in.get(k, STRESS_THRESHOLDS.get(k, []))
+            if not isinstance(ths, (list, tuple)):
+                ths = STRESS_THRESHOLDS.get(k, [])
+            for th in list(ths)[:8]:
+                try:
+                    th = float(th)
+                except (TypeError, ValueError):
+                    continue
+                kc = int(np.count_nonzero(col >= th))
+                ci = _wilson_interval(kc, col.size)
+                exceed.append({
+                    "target": k, "label": TARGET_LABELS.get(k, k), "threshold": rnd(th, 2),
+                    "op": ">=", "count": kc, "p": rnd(kc / col.size, 4),
+                    "ci": [rnd(ci[0], 4), rnd(ci[1], 4)],
+                })
+
+        # ---- 2. variance-based sensitivity: Saltelli/Jansen Sobol indices --
+        f_a = ys("A")
+        f_b = ys("B")
+        sobol: dict[str, Any] = {}
+        for k in STRESS_SOBOL_OUTPUTS:
+            if k not in tindex or k not in ens_targets:
+                continue
+            j = tindex[k]
+            a = f_a[:, j]
+            b = f_b[:, j]
+            var = float(np.var(np.concatenate([a, b]), ddof=1))
+            s1: dict[str, float] = {}
+            st: dict[str, float] = {}
+            for li_, f in enumerate(feats):
+                ab = ys(f"AB_{li_}")[:, j]
+                if var > 1e-12:
+                    v1 = float(np.mean(b * (ab - a)) / var)
+                    vt = float(0.5 * np.mean((a - ab) ** 2) / var)
+                else:
+                    v1 = vt = 0.0
+                s1[f] = rnd(min(1.0, max(0.0, v1)), 4)
+                st[f] = rnd(min(1.0, max(0.0, vt)), 4)
+            sobol[k] = {
+                "label": TARGET_LABELS.get(k, k), "s1": s1, "st": st,
+                "sum_s1": rnd(sum(s1.values()), 3), "sum_st": rnd(sum(st.values()), 3),
+                "variance": rnd(var, 3),
+            }
+
+        # ---- 3. partial rank correlation coefficients ----------------------
+        prcc: dict[str, Any] = {}
+        try:
+            from scipy.stats import rankdata
+
+            rx = np.column_stack([rankdata(u_ens[:, jj]) for jj in range(d)])
+            ones = np.ones(rx.shape[0])
+            for k in STRESS_SOBOL_OUTPUTS:
+                if k not in tindex or k not in ens_targets:
+                    continue
+                ry = rankdata(y_ens[:, tindex[k]])
+                vals: dict[str, float] = {}
+                for li_, f in enumerate(feats):
+                    others = [jj for jj in range(d) if jj != li_]
+                    a_mat = np.column_stack([ones] + [rx[:, jj] for jj in others])
+                    cx, *_ = np.linalg.lstsq(a_mat, rx[:, li_], rcond=None)
+                    cy, *_ = np.linalg.lstsq(a_mat, ry, rcond=None)
+                    ex = rx[:, li_] - a_mat @ cx
+                    ey = ry - a_mat @ cy
+                    den = float(np.linalg.norm(ex) * np.linalg.norm(ey))
+                    vals[f] = rnd(float(np.dot(ex, ey)) / den, 4) if den > 1e-12 else 0.0
+                prcc[k] = vals
+        except Exception:
+            prcc = {}
+
+        # ---- 4. GEV tail fit (L-moments) + bootstrap return levels ---------
+        gev: dict[str, Any] = {}
+        rng_b = np.random.default_rng(int(seed) + 101)
+        n_boot = 200
+        for k in STRESS_GEV_OUTPUTS:
+            if k not in tindex or k not in ens_targets:
+                continue
+            col = y_ens[:, tindex[k]]
+            fit = _gev_lmoments(col)
+            if fit is None:
+                continue
+            xi, mu, sigma = fit
+            rl: dict[str, Any] = {}
+            for T in STRESS_RETURN_PERIODS:
+                try:
+                    rl[str(T)] = {"value": rnd(_gev_return_level(xi, mu, sigma, T), 2)}
+                except (ValueError, OverflowError, ZeroDivisionError):
+                    rl[str(T)] = {"value": None}
+            boot_vals: dict[str, list[float]] = {str(T): [] for T in STRESS_RETURN_PERIODS}
+            xis: list[float] = []
+            nn = int(col.size)
+            for _ in range(n_boot):
+                f2 = _gev_lmoments(col[rng_b.integers(0, nn, nn)])
+                if f2 is None:
+                    continue
+                x2, m2, s2 = f2
+                xis.append(x2)
+                for T in STRESS_RETURN_PERIODS:
+                    try:
+                        boot_vals[str(T)].append(_gev_return_level(x2, m2, s2, T))
+                    except (ValueError, OverflowError, ZeroDivisionError):
+                        pass
+            for T in STRESS_RETURN_PERIODS:
+                arr = np.asarray(boot_vals[str(T)], dtype=float)
+                if arr.size >= 20:
+                    rl[str(T)]["lo"] = rnd(np.percentile(arr, 2.5), 2)
+                    rl[str(T)]["hi"] = rnd(np.percentile(arr, 97.5), 2)
+            pe: list[dict[str, Any]] = []
+            ths = thr_in.get(k, STRESS_THRESHOLDS.get(k, []))
+            if not isinstance(ths, (list, tuple)):
+                ths = STRESS_THRESHOLDS.get(k, [])
+            for th in list(ths)[:8]:
+                try:
+                    th = float(th)
+                except (TypeError, ValueError):
+                    continue
+                z = (th - mu) / sigma
+                if abs(xi) < 1e-8:
+                    cdf = float(math.exp(-math.exp(-z)))
+                else:
+                    t_ = 1.0 + xi * z
+                    if t_ <= 0.0:
+                        cdf = 0.0 if xi > 0.0 else 1.0
+                    else:
+                        try:
+                            cdf = float(math.exp(-(t_ ** (-1.0 / xi))))
+                        except (OverflowError, ZeroDivisionError, ValueError):
+                            cdf = 0.0 if xi > 0.0 else 1.0
+                pe.append({
+                    "threshold": rnd(th, 2),
+                    "empirical": rnd(float(np.mean(col >= th)), 4),
+                    "fitted": rnd(1.0 - cdf, 4),
+                })
+            gev[k] = {
+                "label": TARGET_LABELS.get(k, k), "shape": rnd(xi, 4),
+                "shape_ci": [rnd(np.percentile(xis, 2.5), 3), rnd(np.percentile(xis, 97.5), 3)] if len(xis) >= 20 else None,
+                "loc": rnd(mu, 3), "scale": rnd(sigma, 3),
+                "return_levels": rl, "p_exceed": pe, "bootstrap": n_boot,
+            }
+
+        # ---- 5. reliability index and the minimum-norm failing scenario ----
+        try:
+            from scipy.special import ndtri
+
+            z_unit = np.clip(ndtri(np.clip(u_ens, 1e-6, 1.0 - 1e-6)), -8.0, 8.0)
+        except Exception:
+            z_unit = np.vectorize(lambda p: _norm_ppf(p))(np.clip(u_ens, 1e-6, 1.0 - 1e-6))
+        sq_norm = np.sum(z_unit ** 2, axis=1)
+        rel_states: list[dict[str, Any]] = []
+        for st in states_res:
+            tidx = tindex.get(st["target"])
+            if tidx is None:
+                continue
+            col = y_ens[:, tidx]
+            fail = col >= st["limit"]
+            kc = int(np.count_nonzero(fail))
+            p = kc / col.size
+            ci = _wilson_interval(kc, col.size)
+            beta = rnd(-_norm_ppf(p), 3) if 0.0 < p < 1.0 else None
+            b_hi = rnd(-_norm_ppf(max(ci[0], 1e-9)), 3) if ci[0] > 0.0 else None
+            b_lo = rnd(-_norm_ppf(min(ci[1], 1.0 - 1e-9)), 3) if ci[1] < 1.0 else None
+            design = None
+            if kc > 0:
+                masked = np.where(fail, sq_norm, np.inf)
+                di = int(np.argmin(masked))
+                norm = float(math.sqrt(max(0.0, float(masked[di]))))
+                alpha = z_unit[di] / norm if norm > 1e-9 else np.zeros(d)
+                design = {
+                    "norm": rnd(norm, 3),
+                    "importance": {f: rnd(float(alpha[li_]), 3) for li_, f in enumerate(feats)},
+                    "levers": {f: rnd(float(x_ens[di, li_]), 3) for li_, f in enumerate(feats)},
+                    "outputs": {
+                        k: rnd(float(y_ens[di, tindex[k]]), 2)
+                        for k in STRESS_TARGETS if k in tindex
+                    },
+                }
+            rel_states.append({
+                "id": st["id"], "label": st["label"], "target": st["target"],
+                "limit": rnd(st["limit"], 2), "unit": st["unit"],
+                "count": kc, "p_fail": rnd(p, 4), "ci": [rnd(ci[0], 4), rnd(ci[1], 4)],
+                "beta": beta, "beta_ci": [b_lo, b_hi], "design_point": design,
+            })
+
+        # ---- 6. fragility curves against the swept lever -------------------
+        frag_states: dict[str, Any] = {}
+        for st in states_res:
+            tidx = tindex.get(st["target"])
+            if tidx is None:
+                continue
+            ps: list[float] = []
+            c_lo: list[float] = []
+            c_hi: list[float] = []
+            for xi_ in range(fp):
+                col_i = ys(f"frag_{xi_}")[:, tidx]
+                kc = int(np.count_nonzero(col_i >= st["limit"]))
+                ci = _wilson_interval(kc, nf)
+                ps.append(rnd(kc / nf, 4))
+                c_lo.append(rnd(ci[0], 4))
+                c_hi.append(rnd(ci[1], 4))
+            mean_out: dict[str, list[float]] = {}
+            for mk in ("loading_snow_cm", "p90_effective_min", "n_losing_access"):
+                if mk in tindex:
+                    mean_out[mk] = [rnd(float(ys(f"frag_{xi_}")[:, tindex[mk]].mean()), 2) for xi_ in range(fp)]
+            frag_states[st["id"]] = {
+                "p": ps, "ci_lo": c_lo, "ci_hi": c_hi,
+                "crossing": {str(lv): rnd(_first_crossing(fxs, ps, lv), 3) for lv in (0.1, 0.5, 0.9)},
+                "mean": mean_out,
+            }
+        fragility = {
+            "lever": frag_lever, "x": [rnd(v, 4) for v in fxs],
+            "points": fp, "n_per_point": nf,
+            "states": frag_states,
+        }
+
+        # ---- 7. two-dimensional stress matrix ------------------------------
+        mat_cells: list[dict[str, Any]] = []
+        for key, yi_, xi_ in mat_blocks:
+            ym = ys(key)
+            cell: dict[str, Any] = {
+                "x": rnd(mxs[xi_], 4), "y": rnd(mys[yi_], 4),
+                "ix": xi_, "iy": yi_,
+                "loading": rnd(float(ym[:, tindex["loading_snow_cm"]].mean()), 2) if "loading_snow_cm" in tindex else None,
+                "p90": rnd(float(ym[:, tindex["p90_effective_min"]].mean()), 2) if "p90_effective_min" in tindex else None,
+                "access": rnd(float(ym[:, tindex["n_losing_access"]].mean()), 2) if "n_losing_access" in tindex else None,
+            }
+            for st in states_res:
+                tidx = tindex.get(st["target"])
+                kc = int(np.count_nonzero(ym[:, tidx] >= st["limit"])) if tidx is not None else 0
+                cell[f"p_{st['id']}"] = rnd(kc / inner, 4)
+            mat_cells.append(cell)
+        matrix_out = {
+            "x_lever": mx_lever, "y_lever": my_lever,
+            "x": [rnd(v, 4) for v in mxs], "y": [rnd(v, 4) for v in mys],
+            "nx": nx, "ny": ny, "inner": inner, "cells": mat_cells,
+        }
+
+        # ---- assemble ------------------------------------------------------
+        base_pred = {
+            k: round(float(v), 2)
+            for k, v in zip(targets, np.clip(pipe.predict(np.array([[base[f] for f in feats]], dtype=float))[0], lo_t, hi_t))
+            if k in STRESS_TARGETS
+        }
+        r2 = cand.get("mean_r2")
+        return {
+            "seed": int(seed), "n": n, "method": method, "elapsed_ms": int((time.perf_counter() - t_start) * 1000),
+            "base": {f: rnd(base[f], 4) for f in feats},
+            "box": {
+                f: {"lo": rnd(lo[f], 4), "hi": rnd(hi[f], 4), "base": rnd(base[f], 4),
+                    "band": rnd(used_band[f], 4), "min": rnd(float(s["param_specs"][f]["min"]), 4),
+                    "max": rnd(float(s["param_specs"][f]["max"]), 4)}
+                for f in feats
+            },
+            "base_prediction": base_pred,
+            "model": {
+                "family": name, "kind": cand.get("kind"), "selected": name == s["family"],
+                "default_family": s["family"], "n_samples": s["n_samples"],
+                "mean_heldout_r2": round(float(r2), 3) if r2 is not None else round(float(s["mean_r2"]), 3),
+            },
+            "states": states_res,
+            "ensemble": {"targets": ens_targets, "exceed": exceed},
+            "sobol": {
+                "N": sobol_big_n, "design": "Saltelli/Jansen Monte Carlo estimator",
+                "outputs": sobol, "note": (
+                    "Variance-based sensitivity of each output to the five levers over your design box: "
+                    "S1 is the share of output variance explained by that lever alone, ST the share "
+                    "including everything it interacts with. First-order indices need not sum to 1; "
+                    "estimates are clipped to [0, 1] and carry Monte Carlo noise."
+                ),
+            },
+            "prcc": {
+                "outputs": prcc, "note": (
+                    "Partial rank correlation of each lever with each output, all other levers held "
+                    "linear in rank space; sign shows direction, magnitude the strength (-1 to +1)."
+                ),
+            },
+            "gev": {
+                "outputs": gev, "return_periods": list(STRESS_RETURN_PERIODS),
+                "bootstrap": n_boot, "method": "L-moments (Hosking, Wallis & Wood 1985)",
+                "note": (
+                    "GEV fitted to this ensemble by L-moment ratios with a 95 % bootstrap interval. "
+                    "Return levels describe the fitted ensemble tail over your design box, not a "
+                    "weather or climate return period; the surrogate clips at its training bounds, so "
+                    "the sample can carry a point mass at the cap and levels beyond it are extrapolation."
+                ),
+            },
+            "reliability": {
+                "states": rel_states,
+                "note": (
+                    "First-order reliability index beta = -Phi^-1(P_fail) over the ensemble, with a "
+                    "95 % Wilson interval on the failure probability, and the failing scenario closest "
+                    "to your storm settings in standard-normal coordinates (the most likely failure "
+                    "point seen). beta = 0 is a 50 % chance, 1 is about 16 %, 2 about 2.3 %."
+                ),
+            },
+            "fragility": {
+                **fragility,
+                "note": (
+                    "Each point fixes the swept lever at a value on its trained range, spreads the "
+                    "other levers over your design box by Latin hypercube, and reports the share of "
+                    "samples at or over the limit state with a 95 % Wilson interval."
+                ),
+            },
+            "matrix": {
+                **matrix_out,
+                "note": (
+                    "Two swept levers on the axes, the other levers scattered over your design box "
+                    "by Latin hypercube inside every cell; each cell reports the mean outcome and the "
+                    "limit-state probability p_<state>."
+                ),
+            },
+            "note": (
+                "Stress test of the fitted surrogate, computed entirely over the design box around "
+                "your storm settings (" + ("sampled with " + method.upper()) + "). These are model "
+                "probabilities and fitted-tail statistics, not weather probabilities, not observed "
+                "data and not operational advice. Predictions are clipped to the range seen in "
+                "training, and the one constant output head is excluded from every statistic."
+            ),
+        }
 
     # ------------------------------------------------------------------ route
     def _reconstruct(self, preds: np.ndarray, source: int, target: int) -> list[int]:

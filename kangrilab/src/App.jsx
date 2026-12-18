@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getJson, postJson } from "./api.js";
+import StressBench from "./StressBench.jsx";
 
 /** The citizen app this lab feeds. A shared scenario link opens it on the map. */
 const NAV_URL = "https://kangrinav.vercel.app";
@@ -8,8 +9,12 @@ const NAV_POINT = { lat: 34.049, lng: 74.3921, label: "Gulmarg Market" };
 /** Lever that the breaking-point sweep pushes through its whole trained range. */
 const SWEEP_LEVER = "precip_multiplier";
 const SWEEP_POINTS = 13;
-/** Thresholds the sweep looks for. n_of settlements: more than half the valley. */
-const ACCESS_LIMIT = 66;
+/**
+ * Thresholds the sweep looks for. 40 of 132 mapped settlements lose vehicle
+ * access: the surrogate's training bounds cap that head at 52 of 132, so
+ * "half the valley" (66) can never be reached by the fitted model.
+ */
+const ACCESS_LIMIT = 40;
 const SLOW_LIMIT_MIN = 120;
 
 /**
@@ -495,7 +500,9 @@ export default function App() {
           <p className="relative mt-3 max-w-[52ch] text-[11.5px] leading-relaxed text-ink-soft">
             One fitted model behind both apps. It reads the cached forecast at Gulmarg town and the
             lever settings below, and answers in milliseconds. It is a surrogate of full KangriNAV
-            road-network runs — not a weather forecast.
+            road-network runs — not a weather forecast. Design one storm here, then push it through
+            the research stress-test bench below: thousands of scenarios, sensitivity, tail fits,
+            reliability and fragility, the way a forecasting desk stress-tests a warning system.
           </p>
           <div className="relative mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {TILES.map((k) => (
@@ -542,7 +549,7 @@ export default function App() {
       <section className="sheet px-5 pb-5 pt-5 sm:px-6" data-break-point>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="kicker text-signal">Breaking point</p>
+            <p className="kicker text-signal">Breaking point · single-lever sweep</p>
             <h2 className="mt-1 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-white">
               How much storm until the valley breaks?
             </h2>
@@ -554,8 +561,11 @@ export default function App() {
         <p className="mt-2 max-w-[82ch] text-[12px] leading-relaxed text-ink-soft">
           The precipitation lever is swept from {fmtLever(SWEEP_LEVER, sweepSpec.min)} to{" "}
           {fmtLever(SWEEP_LEVER, sweepSpec.max)} with your other levers held where they are. Each point is a real
-          call to the same model — nothing is extrapolated by hand. Breaking point = first time more than half
-          the {`132`} mapped settlements lose vehicle access, or the slowest tenth of journeys passes 2 hours.
+          call to the same model — nothing is extrapolated by hand. Breaking point = first time{" "}
+          {ACCESS_LIMIT} of the {`132`} mapped settlements lose vehicle access (about 30 %; the fitted model
+          never predicts past 52, so half the valley is not reachable by this surrogate), or the slowest
+          tenth of journeys passes 2 hours. For the full stress test — many levers moving at once, with
+          probabilities attached — see the research bench below.
         </p>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-center">
@@ -652,6 +662,9 @@ export default function App() {
           </div>
         </div>
       </section>
+
+      {/* ------------------------ research stress bench ---------------------- */}
+      <StressBench lab={lab} specs={specs} features={features} active={active} />
 
       {/* ----------------------------- model race ---------------------------- */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start">
@@ -836,7 +849,7 @@ function Shell({ children }) {
               Kangri<span className="bg-gradient-to-r from-[#c4b5fd] to-[#a78bfa] bg-clip-text text-transparent">LAB</span>
             </span>
             <span className="mt-1 font-mono text-[7.5px] font-medium uppercase leading-none tracking-[0.16em] text-[#8b9cb5]">
-              Storm designer · Gulmarg · shares the KangriNAV model
+              Research stress-test bench · Gulmarg · shares the KangriNAV model
             </span>
           </span>
         </a>
@@ -857,7 +870,9 @@ function Shell({ children }) {
       <main className="relative z-10 mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 pb-10 pt-2 sm:px-6">{children}</main>
       <footer className="relative z-10 mx-auto w-full max-w-[1240px] px-4 pb-8 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.1em] text-[#5d6f89] sm:px-6">
         Simulation only · surrogate of full KangriNAV road-network runs on the cached Open-Meteo forecast ·
-        cached forecast, not an observation · not operational advice · KangriLAB and KangriNAV share one API
+        stress-bench statistics are computed over the fitted surrogate&apos;s design box, not weather or climate
+        probabilities · cached forecast, not an observation · not operational advice · KangriLAB and KangriNAV
+        share one API
       </footer>
     </div>
   );

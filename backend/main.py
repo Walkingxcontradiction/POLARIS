@@ -17,6 +17,9 @@ POST /outlook   valley-wide outlook from the Storm Lab gradient-boosting surroga
 GET  /surrogate       what the fitted surrogate is made of (inputs, target heads, trees)
 POST /surrogate/trace live state of the surrogate: standardised inputs, per-tree leaf
                       values and one-lever response curves for the current slider settings
+POST /stress    research stress test of the fitted surrogate around one storm: ensemble
+                statistics, Sobol sensitivity, GEV return levels, reliability index,
+                fragility curves and a 2-D critical-scenario matrix (one batched call)
 
 The engine (``engine.py``) is self-contained: it reads the exported artifacts in
 ``artifacts/`` and needs neither the parent POLARIS repository nor network
@@ -143,6 +146,59 @@ class OutlookRequest(BaseModel):
             "'neural (MLP)' to run the neural network candidate on the same levers."))
 
 
+class StressState(BaseModel):
+    """One limit state for the stress bench: P(target >= limit)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: str | None = Field(None, max_length=24)
+    label: str | None = Field(None, max_length=80)
+    target: str = Field(..., description="One of the surrogate's heads except n_over_4h.")
+    limit: float = Field(..., description="Limit-state threshold in the target's unit.")
+    unit: str | None = Field(None, max_length=40)
+
+
+class StressMatrix(BaseModel):
+    """Two levers swept on the axes of the critical-scenario matrix."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    x: str | None = Field(None, description="Lever on the x axis (default precip_multiplier).")
+    y: str | None = Field(None, description="Lever on the y axis (default temperature_offset_c).")
+    nx: int = Field(9, ge=3, le=15)
+    ny: int = Field(9, ge=3, le=15)
+    inner: int = Field(48, ge=16, le=128, description="Inner samples per cell.")
+
+
+class StressRequest(BaseModel):
+    """Bulk stress test around one storm setting, over a design box of levers."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    storm_params: StormParams | None = Field(
+        None, description="Centre of the design box; omitted fields take KangriNAV's defaults.")
+    model: str | None = Field(None, description="Fitted candidate to stress (default: selected).")
+    band: dict[str, float] | None = Field(
+        None, description=(
+            "Half-width of the design box per lever, in native units. Defaults: "
+            "precip_multiplier 0.35, temperature_offset_c 2.0, humidity_offset_pct 8.0, "
+            "duration_multiplier 0.2, orographic_gradient_pct_per_km 10.0."))
+    n: int = Field(2000, ge=200, le=20000, description="Ensemble size.")
+    method: str = Field("lhs", description="Sampler: lhs (Latin hypercube), mc, or halton.")
+    seed: int = Field(7, ge=0, le=2_147_483_647)
+    thresholds: dict[str, list[float]] | None = Field(
+        None, description="Exceedance thresholds per target, overriding the defaults.")
+    states: list[StressState] | None = Field(
+        None, description="Limit states for the reliability index and fragility curves.")
+    fragility_lever: str | None = Field(
+        None, description="Lever swept for the fragility curves (default precip_multiplier).")
+    fragility_points: int = Field(11, ge=5, le=41)
+    fragility_n: int = Field(256, ge=64, le=1000, description="Samples per fragility point.")
+    sobol_n: int | None = Field(
+        None, ge=64, le=2048, description="Base sample size N of the Saltelli Sobol design (N*(d+2) runs).")
+    matrix: StressMatrix | None = Field(None, description="Critical-scenario matrix settings.")
+
+
 def _engine() -> GulmargEngine:
     eng = STATE.get("engine")
     if eng is None:  # pragma: no cover - only before startup completes
@@ -156,7 +212,7 @@ def root() -> dict[str, Any]:
         "name": "Gulmarg Winter Emergency Response API",
         "docs": "/docs",
         "endpoints": ["/health", "/meta", "/hubs", "/simulate", "/outlook", "/forecast",
-                      "/situation", "/terrain-grid", "/surrogate", "/surrogate/trace"],
+                      "/situation", "/terrain-grid", "/surrogate", "/surrogate/trace", "/stress"],
         "disclaimer": DISCLAIMER,
     }
 
@@ -249,6 +305,34 @@ def surrogate_trace(req: OutlookRequest | None = None) -> dict[str, Any]:
     eng = _engine()
     storm = req.storm_params.model_dump(exclude_none=True) if req and req.storm_params else None
     out = eng.surrogate_trace(storm or None, model=req.model if req else None)
+    if out is None:
+        return {"available": False, "reason": "No surrogate model artifact is loaded."}
+    return {"available": True, **out, "disclaimer": DISCLAIMER}
+
+
+@app.post("/stress")
+def stress(req: StressRequest | None = None) -> dict[str, Any]:
+    """Research stress test of the fitted surrogate around one storm setting.
+
+    One batched call to the fitted surrogate returns the Monte Carlo / Latin
+    hypercube ensemble summary, Wilson intervals on exceedance probabilities,
+    Sobol first-order and total sensitivity indices, partial rank correlations,
+    a GEV tail fit by L-moments with bootstrap return levels, reliability
+    indices with the minimum-norm failing scenario, fragility curves and a 2-D
+    critical-scenario matrix. Computed over the fitted surrogate's design box:
+    not weather probabilities and not observed data."""
+    eng = _engine()
+    r = req or StressRequest()
+    storm = r.storm_params.model_dump(exclude_none=True) if r.storm_params else None
+    out = eng.stress(
+        storm or None,
+        band=r.band, n=r.n, method=r.method, seed=r.seed, model=r.model,
+        thresholds=r.thresholds,
+        states=[s.model_dump() for s in r.states] if r.states else None,
+        fragility_lever=r.fragility_lever, fragility_points=r.fragility_points,
+        fragility_n=r.fragility_n, sobol_n=r.sobol_n,
+        matrix=r.matrix.model_dump() if r.matrix else None,
+    )
     if out is None:
         return {"available": False, "reason": "No surrogate model artifact is loaded."}
     return {"available": True, **out, "disclaimer": DISCLAIMER}
