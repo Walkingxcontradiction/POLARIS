@@ -895,7 +895,8 @@ function Overview({
         />
 
         {/* top kicker strip: what the layers on this map actually are */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-[846] flex items-center justify-center gap-x-2 overflow-hidden whitespace-nowrap bg-gradient-to-b from-[#070c18]/95 via-[#070c18]/70 to-transparent px-3 pb-5 pt-1.5 font-mono text-[8px] font-medium uppercase tracking-[0.16em] text-[#9fb2cb]">
+        <div className="map-vignette pointer-events-none absolute inset-0 z-[840]" aria-hidden="true" />
+        <div className="pointer-events-none absolute left-1/2 top-2.5 z-[846] flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-x-2 overflow-hidden whitespace-nowrap rounded-full border border-white/10 bg-[#070c18]/80 px-3 py-1 font-mono text-[8px] font-medium uppercase tracking-[0.14em] text-[#9fb2cb] shadow-[0_10px_30px_-12px_rgba(0,0,0,0.9)] backdrop-blur-md">
           <span className="text-[#e2ebf7]">KangriNAV</span>
           <span className="text-[#54698a]" aria-hidden="true">|</span>
           <span>Gulmarg digital twin</span>
@@ -909,23 +910,37 @@ function Overview({
       {/* ============================== SIDE COLUMNS ============================== */}
       <div className="contents">
         {/* ---------- SCENARIO / CONTROLS ---------- */}
-        <aside className="thin-scroll order-2 flex w-full flex-col gap-3 px-3 pt-3 sm:gap-3.5 sm:px-4 sm:pt-4 lg:order-1 lg:h-full lg:max-h-full lg:w-[300px] lg:shrink-0 lg:gap-2.5 lg:overflow-y-auto lg:border-r lg:border-white/[0.07] lg:bg-[#0a1120] lg:p-3 xl:w-[316px] 2xl:w-[340px]">
-          <header className="sheet px-4 py-4">
-            <p className="font-mono text-[8.5px] font-medium uppercase tracking-[0.2em] text-signal">
+        <aside className="thin-scroll col-bg order-2 flex w-full flex-col gap-3 px-3 pt-3 sm:gap-3.5 sm:px-4 sm:pt-4 lg:order-1 lg:h-full lg:max-h-full lg:w-[300px] lg:shrink-0 lg:gap-2.5 lg:overflow-y-auto lg:border-r lg:border-white/[0.07] lg:p-3 xl:w-[316px] 2xl:w-[340px]">
+          <header className="sheet relative overflow-hidden px-4 pb-4 pt-5">
+            <span
+              className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-glacier via-[#818cf8] to-signal"
+              aria-hidden="true"
+            />
+            <span
+              className="pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full bg-glacier/20 blur-3xl"
+              aria-hidden="true"
+            />
+            <p className="relative flex items-center gap-2 font-mono text-[8.5px] font-medium uppercase tracking-[0.2em] text-[#9ed9ff]">
+              <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-glacier shadow-[0_0_8px_rgba(56,189,248,0.9)]" aria-hidden="true" />
               Gulmarg · Baramulla · Jammu &amp; Kashmir
             </p>
-            <h1 className="mt-2 font-display text-[27px] font-semibold leading-[1.0] tracking-[-0.02em] text-white xl:text-[31px]">
-              Snow &amp; the road to care
+            <h1 className="relative mt-2.5 font-display text-[29px] font-semibold leading-[0.98] tracking-[-0.025em] text-white xl:text-[34px]">
+              Snow &amp; the{" "}
+              <span className="bg-gradient-to-r from-[#7dd3fc] to-[#38bdf8] bg-clip-text text-transparent">
+                road to care
+              </span>
             </h1>
-            <p className="mt-2 max-w-[34ch] text-[12px] leading-relaxed text-ink-soft">
+            <p className="relative mt-2.5 max-w-[34ch] text-[12px] leading-relaxed text-ink-soft">
               Pick a point. Change the snow in Snow Lab. See what it does to the time help takes.
             </p>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/10 pt-2.5 font-mono text-[8px] font-medium uppercase tracking-[0.1em] text-ink-mute">
+            <div className="relative mt-3.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/10 pt-2.5 font-mono text-[8px] font-medium uppercase tracking-[0.1em] text-ink-mute">
               <span className="flex items-center gap-1.5">
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-moss" aria-hidden="true" />
                 KangriNAV · winter emergency simulator
               </span>
-              <span className="text-signal">Simulation only</span>
+              <span className="rounded-full border border-signal/40 bg-signal/10 px-2 py-0.5 text-signal">
+                Simulation only
+              </span>
             </div>
           </header>
 
@@ -977,8 +992,8 @@ function Overview({
             </div>
             <div className="mt-1 flex items-end gap-2">
               <span
-                className={`font-display text-[56px] font-semibold leading-[0.85] tracking-[-0.035em] xl:text-[64px] ${
-                  extreme ? "text-signal" : "text-white"
+                className={`font-display text-[60px] font-semibold leading-[0.85] tracking-[-0.035em] xl:text-[68px] ${
+                  extreme ? "hero-num-signal" : "hero-num"
                 }`}
               >
                 {hasSnow ? snowfall : "…"}
@@ -1072,7 +1087,7 @@ function Overview({
         </aside>
 
         {/* ---------- TELEMETRY ---------- */}
-        <aside className="thin-scroll order-3 flex w-full flex-col gap-3 px-3 pb-6 pt-3 sm:gap-3.5 sm:px-4 sm:pt-4 lg:h-full lg:max-h-full lg:w-[366px] lg:shrink-0 lg:gap-2.5 lg:overflow-y-auto lg:border-l lg:border-white/[0.07] lg:bg-[#0a1120] lg:p-3 xl:w-[400px]">
+        <aside className="thin-scroll col-bg order-3 flex w-full flex-col gap-3 px-3 pb-6 pt-3 sm:gap-3.5 sm:px-4 sm:pt-4 lg:h-full lg:max-h-full lg:w-[366px] lg:shrink-0 lg:gap-2.5 lg:overflow-y-auto lg:border-l lg:border-white/[0.07] lg:p-3 xl:w-[400px]">
           {metaError && (
             <div className="pointer-events-auto rounded-lg border border-signal bg-paper px-4 py-3 text-[11.5px] leading-snug text-ink shadow-sheet">
               <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-signal">

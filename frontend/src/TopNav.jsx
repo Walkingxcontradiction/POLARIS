@@ -19,13 +19,24 @@ const BRAND_ARIA = "KangriNAV — Gulmarg winter emergency simulator. Back to Ov
 
 function Brand() {
   return (
-    <span className="flex min-w-0 flex-col items-start">
-      <span className="font-display text-[15px] font-semibold leading-none tracking-[0.14em] text-[#e6eefb]">
-        Kangri
-        <span className="text-glacier">NAV</span>
+    <span className="flex min-w-0 items-center gap-2.5">
+      <span
+        className="brand-mark flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]"
+        aria-hidden="true"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path d="M3 18.5 9.6 7.2 13.3 13.6 15.8 9.6 21 18.5" stroke="#ffffff" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          <circle cx="18.4" cy="5.8" r="2" fill="#ffffff" />
+        </svg>
       </span>
-      <span className="mt-1.5 font-mono text-[7.5px] font-medium uppercase leading-none tracking-[0.16em] text-[#7f92ad]">
-        Gulmarg winter emergency simulator
+      <span className="flex min-w-0 flex-col items-start">
+        <span className="font-display text-[16px] font-semibold leading-none tracking-[0.06em] text-[#f2f7ff]">
+          Kangri
+          <span className="bg-gradient-to-r from-[#7dd3fc] to-[#38bdf8] bg-clip-text text-transparent">NAV</span>
+        </span>
+        <span className="mt-1.5 font-mono text-[7px] font-medium uppercase leading-none tracking-[0.16em] text-[#7f92ad]">
+          Gulmarg winter emergency simulator
+        </span>
       </span>
     </span>
   );
@@ -123,7 +134,7 @@ export default function TopNav({
       {/* ---------- left rail ---------- */}
       <aside
         id="geoff-sidebar"
-        className={`fixed inset-y-0 left-0 z-[1300] flex w-[252px] max-w-[84vw] flex-col border-r border-white/[0.07] bg-[#070c18] transition-transform duration-200 ease-out lg:static lg:z-auto lg:w-[236px] lg:shrink-0 lg:translate-x-0 lg:shadow-none lg:transition-none ${
+        className={`rail-bg fixed inset-y-0 left-0 z-[1300] flex w-[252px] max-w-[84vw] flex-col border-r border-white/[0.08] transition-transform duration-200 ease-out lg:static lg:z-auto lg:w-[236px] lg:shrink-0 lg:translate-x-0 lg:shadow-none lg:transition-none ${
           mobileOpen ? "translate-x-0 shadow-[24px_0_60px_-20px_rgba(0,0,0,0.9)]" : "-translate-x-full"
         }`}
       >
@@ -156,12 +167,18 @@ export default function TopNav({
                 type="button"
                 aria-current={on ? "page" : undefined}
                 onClick={() => go(v.id)}
-                className={`flex w-full shrink-0 items-center gap-2.5 rounded-md px-3 py-[7px] text-left text-[13px] leading-snug transition ${
+                className={`relative flex w-full shrink-0 items-center gap-2.5 rounded-md px-3 py-[7px] text-left text-[13px] leading-snug transition ${
                   on
-                    ? "bg-[#313c4c] font-semibold text-white"
+                    ? "bg-gradient-to-r from-glacier/25 via-glacier/10 to-transparent font-semibold text-white shadow-[inset_0_0_0_1px_rgba(56,189,248,0.28)]"
                     : "font-medium text-[#c2cee0] hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
+                {on && (
+                  <span
+                    className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-glacier shadow-[0_0_10px_rgba(56,189,248,0.9)]"
+                    aria-hidden="true"
+                  />
+                )}
                 <span
                   className={`w-[15px] shrink-0 font-mono text-[8.5px] font-medium tracking-[0.06em] ${
                     on ? "text-[#8fd8ff]" : "text-[#5f7290]"

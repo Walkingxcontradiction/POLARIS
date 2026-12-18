@@ -57,8 +57,8 @@ function Hero({ value, unit, tone = "ink", sub }) {
     <>
       <div className="mt-2.5 flex items-end gap-2.5">
         <span
-          className={`font-display text-[60px] font-semibold leading-[0.82] tracking-[-0.03em] sm:text-[68px] ${
-            tone === "signal" ? "text-signal" : "text-ink"
+          className={`font-display text-[62px] font-semibold leading-[0.82] tracking-[-0.03em] sm:text-[72px] ${
+            tone === "signal" ? "hero-num-signal" : "hero-num"
           }`}
         >
           {value}
@@ -607,11 +607,19 @@ export default function Telemetry({ result, loading, lastUpdated, pinned, onPin,
               aria-selected={on}
               aria-controls="telemetry-panel"
               onClick={() => setTab(t.id)}
-              className={`flex min-h-[46px] flex-col items-start justify-center gap-0.5 border-r border-ink/15 px-2 py-1.5 text-left transition last:border-r-0 sm:px-2.5 ${
-                on ? "bg-ink text-paper" : "text-ink-mute hover:bg-paper-dark/60 hover:text-ink"
+              className={`relative flex min-h-[50px] flex-col items-start justify-center gap-0.5 border-r border-ink/15 px-2 py-1.5 text-left transition last:border-r-0 sm:px-2.5 ${
+                on
+                  ? "bg-gradient-to-b from-glacier/25 to-transparent text-white"
+                  : "text-ink-mute hover:bg-paper-dark/60 hover:text-ink"
               }`}
             >
-              <span className={`font-mono text-[8px] tracking-[0.2em] ${on ? "text-paper/55" : "text-ink-mute/70"}`}>
+              {on && (
+                <span
+                  className="absolute inset-x-0 top-0 h-[2px] bg-glacier shadow-[0_0_10px_rgba(56,189,248,0.9)]"
+                  aria-hidden="true"
+                />
+              )}
+              <span className={`font-mono text-[8px] tracking-[0.2em] ${on ? "text-[#9ed9ff]" : "text-ink-mute/70"}`}>
                 {t.n}
               </span>
               <span className="font-mono text-[8px] font-medium uppercase leading-[1.25] tracking-[0.06em] sm:text-[9px] sm:tracking-[0.08em]">

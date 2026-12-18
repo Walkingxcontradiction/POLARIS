@@ -378,35 +378,46 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
             {pred && (
               <>
                 {/* primary output */}
-                <div className="mt-4 border border-ink bg-ink px-4 py-4 text-paper">
-                  <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+                <div
+                  className="relative mt-4 overflow-hidden rounded-[10px] border border-glacier/35 px-4 py-4 text-ink shadow-[0_24px_60px_-30px_rgba(56,189,248,0.55)]"
+                  style={{
+                    background:
+                      "radial-gradient(120% 90% at 100% 0%, rgba(56,189,248,0.22) 0%, rgba(56,189,248,0) 55%), linear-gradient(160deg, #122040 0%, #0d1830 55%, #0a1222 100%)",
+                  }}
+                >
+                  <span
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-glacier via-[#818cf8] to-transparent"
+                    aria-hidden="true"
+                  />
+                  <div className="relative flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
                     <div>
-                      <p className="font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-paper/55">
+                      <p className="flex items-center gap-1.5 font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-[#9ed9ff]">
+                        <span className="inline-block h-1.5 w-1.5 rounded-full bg-glacier shadow-[0_0_8px_rgba(56,189,248,0.9)]" aria-hidden="true" />
                         AI prediction · fresh snow in the heaviest 24 h
                       </p>
                       <div className="mt-2 flex items-end gap-2">
-                        <span className="font-display text-[66px] font-semibold leading-[0.8] tracking-[-0.035em]">
+                        <span className="hero-num font-display text-[68px] font-semibold leading-[0.8] tracking-[-0.035em]">
                           {Number(pred.loading_snow_cm).toFixed(1)}
                         </span>
-                        <span className="mb-1.5 font-mono text-[12px] font-medium uppercase tracking-[0.2em] text-paper/60">
+                        <span className="mb-1.5 font-mono text-[12px] font-medium uppercase tracking-[0.2em] text-ink-mute">
                           cm
                         </span>
                       </div>
                     </div>
                     <div className="max-w-[24ch] text-right">
-                      <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[0.1em] text-paper/60">
+                      <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[0.1em] text-ink-soft">
                         {outlook.model?.family || model.family} surrogate · {outlook.model?.n_samples ?? model.n_samples} runs
                         {meanR2 != null ? ` · mean held-out R² ${meanR2.toFixed(3)}` : ""}
                       </p>
                       {metrics.loading_snow_cm && (
-                        <p className="mt-1 font-mono text-[8.5px] uppercase tracking-[0.1em] text-paper/45">
+                        <p className="mt-1 font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute">
                           this target: R² {Number(metrics.loading_snow_cm.r2).toFixed(2)} · MAE {Number(metrics.loading_snow_cm.mae).toFixed(1)} cm
                         </p>
                       )}
                     </div>
                   </div>
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-paper/15 pt-3">
-                    <p className="max-w-[46ch] text-[10.5px] leading-snug text-paper/70">
+                  <div className="relative mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
+                    <p className="max-w-[46ch] text-[10.5px] leading-snug text-ink-soft">
                       This is the AI&apos;s number. The route check below and the Overview map then use
                       it as the lying snow on the road graph — they do not use the AI for anything
                       else.
@@ -415,7 +426,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
                       <button
                         type="button"
                         onClick={() => onApplyToMap(pred.loading_snow_cm)}
-                        className="border border-paper/80 bg-paper px-3 py-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-ink transition hover:border-signal hover:bg-signal hover:text-paper"
+                        className="rounded-md border border-glacier bg-glacier px-3 py-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#04121e] transition hover:border-white hover:bg-white"
                       >
                         Show {applyCm} cm on the Overview map →
                       </button>
@@ -423,7 +434,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
                         <button
                           type="button"
                           onClick={() => onApplyToMap(realSnow.cm, "forecast")}
-                          className="border border-paper/35 px-3 py-1.5 font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-paper/80 transition hover:border-paper hover:text-paper"
+                          className="rounded-md border border-white/20 px-3 py-1.5 font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-ink-soft transition hover:border-white/50 hover:text-white"
                         >
                           Use real forecast snow ({realSnow.cm} cm) on the Overview map →
                         </button>
