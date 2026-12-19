@@ -22,107 +22,30 @@ surrogate never routes you, SOS routes only (Call 112 opens the dialler).
 
 ---
 
-## The 60-second run
+## The demo video
 
-**Recorded video:** [`kangrinav-60-second-run.mp4`](kangrinav-60-second-run.mp4) —
-the live production apps driven end to end for an ordinary person in Gulmarg
-(phone GPS/SOS and the shared 65 cm link → Twin 19 cm to extreme → the KangriLAB
-bench behind the storms), 1600 × 900, 30 fps, burned-in captions, no audio. The
-script below is the researcher-first walkthrough of the same run.
+[`kangrinav-60-second-run.mp4`](kangrinav-60-second-run.mp4): 61.5 seconds, 1600 x 900, 30 fps, captions, no audio.
+Recorded on 19 December 2026. Waiting time is cut, the pointer is drawn in afterwards, and the phone uses a test
+GPS position.
 
-**Before the clock — three tabs open, phone tab in device mode (390 × 844):**
+| Shot | What it shows |
+|------|---------------|
+| Operations | Live forecast snow of 31 cm, with live, modelled and unverified data labelled |
+| Operations, Tangmarg hairpins | 6.5 min on clear roads, 21.6 min under the forecast snow |
+| KangriLAB, Storm and twin | The twin beside the storm levers. Forecast as issued: 24 of 52 settlements have no vehicle route |
+| KangriLAB, Blizzard | 65.0 cm, 52 of 52 without a vehicle route, slowest tenth 54.5 to 168.1 min |
+| KangriLAB, same hairpins | 78.1 min against 6.3 min on clear roads, with 3.9 km walked |
+| KangriLAB, breaking point | Half the settlements lose access at 0.56 times the forecast precipitation, from 13 road-network runs |
+| KangriLAB, Stress tests | 2,000 runs of the fitted model, and which lever drives fresh snow |
+| KangriLAB, Models | 64.7 cm against 51.6 cm: the two fitted models disagree |
+| KangriNAV phone | SOS route to the nearest mapped hospital, 97.1 min. SOS alerts no one |
+| KangriNAV phone | The 65 cm storm opened from a link |
 
-| Tab | URL | Why |
-|-----|-----|-----|
-| 1 · KangriLAB | https://kangrilab.vercel.app | the stress-test bench |
-| 2 · KangriNAV Twin | https://kangrinav-twin.vercel.app/?lat=34.04897&lng=74.39212&cm=19 | 19 cm what-if on the Overview |
-| 3 · KangriNAV phone | https://kangrinav.vercel.app/ | GPS allowed, so SOS has a real position |
+To repeat it live, open https://kangrilab.vercel.app, choose **Blizzard**, then **Tangmarg Road Hairpins** on the
+map. Operations and SOS times follow the current forecast, so they differ on other days. The KangriLAB figures use a
+fixed forecast snapshot.
 
-### 0:00 – 0:10 · KangriLAB: the bench reads the forecast as issued
-
-On screen already: **Fresh snow, heaviest 24 h — 18.51 cm**, a **full road-network
-run** over 52 settlements (42 facility nodes). Right beside it: the **surrogate
-emulator 18.53 cm — comparison only** (its `n_losing_access` is 25.1 against the
-road-network run's 24). The hand-off at the bottom already shows **19 cm** (18.51
-rounded).
-
-> Say: "This is the full graph calculation, not the AI. The fitted emulator sits
-> beside it, and we report where it disagrees."
-
-### 0:10 – 0:22 · Make the snow extreme
-
-Tap the **Blizzard** preset (×2.2 precip · −3 °C · longer). Watch the hero:
-
-* pill flips to **Storm modified**; fresh snow **65.0 cm**;
-* median journey to care **25.1 → 58.6 min**, slowest tenth **54.5 → 168.1 min**;
-* **52 of 52** settlements lose vehicle access (**27 newly**);
-* the breaking-point sweep runs **13 live road-network calls** along the
-  precipitation lever and marks where **26 of 52** (half the valley) lose vehicle
-  access;
-* scroll to **Valley maps**: all four redraw at 65 cm — journey to care, vehicle
-  access, snow gate (only terrain at or above the cached forecast snowline),
-  and change vs the forecast as issued;
-* the hand-off now reads **65 cm**.
-
-> Say: "Recomputed for this request — 13 live graph runs, not a replay."
-
-### 0:22 – 0:36 · Twin: 19 cm → extreme, and what it does to the road
-
-Switch to tab 2 (or KangriLAB's twin link). The map pill reads **19 cm** with
-**"From a shared link · KangriLAB or Snow Lab"** — a what-if depth, not the
-forecast. At **19 cm** (regime *heavy snow*), Gulmarg Market:
-
-* closed road classes: residential, service, track, unclassified;
-* **PHC GULMARG 3.4 min**, vehicle-accessible; delay **+1.5 min**; risk **low**.
-
-Now sidebar **04 · Snow Lab** (`#lab`). Drag **Precipitation** to **×3.0**, the
-**temperature shift** to **−8 °C** (the extreme corner of the design box):
-**Fresh snow, heaviest 24 h ≈ 121 cm**. The button reads **"Show 100 cm on the
-Overview map →"** (clamped at 100). Click it. Back on Overview, the pill now says
-**100 cm · "Set in Snow Lab · storm depth"**:
-
-* regime **extreme**; **every road class closed** (motorway → unclassified);
-* **PHC GULMARG 7.3 min, walk-only** — no vehicle route;
-* delay **+5.5 min**; risk **critical**; the road under the pin is drawn as
-  walked (magenta dotted), and snow cover still appears only above the forecast
-  snowline.
-
-> Say: "Snow depth is read-only on the Overview. Only Snow Lab can change it —
-> and the forecast button puts the real forecast snow back."
-
-### 0:36 – 0:54 · KangriNAV phone: someone in Gulmarg gets routed to care
-
-Switch to tab 3 (`https://kangrinav.vercel.app/`). On the opening
-map card **"Tap the map where you are"**, press **Use my GPS** (or tap a spot).
-Press **SOS**: the sticky bar reads **SOS ROUTE · NEAREST HOSPITAL · SIMULATION**
-and the map draws the route — a route only, no call, no alert. From Gulmarg the
-nearest mapped Hospital is **Sub District Hospital, ~66.6 min**; nearest care
-place remains **PHC GULMARG**. (A nursing home is never the nearest Hospital: at
-Baramulla SOS goes to **District Maternity and Children Hospital, 1.7 min**, not
-the nursing home next door.) In the ask bar tap **Nearest hospital** — same SOS
-route; the bar is a small on-device rule-based parser, not a language model.
-
-Then take the storm to the phone: open
-`https://kangrinav.vercel.app/?lat=34.04897&lng=74.39212&cm=65` (exactly what
-KangriLAB's **Hand-off to KangriNAV** opens at Blizzard). The depth pill shows
-the **LAB-provided depth** and the basis line reads *Hypothetical what-if: these
-conditions differ from the forecast as issued*. Under **"Or pick a known place"**
-choose **Gulmarg Market** → **Best mapped place for care** is **PHC GULMARG**,
-and **The route** card shows the walked route and the modelled delay.
-
-### 0:54 – 1:00 · Close
-
-One engine (`kangrinav-api.vercel.app`), three doors, two audiences: **KangriLAB
-designs and submits hypotheticals; KangriNAV receives approved forecast and impact
-outputs only. They share the intelligence, not the interface.** Every screen says
-what it is: simulation only · cached forecast, not observation or live · modelled
-snow, not measured · no live road closures · ETAs are free-flow simulation ·
-modelled delay, not live traffic · chains are hypothetical · the surrogate never
-routes anyone.
-
-**Fast checkpoints:** `Twin ?cm=19` → heavy snow, vehicle route 3.4 min · `?cm=31`
-(real forecast lying snow) → severe snow, walk-only 7.3 min, risk high · `?cm=65`
-or Snow Lab → all classes closed · `?cm=100` → extreme, risk critical.
+Stills of the same screens are in [`gallery/`](../gallery).
 
 ---
 
