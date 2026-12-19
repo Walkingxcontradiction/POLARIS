@@ -60,8 +60,13 @@ function fmtNum(v, dec = 1) {
 export function ForecastCard({ forecast, snowingNow, stale }) {
   if (!forecast) return null;
   const cur = forecast.current || {};
+  const isLive = forecast.source === "live";
+  const obs = forecast.observation || null;
   const shownAt = forecast.retrieved_at_utc
     ? new Date(forecast.retrieved_at_utc).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+    : null;
+  const obsAt = obs?.observed_at_utc
+    ? new Date(obs.observed_at_utc).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })
     : null;
   return (
     <section className="sheet relative overflow-hidden px-4 pb-4 pt-4" data-forecast-card>
@@ -86,7 +91,12 @@ export function ForecastCard({ forecast, snowingNow, stale }) {
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <span className="chip border-white/15 text-ink-soft">Cached · not live</span>
+          <span
+            className={`chip ${isLive ? "border-glacier/60 bg-glacier/15 text-[#bdefff]" : "border-[#fbbf24]/55 bg-[#fbbf24]/10 text-[#fde9b8]"}`}
+            data-forecast-source={forecast.source || "snapshot"}
+          >
+            {isLive ? "Live forecast" : "Cached snapshot"}
+          </span>
           {stale && <p className="mt-1.5 font-mono text-[8px] uppercase tracking-[0.1em] text-ochre">Forecast snapshot is old</p>}
         </div>
       </div>
@@ -106,10 +116,18 @@ export function ForecastCard({ forecast, snowingNow, stale }) {
           </div>
         ))}
       </dl>
-      <p className="relative mt-3 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
-        {forecast.provider} · cached snapshot{shownAt ? ` fetched ${shownAt}` : ""} · not an observation. Snow animation
-        appears only when the forecast says snow is falling now.
+      <p className="relative mt-3 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute" data-forecast-note>
+        {isLive
+          ? `${forecast.provider} · live fetch${shownAt ? ` ${shownAt}` : ""} · forecast model output, not an observation. Snow depth is modelled, not measured. Snow animation appears only when the forecast says snow is falling now.`
+          : `${forecast.provider} · cached snapshot${shownAt ? ` fetched ${shownAt}` : ""} · live fetch unavailable, so this is the bundled fallback · forecast, not an observation. Snow animation appears only when the forecast says snow is falling now.`}
       </p>
+      {obs && (
+        <p className="relative mt-2 rounded-[8px] border border-white/10 bg-white/[0.03] px-2.5 py-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.06em] text-ink-soft" data-observation-check>
+          Real observation cross-check: {obs.station || "Srinagar airport"} METAR {obs.temperature_c ?? "—"}°C
+          {obs.weather ? ` (${obs.weather})` : ""}{obsAt ? ` at ${obsAt} UTC` : ""} · {obs.elevation_m ?? 1655} m
+          {obs.distance_km != null ? `, about ${obs.distance_km} km away` : ""} — not Gulmarg. A regional check only.
+        </p>
+      )}
     </section>
   );
 }
@@ -242,7 +260,7 @@ export function DepthControl({ value, forecastCm, onChange, chains, onChains, fr
       </button>
       <p className="mt-2.5 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
         {isForecast
-          ? "Depth starts at the cached forecast's modelled snow depth at Gulmarg town — not a gauge reading."
+          ? "Depth starts at the current forecast's modelled snow depth at Gulmarg town - a forecast, not a gauge reading."
           : "Depth is set by you for a what-if scenario — not a weather forecast."}
       </p>
     </section>
@@ -359,7 +377,7 @@ export function AlternativesList({ options, penaltyInfo }) {
         Score = travel time in this snow + {clinic} min for a clinic (first aid, not definitive care) + a nursing-home
         penalty (a nursing home is not a hospital, so it is always ranked last) + {walk} min when no vehicle can get
         through. Police posts are excluded. Ranking is simulation only, not medical advice. Every mapped facility is an
-        unverified OpenStreetMap record.
+        OpenStreetMap community record (checked against OSM; that does not confirm it is open or staffed).
       </p>
     </section>
   );
@@ -527,7 +545,7 @@ export function OutlookCard({ valley, forecastCm }) {
           <>Surrogate estimate: the full road-network run was unavailable for this request.</>
         ) : (
           <>
-            Full road-network run: the cached forecast ({forecastCm != null ? `${Math.round(forecastCm)} cm` : "\u2014"} lying snow at
+            Full road-network run: the forecast baseline ({forecastCm != null ? `${Math.round(forecastCm)} cm` : "\u2014"} lying snow at
             Gulmarg town) moved by the Storm Lab levers, then Dijkstra from every mapped clinic and hospital over the drivable road graph
             to all {nSett} mapped settlements. A fixed graph calculation, not AI \u2014 and not a weather forecast or live road status.
           </>
@@ -582,7 +600,7 @@ export function AiCard({ result, chainsOn }) {
           </p>
         </div>
         <p className="text-[10.5px] text-ink-mute">
-          {rc.caveat || "Facility records are unverified OpenStreetMap entries. Simulation ranking only, not medical advice."}
+          {rc.caveat || "Facility records are OpenStreetMap community records (checked against OSM; presence does not confirm open or staffed status). Simulation ranking only, not medical advice."}
           {chainsOn ? " Snow chains are a hypothetical lever, not a validated model." : ""}
         </p>
       </div>

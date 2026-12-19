@@ -560,7 +560,8 @@ export default function App() {
           </div>
           <p className="relative mt-3 max-w-[52ch] text-[11.5px] leading-relaxed text-ink-soft">
             One shared engine behind both apps. The headline figures come from the full road-network model:
-            the cached forecast at Gulmarg town moved by the levers below, then Dijkstra from every mapped
+            the bundled forecast baseline at Gulmarg town (the Open-Meteo snapshot the model was fitted
+            to, not the live weather) moved by the levers below, then Dijkstra from every mapped
             clinic and hospital over the drivable road graph to all 52 mapped settlements. A gradient-boosted
             emulator (fitted to 131 full-network runs) is reported beside it as a comparison and drives the
             live trace, response curves and stress bench. Not a weather forecast. Design one storm here, then
@@ -976,9 +977,10 @@ function Shell({ children, core }) {
       <main className="relative z-10 mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 pb-10 pt-2 sm:px-6">{children}</main>
       <footer className="relative z-10 mx-auto w-full max-w-[1240px] px-4 pb-8 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.1em] text-[#5d6f89] sm:px-6">
         Simulation only · valley outlook from the full road-network run (surrogate shown beside it as a comparison)
-        on the cached Open-Meteo forecast · trace, curves and stress-bench statistics are computed on the fitted
-        surrogate over its design box, not weather or climate probabilities · cached forecast, not an observation ·
-        not operational advice · KangriLAB and KangriNAV share one API (Kangri Core)
+        on the bundled Open-Meteo forecast baseline (the snapshot the model was fitted to, not the live weather) ·
+        trace, curves and stress-bench statistics are computed on the fitted surrogate over its design box, not
+        weather or climate probabilities · forecast (model output), not an observation · not operational advice ·
+        KangriLAB and KangriNAV share one API (Kangri Core)
         {core ? (
           <>
             <br />

@@ -15,8 +15,8 @@ Versioned contracts (``/v1``, see ``GET /v1/contracts``)
 GET  /v1/health            liveness, core + model version, uptime, cache stats
 GET  /v1/contracts         schema id, provenance envelope, modules, endpoints
 GET  /v1/meta              study area, graph, terrain, hubs, Storm Lab specs
-GET  /v1/forecast          cached forecast snapshot and snowline
-GET  /v1/situation         cached forecast as issued through the road model
+GET  /v1/forecast          live Open-Meteo forecast (or labelled snapshot fallback), snowline, METAR cross-check
+GET  /v1/situation         current forecast as issued through the road model
 GET  /v1/terrain-grid      downsampled DEM grid for the elevation-gated overlay
 GET  /v1/geo/terrain       point terrain (elevation, slope, snowline comparison)
 GET  /v1/hubs              mapped health facilities and police posts
@@ -366,14 +366,16 @@ def meta() -> dict[str, Any]:
 @app.get("/forecast")
 @app.get("/v1/forecast")
 def forecast() -> dict[str, Any]:
-    """Cached forecast snapshot at Gulmarg town. Not live, not observed."""
+    """Current forecast at Gulmarg town: live Open-Meteo fetch when reachable,
+    else the labelled cached snapshot. A forecast, not an observation; a real
+    METAR from Srinagar airport is attached as a regional cross-check."""
     return _core().forecast()
 
 
 @app.get("/situation")
 @app.get("/v1/situation")
 def situation(request: Request) -> dict[str, Any]:
-    """The cached forecast as issued, with no what-if levers.
+    """The current forecast as issued, with no what-if levers.
 
     A citizen caller gets the citizen projection (research controls and model
     diagnostics removed); the research surface gets the full payload.

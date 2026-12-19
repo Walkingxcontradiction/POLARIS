@@ -509,7 +509,7 @@ export default function SituationMap({
               }}
             >
               <Tooltip direction="top" offset={[0, -6]} className="hub-tooltip" opacity={1}>
-                {h.name} · {h.type} · unverified OSM record
+                {h.name} · {h.type} · OSM community record{h.osm_present === false ? " (not found in live OSM check)" : ""} · presence does not confirm open or staffed
               </Tooltip>
             </CircleMarker>
           ))}

@@ -220,7 +220,14 @@ class KangriCore:
         def build() -> dict[str, Any]:
             f = self.weather.forecast()
             sl = f.get("snowline_m")
-            return self.provenance.attach(f, "forecast", source="forecast", mode="forecast_snapshot", coverage={
+            source = f.get("source") or "snapshot"
+            obs = f.get("observation") or {}
+            return self.provenance.attach(f, "forecast", source="forecast", mode=f"forecast_{source}", coverage={
+                "forecast_source": source,
+                "live_fetched_at_utc": f.get("live_fetched_at_utc"),
+                "live_error": f.get("live_error"),
+                "observation_station": obs.get("station"),
+                "observation_observed_at_utc": obs.get("observed_at_utc"),
                 "forecast_snowline_m": sl, "snowline_basis": f.get("snowline_basis"),
                 "next_24h_snowfall_cm": f.get("next_24h_snowfall_cm"),
                 "next_48h_snowfall_cm": f.get("next_48h_snowfall_cm"),
@@ -241,13 +248,30 @@ class KangriCore:
 
     def hubs(self) -> dict[str, Any]:
         def build() -> dict[str, Any]:
+            e = self.engine
+            ver = e._osm_verification_summary() if hasattr(e, "_osm_verification_summary") else None
+            responders = e.responders_public() if hasattr(e, "responders_public") else []
+            hc = (ver or {}).get("hubs_checked") or {}
+            checked = (ver or {}).get("checked_at_utc")
+            note = (
+                "Mapped OpenStreetMap health facilities and police posts. Every record is an OSM "
+                "community record: a marker means OSM records a feature there, not that it is open, "
+                "staffed or equipped."
+            )
+            if checked:
+                note += (
+                    f" Checked against live OSM on {checked}: {hc.get('present_in_osm')} of "
+                    f"{hc.get('count')} records were found; {len(hc.get('missing_from_osm') or [])} were not."
+                )
+            note += (
+                " Mapped responder records (Ski Patrol, fire stations) are listed separately in "
+                "'responders'; they are not part of the routing model or the hospital ranking."
+            )
             payload = _prune_hidden({
                 "hubs": self.impact.hubs(),
-                "note": (
-                    "Mapped OpenStreetMap health facilities and police posts. Every record is "
-                    "unverified: a marker means OSM records a feature there, not that it is open, "
-                    "staffed or equipped. No fire station and no Ski Patrol base are mapped in this area."
-                ),
+                "responders": responders,
+                "osm_verification": ver,
+                "note": note,
             })
             return self.provenance.attach(payload, "hubs", source="dataset")
         return self._cached("hubs", [], build)
@@ -306,12 +330,17 @@ class KangriCore:
                 except Exception as exc:  # noqa: BLE001 - point sims still stand if the outlook fails
                     outlook = {"available": False, "reason": f"Valley outlook failed: {type(exc).__name__}"}
                 payload["outlook"] = outlook
+                live = payload.get("source") == "live"
                 payload["note"] = (
                     "The forecast as issued, with every Snow Lab lever at its default. Lying snow is "
-                    "the cached forecast's snow depth at Gulmarg town; routes and ETAs come from the "
-                    "road graph at that depth. The valley-wide figures come from the full road-network "
-                    "model for the same unmodified forecast, with the surrogate shown beside it as an "
-                    "emulator comparison."
+                    + ("the live Open-Meteo forecast's modelled snow depth at Gulmarg town "
+                       "(forecast model output, not measured); " if live else
+                       "the cached forecast snapshot's modelled snow depth at Gulmarg town "
+                       "(forecast model output, not measured); ")
+                    + "routes and ETAs come from the road graph at that depth. The valley-wide "
+                    "figures come from the full road-network model on the bundled forecast "
+                    "baseline (the snapshot the surrogate was fitted to), with the surrogate "
+                    "shown beside it as an emulator comparison."
                 )
             unc = self.snow.uncertainty(None) if getattr(self.engine, "surrogate", None) else None
             uncertainty = None
@@ -327,7 +356,13 @@ class KangriCore:
                 payload, "situation", source="simulation", uncertainty=uncertainty,
                 mode=mode, coverage={"outlook_method": (payload.get("outlook") or {}).get("method")},
             )
+        # Live-weather situations must not be pinned by the five-minute result
+        # cache: key the cache on which forecast source the payload was built from.
         full = self._cached("situation", [], build)
+        fc = full.get("forecast") or {}
+        if fc.get("live_fetched_at_utc"):
+            full["contract"] = {**(full.get("contract") or {}), "forecast_source": "live",
+                                "live_fetched_at_utc": fc.get("live_fetched_at_utc")}
         return self._for_audience(full, audience, hypothetical=False, basis="forecast_as_issued")
 
     # ---- snow model: outlook / trace / stress ---------------------------------

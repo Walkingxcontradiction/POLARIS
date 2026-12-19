@@ -1,0 +1,148 @@
+{
+  "generated_at_utc": "2026-12-19T04:50:19+00:00",
+  "retrieved_at_utc": "2026-12-19T04:50:19+00:00",
+  "source": "OpenStreetMap via Overpass API",
+  "mirror_used": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base_timestamp": "2026-12-19T04:49:27Z",
+  "study_bbox": [
+    74.22,
+    33.93,
+    74.54,
+    34.26
+  ],
+  "hubs_checked": {
+    "count": 49,
+    "present_in_osm": 49,
+    "missing_from_osm": [],
+    "checked_at_utc": "2026-12-19T04:50:19+00:00"
+  },
+  "responders": [
+    {
+      "id": "ski-way-655036640",
+      "name": "Gulmarg Ski Patrol Office",
+      "type": "Ski Patrol",
+      "lat": 34.03354,
+      "lng": 74.366542,
+      "coordinates": [
+        34.03354,
+        74.366542
+      ],
+      "osm_id": "way/655036640",
+      "osm_url": "https://www.openstreetmap.org/way/655036640",
+      "within_study_area": true,
+      "distance_from_gulmarg_market_km": 2.9,
+      "in_routing_model": false,
+      "tags": {}
+    },
+    {
+      "id": "ski-way-679556154",
+      "name": "Ski Patrol Hut",
+      "type": "Ski Patrol",
+      "lat": 34.033407,
+      "lng": 74.366586,
+      "coordinates": [
+        34.033407,
+        74.366586
+      ],
+      "osm_id": "way/679556154",
+      "osm_url": "https://www.openstreetmap.org/way/679556154",
+      "within_study_area": true,
+      "distance_from_gulmarg_market_km": 2.9,
+      "in_routing_model": false,
+      "tags": {}
+    },
+    {
+      "id": "fire-node-14142939586",
+      "name": "Firestation Pattan",
+      "type": "Fire station",
+      "lat": 34.159998,
+      "lng": 74.553916,
+      "coordinates": [
+        34.159998,
+        74.553916
+      ],
+      "osm_id": "node/14142939586",
+      "osm_url": "https://www.openstreetmap.org/node/14142939586",
+      "within_study_area": false,
+      "distance_from_gulmarg_market_km": 19.3,
+      "in_routing_model": false,
+      "tags": {}
+    },
+    {
+      "id": "fire-node-7677301202",
+      "name": "Fire Service Station",
+      "type": "Fire station",
+      "lat": 34.290543,
+      "lng": 74.620427,
+      "coordinates": [
+        34.290543,
+        74.620427
+      ],
+      "osm_id": "node/7677301202",
+      "osm_url": "https://www.openstreetmap.org/node/7677301202",
+      "within_study_area": false,
+      "distance_from_gulmarg_market_km": 34.1,
+      "in_routing_model": false,
+      "tags": {}
+    },
+    {
+      "id": "fire-node-9107554153",
+      "name": "Fire and Emergency Station Safakadal",
+      "type": "Fire station",
+      "lat": 34.095256,
+      "lng": 74.787096,
+      "coordinates": [
+        34.095256,
+        74.787096
+      ],
+      "osm_id": "node/9107554153",
+      "osm_url": "https://www.openstreetmap.org/node/9107554153",
+      "within_study_area": false,
+      "distance_from_gulmarg_market_km": 36.7,
+      "in_routing_model": false,
+      "tags": {}
+    },
+    {
+      "id": "fire-node-9067256077",
+      "name": "Fire Service Station",
+      "type": "Fire station",
+      "lat": 33.998325,
+      "lng": 74.792298,
+      "coordinates": [
+        33.998325,
+        74.792298
+      ],
+      "osm_id": "node/9067256077",
+      "osm_url": "https://www.openstreetmap.org/node/9067256077",
+      "within_study_area": false,
+      "distance_from_gulmarg_market_km": 37.3,
+      "in_routing_model": false,
+      "tags": {}
+    },
+    {
+      "id": "fire-way-676084548",
+      "name": "Fire Station Headquarter Srinagar",
+      "type": "Fire station",
+      "lat": 34.074684,
+      "lng": 74.79776,
+      "coordinates": [
+        34.074684,
+        74.79776
+      ],
+      "osm_id": "way/676084548",
+      "osm_url": "https://www.openstreetmap.org/way/676084548",
+      "within_study_area": false,
+      "distance_from_gulmarg_market_km": 37.5,
+      "in_routing_model": false,
+      "tags": {
+        "addr:district": "Srinagar"
+      }
+    }
+  ],
+  "counts": {
+    "fire_stations_in_wide_bbox": 5,
+    "ski_patrol_within_study_area": 2,
+    "ambulance_stations_within_study_area": 0
+  },
+  "note": "OpenStreetMap community data, checked live against the Overpass API at 2026-12-19T04:50:19+00:00. A record being present confirms only that OSM has the feature: it does not confirm the facility is open, staffed, equipped or operating. Responder records (Ski Patrol, fire, ambulance) are listed for information and are not part of the road-routing model or the hospital ranking."
+}

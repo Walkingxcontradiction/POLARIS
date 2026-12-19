@@ -12,9 +12,13 @@ deployment, with no local setup.
 | KangriNAV digital twin | https://kangrinav-twin.vercel.app | citizen (+ research Snow Lab) | Map-first dashboard, data tables, model internals |
 
 What is real, what is modelled, what the AI is and is not: every screen carries
-the same labels — cached forecast (not live, not observed), modelled snow (not a
-measurement), no live road closures, unverified OSM hubs, free-flow simulated
-ETAs, modelled delay, hypothetical chains, surrogate never routes you.
+the same labels — live Open-Meteo forecast when reachable (labelled cached snapshot
+fallback; a forecast, not an observation), modelled snow (not a measurement), a real
+METAR cross-check from Srinagar airport (regional, not Gulmarg), no live road
+closures or traffic, OSM community hubs checked against OSM (presence does not
+confirm open/staffed) with Ski Patrol and fire-station records listed as
+informational only, free-flow simulated ETAs, modelled delay, hypothetical chains,
+surrogate never routes you, SOS routes only (Call 112 opens the dialler).
 
 ---
 
@@ -143,7 +147,7 @@ issued. Tap **Blizzard** and they all redraw; the header links to the digital
 twin.
 
 In **KangriNAV phone app**, the same fresh-snow figure (18.5 cm) is in the valley
-outlook card. The map's **31 cm** default is the cached forecast's lying snow at
+outlook card. The map's **31 cm** default is the current forecast's lying snow at
 Gulmarg town — a different quantity, preserved deliberately. Show both; explain
 *lying snow now* vs *fresh snow over the heaviest 24 h*. On the opening map, tap
 where you are (or **Use my GPS**), then press **SOS**: it routes to the nearest
@@ -255,7 +259,7 @@ durable when it is not; nothing pretends to be a cache hit when it recomputed.
 | Does a scenario survive a cold start? | Yes — by deterministic rebuild from the self-describing id (labelled), or from the configured durable KV store. The app says which one happened. |
 | Are the numbers the same in both apps? | Yes: at default levers the LAB outlook and the phone's valley context both report 18.51 cm fresh snow from the same road-network run; the phone's map default (31 cm lying snow) is a different, labelled quantity. |
 | Why does the surrogate say 25.1 losing access when the network run says 24? | They are different estimators; the gap is reported beside the outlook and in the validation panel. It has not been root-caused yet and is not hidden. |
-| Is any of this live? | No. The forecast is a cached Open-Meteo snapshot; road closures are planning thresholds, not authority reports; ETAs are free-flow simulation, delay is modelled. In an emergency, call the local authorities. |
+| Is any of this live? | Partly. The forecast is fetched live from Open-Meteo when reachable (the bundled snapshot is the labelled fallback), with a real METAR from Srinagar airport as a regional cross-check only, and OSM hubs were checked against live OSM (49/49 present; Ski Patrol and fire stations listed as informational records, not routed). Road closures are planning thresholds, not authority reports; no live traffic or closure feed is connected; ETAs are free-flow simulation, delay is modelled. In an emergency, tap Call 112 (opens the device dialler — KangriNAV makes no call). |
 
 ## Reproduce locally (optional)
 

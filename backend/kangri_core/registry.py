@@ -5,8 +5,11 @@ MODULES: list[dict] = [
     {
         "id": "weather",
         "name": "Weather pipeline",
-        "responsibility": "Cached forecast snapshot, snowline and data freshness / provenance.",
-        "implementation": "engine.forecast_public + kangri_core.weather",
+        "responsibility": (
+            "Forecast (live Open-Meteo fetch when reachable, bundled snapshot fallback), regional METAR "
+            "observation cross-check, snowline and data freshness / provenance."
+        ),
+        "implementation": "engine.forecast_public + kangri_core.weather (LiveWeather)",
         "endpoints": ["/v1/forecast"],
         "artifacts": ["artifacts/forecast.json", "artifacts/meta.json#forecast"],
     },
@@ -103,15 +106,15 @@ ENDPOINTS: list[dict] = [
     {"method": "GET", "path": "/v1/meta", "legacy": "/meta", "audience": "citizen", "kind": "meta",
      "summary": "Study area, graph, terrain, forecast provenance, hub list and Storm Lab specs."},
     {"method": "GET", "path": "/v1/forecast", "legacy": "/forecast", "audience": "citizen", "kind": "forecast",
-     "summary": "Cached forecast snapshot (hourly series, daily summary, snowline). Not live, not observed."},
+     "summary": "Live Open-Meteo forecast when reachable (hourly series, daily summary, snowline, regional METAR observation cross-check); labelled cached snapshot fallback. Forecast, not observed."},
     {"method": "GET", "path": "/v1/situation", "legacy": "/situation", "audience": "citizen", "kind": "situation",
-     "summary": "Cached forecast as issued through the road model: road classes, reference-place routes, outlook."},
+     "summary": "Current forecast as issued through the road model: road classes, reference-place routes, outlook."},
     {"method": "GET", "path": "/v1/terrain-grid", "legacy": "/terrain-grid", "audience": "citizen", "kind": "terrain",
      "summary": "Downsampled Copernicus DEM grid for the elevation-gated overlay."},
     {"method": "GET", "path": "/v1/geo/terrain", "legacy": None, "audience": "citizen", "kind": "terrain",
      "query": "lat, lng", "summary": "Point terrain: elevation, slope band and snowline comparison."},
     {"method": "GET", "path": "/v1/hubs", "legacy": "/hubs", "audience": "citizen", "kind": "hubs",
-     "summary": "Mapped health facilities and police posts (unverified OSM records)."},
+     "summary": "Mapped health facilities and police posts (OSM community records checked against OSM), plus mapped Ski Patrol / fire / ambulance responder records (not in the routing model)."},
     {"method": "POST", "path": "/v1/outlook", "legacy": "/outlook", "audience": "research", "kind": "outlook",
      "body": "{storm_params?, model?}",
      "summary": "Valley-wide outlook from the full road-network run, with the fitted surrogate beside it as a labelled comparison (fallback labelled if unavailable)."},

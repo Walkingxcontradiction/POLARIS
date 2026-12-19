@@ -329,7 +329,7 @@ function CareTab({ result }) {
         </p>
         <p className="mt-1.5 text-[10.5px] leading-snug text-ink-mute">
           {cc.caveat ||
-            "Facility records are unverified OpenStreetMap entries: open, staffed and equipped status is not confirmed. Simulation ranking only, not medical advice."}
+            "Facility records are OpenStreetMap community records checked against OSM: presence does not confirm a facility is open, staffed or equipped. Simulation ranking only, not medical advice."}
         </p>
       </div>
     </div>
@@ -549,10 +549,14 @@ function DispatchTab({ result }) {
       )}
 
       <div className="mt-4 border-t border-ink/15 pt-3 text-[10.5px] leading-relaxed text-ink-mute">
-        <span className="font-medium text-ink-soft">Unverified: </span>
-        an OpenStreetMap record is not confirmation that a facility is open, staffed or equipped. No
-        fire station or Ski Patrol base is mapped in this study area. Dispatch assignment and travel
-        times are simulation estimates, not guaranteed response times.
+        <span className="font-medium text-ink-soft">Community data: </span>
+        an OpenStreetMap record checked against OSM is not confirmation that a facility is open,
+        staffed or equipped. Mapped Ski Patrol (Gulmarg Ski Patrol Office / Hut, inside the study
+        area) and fire-station records (nearest: Pattan, about 19 km away) are listed on the
+        Sources tab and in Data, but are informational only and not part of the routing model or
+        hospital ranking. Dispatch assignment and travel times are simulation estimates, not
+        guaranteed response times; no live road-closure or traffic feed is connected, and ETAs are
+        free-flow.
       </div>
     </div>
   );

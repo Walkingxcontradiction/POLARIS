@@ -14,15 +14,15 @@ import { gridBounds, snowOverlayUrl } from "./snowMask.js";
  *     where it is shut).
  *  2. Vehicle access - which settlements keep a vehicle route and which are
  *     reached on foot or over snow only, at this storm's snow depth.
- *  3. Snow gate - the 30 m terrain grid at or above the cached forecast's
+ *  3. Snow gate - the 30 m terrain grid at or above the forecast's
  *     snowline (snow is only drawn where the forecast allows it); the storm's
  *     fresh-snow figure scales the shading's opacity.
  *  4. Change vs the forecast as issued - which settlements get slower or lose
  *     vehicle access because of the levers.
  *
  * Nothing here is a weather forecast or a measurement: settlement and facility
- * positions are unverified OpenStreetMap records, and the snowline is the
- * cached forecast snapshot, not radar or a snow gauge.
+ * positions are OpenStreetMap community records (checked against OSM), and the
+ * snowline comes from the bundled forecast baseline, not radar or a snow gauge.
  */
 
 const MAP_BOUNDS = [
@@ -76,7 +76,7 @@ function BaseMap({ children }) {
   );
 }
 
-/** Mapped health facilities (OSM, unverified). Hospitals larger; police posts are not medical. */
+/** Mapped health facilities (OSM community records checked against OSM). Hospitals larger; police posts are not medical. */
 function HubDots({ hubs }) {
   if (!hubs || !hubs.length) return null;
   return (
@@ -99,7 +99,7 @@ function HubDots({ hubs }) {
             <Tooltip direction="top" offset={[0, -5]} className="lab-tip" opacity={1}>
               <strong>{h.name}</strong> · {h.nursing_home ? "Nursing home (not a hospital)" : h.type}
               <br />
-              {fmt0(h.elevation_m)} m · OSM record, unverified
+              {fmt0(h.elevation_m)} m · OSM community record{h.osm_present === false ? " (not found in live OSM check)" : ""}
             </Tooltip>
           </CircleMarker>
         );
@@ -155,7 +155,7 @@ function MapCard({ id, kicker, accent, title, summary, legend, note, children })
 }
 
 export default function ValleyMaps({ outlook, baseOutlook, loading }) {
-  // Static layers (do not depend on the levers): health facilities, the cached
+  // Static layers (do not depend on the levers): health facilities, the bundled
   // forecast snowline, and the 30 m terrain grid the snow gate is drawn from.
   const [layers, setLayers] = useState({ hubs: null, forecast: null, grid: null, error: null });
   useEffect(() => {
@@ -263,10 +263,10 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
 
   const snowSummary =
     snowlineM == null
-      ? "The cached forecast's snowline is not available, so no snow shading is drawn."
+      ? "The forecast baseline's snowline is not available, so no snow shading is drawn."
       : snowPossible
         ? `Forecast snowline ${fmt0(snowlineM)} m · ${nAbove} of ${nSett} mapped settlements sit at or above it · fresh snow ${fmt(freshCm)} cm.`
-        : `The cached forecast puts the snowline at ${fmt0(snowlineM)} m — no snow accumulation is drawn on the terrain.`;
+        : `The bundled forecast baseline puts the snowline at ${fmt0(snowlineM)} m — no snow accumulation is drawn on the terrain.`;
 
   return (
     <section className="sheet px-5 pb-5 pt-5 sm:px-6" data-lab-maps>
@@ -288,7 +288,7 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
       <p className="mt-2 max-w-[88ch] text-[12px] leading-relaxed text-ink-soft">
         Every dot is one of the {nSett} mapped settlements and every ring a mapped health facility
         (hospitals larger{nFac ? `; ${nFac} facility nodes in the routing graph` : ""}). All four maps read the same full
-        road-network run as the headline above: the cached forecast moved by the levers, fresh snow at
+        road-network run as the headline above: the bundled forecast baseline moved by the levers, fresh snow at
         the storm&apos;s depth, then Dijkstra over the drivable road graph from every mapped clinic and
         hospital. Drag to pan; hover a dot or ring for its numbers.
       </p>
@@ -393,7 +393,7 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
             { color: "#64748b", label: "below the snowline" },
             { color: "#7dd3fc", label: "health facility" },
           ]}
-          note={`White shading covers the 30 m terrain grid at or above the cached forecast's snowline; its opacity rises with this storm's fresh snow (${fmt(freshCm)} cm). The levers move the fresh-snow figure, not the forecast snowline itself. Cached forecast — not radar, not a measurement.`}
+          note={`White shading covers the 30 m terrain grid at or above the forecast baseline's snowline; its opacity rises with this storm's fresh snow (${fmt(freshCm)} cm). The levers move the fresh-snow figure, not the forecast snowline itself. Forecast model output — not radar, not a measurement.`}
         >
           <BaseMap>
             {overlay && (
@@ -490,9 +490,9 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
         </p>
       )}
       <p className="mt-3 font-mono text-[8px] uppercase leading-relaxed tracking-[0.1em] text-ink-mute">
-        Imagery © Esri, Maxar, Earthstar Geographics · settlement and facility positions: OpenStreetMap,
-        unverified records · times and access are simulation estimates, not live road status, not a weather
-        observation
+        Imagery © Esri, Maxar, Earthstar Geographics · settlement and facility positions: OpenStreetMap
+        community records (checked against OSM; presence does not confirm a facility is open or staffed) ·
+        times and access are simulation estimates, not live road status or traffic, not a weather observation
       </p>
     </section>
   );

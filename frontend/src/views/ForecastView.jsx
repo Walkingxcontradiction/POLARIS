@@ -1,4 +1,4 @@
-/** Forecast view: the cached Open-Meteo forecast snapshot, shown as issued. */
+/** Forecast view: the current Open-Meteo forecast (live fetch, labelled cached snapshot fallback), shown as issued. */
 
 const dayLabel = (iso) => {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -76,7 +76,7 @@ export default function ForecastView({ forecast, error, onRetry }) {
       <Frame>
         <section className="sheet p-5">
           <p className="kicker">Loading</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">Fetching the cached forecast snapshot…</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">Fetching the current forecast from Open-Meteo…</p>
           <div className="mt-3 h-[2px] w-full overflow-hidden bg-ink/10" aria-hidden="true">
             <div className="load-bar" />
           </div>
@@ -99,11 +99,13 @@ export default function ForecastView({ forecast, error, onRetry }) {
 
   const f = forecast;
   const cur = f.current || {};
+  const isLive = f.source === "live";
+  const obs = f.observation || null;
   const daily = Array.isArray(f.daily) ? f.daily : [];
   const today = f.now ? String(f.now).slice(0, 10) : null;
   const maxDailySnow = Math.max(1, ...daily.map((d) => Number(d.snowfall_cm) || 0));
 
-  // Next 48 hourly snowfall bars from the cached "now" hour.
+  // Next 48 hourly snowfall bars from the forecast's "now" hour.
   const hourly = f.hourly || {};
   const times = f.times || [];
   const start = Number.isFinite(Number(f.now_index)) ? Number(f.now_index) : 0;
@@ -130,13 +132,28 @@ export default function ForecastView({ forecast, error, onRetry }) {
               What the forecast says, as issued
             </h2>
           </div>
-          <span className="mt-1 border border-ink/25 px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-signal-dark">
-            {f.label || "External forecast product (cached)"}
+          <span
+            className={`mt-1 border px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] ${isLive ? "border-glacier bg-glacier-soft/60 text-glacier-dark" : "border-ochre/60 bg-ochre/10 text-signal-dark"}`}
+            data-forecast-source={f.source || "snapshot"}
+          >
+            {f.label || (isLive ? "Live Open-Meteo forecast" : "External forecast product (cached)")}
           </span>
         </div>
         <p className="mt-3 max-w-[72ch] text-[13px] leading-relaxed text-ink-soft">
-          {f.provider}. This is a cached forecast snapshot for Gulmarg town — a forecast, not an
-          observation and not live data.{" "}
+          {f.provider}.{" "}
+          {isLive ? (
+            <>
+              This is a <strong className="font-semibold text-ink">live forecast fetched from Open-Meteo</strong>{" "}
+              for Gulmarg town at {stampLabel(f.live_fetched_at_utc || f.retrieved_at_utc)} — a forecast
+              (model output), not an observation. Snow depth is modelled, not measured.
+            </>
+          ) : (
+            <>
+              The live fetch failed, so this is the bundled{" "}
+              <strong className="font-semibold text-ink">cached forecast snapshot</strong> for Gulmarg town
+              {f.live_error ? ` (${f.live_error})` : ""} — a forecast, not an observation and not live data.
+            </>
+          )}{" "}
           <strong className="font-semibold text-ink">No AI is used on this tab:</strong> the numbers
           below are the external forecast as issued. It is the product the road model reacts to in
           Snow Lab — where the five levers modify it — and runs unmodified in Real situation. Its
@@ -165,7 +182,7 @@ export default function ForecastView({ forecast, error, onRetry }) {
       <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
         <div className="grid gap-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)]">
           <div>
-            <p className="kicker">At the cached current hour · {dateTimeLabel(f.now)}</p>
+            <p className="kicker">At the forecast&apos;s current hour · {dateTimeLabel(f.now)}</p>
             <div className="mt-2 flex items-center gap-2">
               <span
                 className={`inline-block h-2 w-2 rounded-full ${snowing ? "bg-glacier" : "bg-ink-mute/50"}`}
@@ -197,6 +214,30 @@ export default function ForecastView({ forecast, error, onRetry }) {
               <Fact label="Cloud cover" value={num(cur.cloud_pct, 0)} unit="%" />
             </div>
           </div>
+        </div>
+
+        <div
+          className="mt-5 border-l-2 border-ochre bg-paper-dark/50 px-3 py-2.5"
+          data-observation-check
+        >
+          <p className="kicker text-[8.5px]">Real observation cross-check · regional, not Gulmarg</p>
+          {obs ? (
+            <p className="mt-1 text-[11.5px] leading-relaxed text-ink-soft">
+              {obs.station || "Srinagar airport"} METAR ({(obs.source || "aviationweather.gov").toString()}):{" "}
+              {obs.temperature_c ?? "—"}°C{obs.weather ? `, ${obs.weather}` : ""}, observed{" "}
+              {stampLabel(obs.observed_at_utc)} at {obs.elevation_m ?? 1655} m
+              {obs.distance_km != null ? `, about ${obs.distance_km} km from Gulmarg` : ""}. This is a
+              real station observation, but it is in the valley at Srinagar airport — not at Gulmarg,
+              and it is not used for the snow depth or snowline.
+              {obs.raw_report ? <span className="mt-1 block font-mono text-[9px] text-ink-mute">{obs.raw_report}</span> : null}
+            </p>
+          ) : (
+            <p className="mt-1 text-[11.5px] leading-relaxed text-ink-soft">
+              The Srinagar airport METAR observation is unavailable right now
+              {f.observation_error ? ` (${f.observation_error})` : ""}. No observation is shown rather
+              than a stale or invented one.
+            </p>
+          )}
         </div>
 
         <div className="mt-6 grid gap-4 border-t border-ink/15 pt-4 sm:grid-cols-3">
@@ -297,7 +338,7 @@ export default function ForecastView({ forecast, error, onRetry }) {
               })}
           </div>
           <p className="mt-2 text-[10.5px] leading-relaxed text-ink-mute">
-            Bars show forecast snowfall per hour at Gulmarg town (2,650 m) from the cached snapshot.
+            Bars show forecast snowfall per hour at Gulmarg town (2,650 m) from the current forecast (live Open-Meteo when reachable, else the labelled cached snapshot).
             Hover a bar for the hour and temperature. Snowfall at higher ground is not resolved by
             this point forecast.
           </p>

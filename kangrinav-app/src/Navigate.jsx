@@ -149,7 +149,7 @@ export default function NavMap({
       <ViewSync view={view} coords={runs.length ? route?.route_coords : null} />
       {interactive && <TapHandler onPick={onPick} />}
 
-      {/* every mapped health facility (OpenStreetMap, unverified) */}
+      {/* every mapped health facility (OpenStreetMap community records, checked against OSM) */}
       {(hubs || []).map((h) => {
         const isDest = destHub && keyOf(destHub) === keyOf(h);
         const isCare = careHub && keyOf(careHub) === keyOf(h);

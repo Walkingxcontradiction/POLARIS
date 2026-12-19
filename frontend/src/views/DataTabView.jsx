@@ -259,6 +259,10 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
   const terrain = meta.terrain || {};
   const tstats = terrain.stats || {};
   const hubs = Array.isArray(meta.hubs) ? meta.hubs : [];
+  const responders = Array.isArray(meta.responders) ? meta.responders : [];
+  const osmVer = meta.osm_verification || null;
+  const fcLive = f?.source === "live";
+  const fcObs = f?.observation || null;
   const hubTypes = [...new Set(hubs.map((h) => h.type))];
   const hubNeedle = hubQuery.trim().toLowerCase();
   const shownHubs = hubs.filter(
@@ -317,33 +321,42 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
         </div>
         <p className="mt-3 max-w-[76ch] text-[13px] leading-relaxed text-ink-soft">
           The tables below are the backend&apos;s own numbers, exactly as the dashboard receives
-          them. Nothing here is observed live: the weather is a cached forecast, the facilities are
-          unverified OpenStreetMap records, and every travel time is a simulation.
+          them. The weather is fetched live from Open-Meteo when reachable (the bundled cached
+          snapshot is the labelled fallback); it is a forecast, not an observation, and snow depth is
+          modelled, not measured. The facilities are OpenStreetMap community records checked against
+          OSM, and every travel time is a simulation. No live road-closure or traffic feed is
+          connected.
         </p>
         <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 border-t border-ink/15 pt-3 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ink-mute">
           <span>
-            Forecast snapshot <span className="text-ink-soft">{f?.fingerprint || meta.forecast?.fingerprint || "—"}</span>
+            Forecast source{" "}
+            <span className="text-ink-soft" data-forecast-source={f?.source || "snapshot"}>
+              {f ? (fcLive ? "live Open-Meteo" : "cached snapshot (fallback)") : "—"}
+            </span>
           </span>
           <span>
-            Retrieved <span className="text-ink-soft">{stampLabel(f?.retrieved_at_utc)}</span>
+            {fcLive ? "Fetched" : "Snapshot retrieved"} <span className="text-ink-soft">{stampLabel(f?.retrieved_at_utc)}</span>
+          </span>
+          <span>
+            Observation <span className="text-ink-soft">{fcObs ? `${fcObs.icao || "VISR"} METAR ${fcObs.temperature_c ?? "—"}°C (regional, not Gulmarg)` : "unavailable"}</span>
           </span>
           <span>
             Surrogate <span className="text-ink-soft">{surroMeta?.family || "—"} · R² {num(surroMeta?.mean_heldout_r2, 3)}</span>
           </span>
           <span>
-            Hubs <span className="text-ink-soft">{hubs.length} OSM records</span>
+            Hubs <span className="text-ink-soft">{hubs.length} OSM records{osmVer?.checked_at_utc ? ` · checked ${stampLabel(osmVer.checked_at_utc)}` : ""}</span>
           </span>
         </div>
       </section>
 
       {/* ---------------- forecast hourly ---------------- */}
       <Section
-        kicker="Cached forecast · hourly series"
+        kicker={f && fcLive ? "Live forecast · hourly series" : "Forecast · hourly series (cached fallback)"}
         title="Open-Meteo at Gulmarg town, hour by hour"
         note={
           f
-            ? `${f.provider || "Open-Meteo"} · ${hourly.length} hourly points (${String(f.period || "").replace(" to ", " → ")}) · forecast product retrieved ${stampLabel(f.retrieved_at_utc)} — not an observation and not live.`
-            : forecastError || "The forecast snapshot is not loaded yet."
+            ? `${f.provider || "Open-Meteo"} · ${hourly.length} hourly points (${String(f.period || "").replace(" to ", " → ")}) · ${fcLive ? `fetched live ${stampLabel(f.retrieved_at_utc)}` : `cached snapshot retrieved ${stampLabel(f.retrieved_at_utc)}; live fetch unavailable${f.live_error ? ` (${f.live_error})` : ""}`} — a forecast (model output), not an observation; snow depth is modelled, not measured.`
+            : forecastError || "The forecast is not loaded yet."
         }
         right={
           <div className="flex flex-wrap items-center gap-2">
@@ -469,14 +482,14 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
           </>
         ) : (
           <p className="border-l-2 border-ochre bg-paper-dark/60 px-3 py-2 text-[11.5px] leading-snug text-ink-soft">
-            {forecastError || "The cached forecast has not loaded."}
+            {forecastError || "The forecast has not loaded."}
           </p>
         )}
       </Section>
 
       {/* ---------------- forecast daily ---------------- */}
       <Section
-        kicker="Cached forecast · daily summary"
+        kicker={f && fcLive ? "Live forecast · daily summary" : "Forecast · daily summary (cached fallback)"}
         title="Day by day"
         note="Snowfall, precipitation, temperature range, peak wind, peak freezing level and weather text for each forecast day."
         right={<RawLink path="/v1/forecast" />}
@@ -522,10 +535,10 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
       {/* ---------------- real situation: places ---------------- */}
       <Section
         kicker="Real situation · reference places"
-        title="The cached forecast as issued, run through the road model"
+        title="The current forecast as issued, run through the road model"
         note={
           situation?.available === false
-            ? situation.reason || "No cached forecast snapshot is bundled with this backend."
+            ? situation.reason || "No forecast is available from the backend (live fetch failed and no snapshot is bundled)."
             : situation
               ? `Forecast hour ${stampLabel(situation.forecast?.now)} · lying snow ${cm(situation.lying_snow_cm)} · snowing ${situation.snowing ? "yes" : "no"} · regime ${situation.regime || "—"} · chains off.`
               : sideError
@@ -589,7 +602,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
                       <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(p.route_summary?.distance_km, 2)}</td>
                       <td className="py-2 pr-4 text-[11px] text-ink">
                         {p.nearest_hub?.name || "—"}
-                        {p.nearest_hub?.type ? <span className="block font-mono text-[9px] text-ink-mute">{p.nearest_hub.type} · unverified OSM record</span> : null}
+                        {p.nearest_hub?.type ? <span className="block font-mono text-[9px] text-ink-mute">{p.nearest_hub.type} · OSM record (community data)</span> : null}
                       </td>
                       <td className="max-w-[300px] py-2 text-[10.5px] leading-snug text-ink-soft">
                         <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-ink-mute">{p.off_road_rescue ? "off-road foot approach" : p.eta_mode || "—"}</span>
@@ -605,7 +618,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
           <p className="text-[11.5px] text-ink-soft">{sideError ? `Could not load /situation (${sideError}).` : "Loading /situation…"}</p>
         )}
         <p className="mt-2 text-[10.5px] leading-relaxed text-ink-mute">
-          Times are free-flow simulation estimates at the cached forecast&apos;s lying snow, not live
+          Times are free-flow simulation estimates at the current forecast&apos;s lying snow, not live
           dispatch times. Each place&apos;s full route (route_coords, route_legs) is in /situation.
         </p>
       </Section>
@@ -614,7 +627,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
       <Section
         kicker="Real situation · road classes"
         title="Which road classes are shut at the forecast's lying snow"
-        note="KangriNAV planning thresholds applied to the cached forecast's own snow depth — not published road-authority criteria and not a live closure report."
+        note="KangriNAV planning thresholds applied to the forecast's own snow depth — not published road-authority criteria, not a live closure report, and no live traffic feed is connected. Official advisories: trafficpolice.jk.gov.in/advisory.html."
         right={<RawLink path="/v1/situation" />}
       >
         {roadClasses.length > 0 ? (
@@ -742,8 +755,8 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
       {/* ---------------- hubs ---------------- */}
       <Section
         kicker="Facilities · OpenStreetMap records"
-        title="Mapped responders — every record is unverified"
-        note={`${hubs.length} OpenStreetMap hospital, clinic and police records that can be assigned as responders. None is verified; no fire station and no Ski Patrol base is mapped.`}
+        title="Mapped health facilities and police posts — OSM community records"
+        note={`${hubs.length} OpenStreetMap hospital, clinic and police records that can be assigned as responders. ${osmVer?.checked_at_utc ? `Checked against live OSM on ${stampLabel(osmVer.checked_at_utc)}: ${osmVer.hubs_checked?.present_in_osm} of ${osmVer.hubs_checked?.count} records were found (${(osmVer.hubs_checked?.missing_from_osm || []).length} missing).` : "Not yet checked against live OSM."} A record being present means OSM has the feature — not that it is open, staffed or equipped.`}
         right={
           <div className="flex flex-wrap items-center gap-1.5">
             {hubs.length > 0 && (
@@ -821,6 +834,60 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
         ) : (
           <p className="text-[11.5px] text-ink-soft">No hub records loaded.</p>
         )}
+      </Section>
+
+      {/* ---------------- mapped emergency responders ---------------- */}
+      <Section
+        kicker="Emergency responders · checked against OSM"
+        title="Ski Patrol and fire stations mapped in OpenStreetMap"
+        note={
+          responders.length
+            ? `${responders.length} mapped records from the live OSM check${osmVer?.checked_at_utc ? ` on ${stampLabel(osmVer.checked_at_utc)}` : ""}: ${responders.filter((r) => r.type === "Ski Patrol" && r.within_study_area).length} Ski Patrol records inside the study area, ${responders.filter((r) => r.type === "Fire station").length} fire stations nearby. These are OSM community records: presence does not confirm the station is open, staffed or equipped. None is part of the routing model or the hospital ranking.`
+            : "No OSM responder check has been run for this build. No fire station or Ski Patrol record is shown."
+        }
+        right={<RawLink path="/v1/hubs" />}
+      >
+        {responders.length > 0 ? (
+          <Scroll min={700}>
+            <table className="w-full border-collapse text-left" data-table="responders">
+              <thead>
+                <tr className="border-b border-ink/20">
+                  <HN>Name</HN>
+                  <HN>Type</HN>
+                  <HN className="text-right">Lat, lng</HN>
+                  <HN className="text-right">From Gulmarg Market</HN>
+                  <HN>In study area</HN>
+                  <HN>In routing model</HN>
+                </tr>
+              </thead>
+              <tbody>
+                {responders.map((r) => (
+                  <tr key={r.id || r.osm_id} className="border-b border-ink/10 last:border-b-0">
+                    <th scope="row" className="py-2 pr-4 text-[11.5px] font-medium text-ink">
+                      {r.osm_url ? (
+                        <a href={r.osm_url} target="_blank" rel="noreferrer" className="underline decoration-ink/30 underline-offset-2 hover:decoration-ink">
+                          {r.name}
+                        </a>
+                      ) : r.name}
+                      <span className="mt-0.5 block font-mono text-[9px] font-normal text-ink-mute">{r.osm_id}</span>
+                    </th>
+                    <td className="py-2 pr-4 font-mono text-[10px] uppercase tracking-[0.06em] text-ink-soft">{r.type}</td>
+                    <td className="whitespace-nowrap py-2 pr-4 text-right font-mono text-[10px] text-ink-soft">{num(r.lat, 5)}, {num(r.lng, 5)}</td>
+                    <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(r.distance_from_gulmarg_market_km, 1)} km</td>
+                    <td className="py-2 pr-4 font-mono text-[10px] uppercase tracking-[0.06em] text-ink-soft">{r.within_study_area ? "yes" : "no"}</td>
+                    <td className="py-2 font-mono text-[10px] uppercase tracking-[0.06em] text-ink-mute">no — informational</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Scroll>
+        ) : (
+          <p className="text-[11.5px] text-ink-soft">No mapped responder records loaded.</p>
+        )}
+        <p className="mt-2 text-[10.5px] leading-relaxed text-ink-mute">
+          OSM records checked live via Overpass{osmVer?.osm_base_timestamp ? ` (OSM data timestamp ${osmVer.osm_base_timestamp})` : ""}.
+          Ski Patrol and fire stations are not emergency dispatch: in a real emergency call 112 (India ERSS), ambulance 108, fire 101, police 100.
+        </p>
       </Section>
 
       {/* ---------------- storm lab levers ---------------- */}

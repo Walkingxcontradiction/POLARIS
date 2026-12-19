@@ -292,12 +292,14 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
           </div>
         </div>
         <p className="mt-3 max-w-[80ch] text-[13px] leading-relaxed text-ink-soft">
-          This is where the storm is designed. Five levers shift the cached forecast — more
+          This is where the storm is designed. Five levers shift the bundled forecast baseline — the
+          Open-Meteo snapshot the road-network runs and the surrogate were fitted to (the live
+          current weather is shown on Forecast (03) and is not the baseline here) — more
           precipitation, a warmer column, a longer window. The headline valley outlook is the{" "}
           <strong className="font-semibold text-ink">full road-network run</strong>: the modified
           forecast is downscaled and turned into fresh snow, then Dijkstra runs from every mapped
           clinic and hospital over the drivable road graph to all {nSett} mapped settlements. It does
-          not forecast the weather — the forecast is the cached Open-Meteo snapshot the levers modify.
+          not forecast the weather — the levers only modify the forecast baseline.
           A fitted{" "}
           <strong className="font-semibold text-ink">{surroFamily}</strong> surrogate emulator, trained
           on {surroRuns} full road-network runs, is reported beside it as a comparison and drives the
@@ -342,7 +344,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
             </span>
           </div>
           <p className="mt-2 text-[11.5px] leading-relaxed text-ink-soft">
-            Sliders are relative to the cached forecast (changed levers are dotted red). Values
+            Sliders are relative to the bundled forecast baseline (changed levers are dotted red). Values
             outside the trained box are not evaluated — each slider stops at the range the surrogate
             was fitted on.
           </p>
@@ -618,7 +620,8 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
           <div>
             <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-glacier-dark">What the road-network run does</h4>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
-              Five storm levers modify the cached forecast; it is downscaled and turned into fresh
+              Five storm levers modify the bundled forecast baseline (the snapshot the model was
+              fitted to, not the live weather); it is downscaled and turned into fresh
               snow, then Dijkstra runs from every mapped clinic and hospital over the drivable road
               graph to all {nSett} mapped settlements. Seven valley numbers come out (fresh snow,
               valley snow and rain, the median and slowest-tenth journey to care, and two settlement

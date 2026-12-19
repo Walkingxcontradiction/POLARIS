@@ -122,11 +122,11 @@ before it leaves Core — it never appears in the API or the UI.
 | GET | `/v1/health` | both | Liveness, core + model version, uptime, cache stats |
 | GET | `/v1/contracts` | both | Schema id, envelope, modules, endpoint catalogue with audience |
 | GET | `/v1/meta` | both | Study area, graph, terrain, hubs, Storm Lab specs |
-| GET | `/v1/forecast` | both | Cached forecast snapshot and snowline (not live, not observed) |
-| GET | `/v1/situation` | both | Cached forecast as issued through the road model + full road-network valley outlook |
+| GET | `/v1/forecast` | both | Live Open-Meteo forecast when reachable (labelled cached snapshot fallback), snowline, regional METAR cross-check (forecast, not observed) |
+| GET | `/v1/situation` | both | Current forecast as issued through the road model + full road-network valley outlook |
 | GET | `/v1/terrain-grid` | both | Downsampled DEM grid for the elevation-gated overlay |
 | GET | `/v1/geo/terrain?lat&lng` | both | Point terrain: elevation, slope, distance to forecast snowline |
-| GET | `/v1/hubs` | both | Mapped health facilities and police posts (unverified OSM) |
+| GET | `/v1/hubs` | both | Mapped health facilities and police posts (OSM community records checked against OSM) + mapped Ski Patrol/fire responder records (informational, not routed) |
 | GET | `/v1/surrogate`, `/v1/surrogate/structure` | research | Fitted surrogate structure (trees or MLP weights) |
 | GET | `/v1/model` | research | Model evaluation: candidate race, per-head held-out scores, artifact hash |
 | GET | `/v1/validation` | research | Cross-validation against baselines (constant, ridge, MLP, boosted), empirical 80% error intervals, error by snow-load stratum, observational-validation status, uncertainty taxonomy, limitations |
@@ -205,7 +205,7 @@ design box** — not forecast skill and not agreement with observations.
 
 ### Snow-depth semantics (preserved across all front doors)
 
-* **KangriNAV default** = the cached forecast's lying snow (31 cm at Gulmarg
+* **KangriNAV default** = the current forecast's lying snow (31 cm at Gulmarg
   town) for the unmodified map and places.
 * **Shared LAB/NAV fresh-snow outlook** = full road-network run at default
   levers: **18.51 cm** fresh snow (surrogate comparison 18.53 cm; surrogate
@@ -258,7 +258,7 @@ from id), reproducible/comparable scenarios and clean error handling.
 |--------|-------------|----------------------------------------------------------------|
 | GET    | `/health`   | Liveness probe, returns `{"status": "ok"}`.                    |
 | GET    | `/meta`     | Study area, graph/terrain/model metadata, Storm Lab slider specs, mapped hubs. |
-| GET    | `/hubs`     | Mapped health facilities and police posts (unverified OSM records). |
+| GET    | `/hubs`     | Mapped health facilities and police posts (OSM community records checked against OSM) + mapped Ski Patrol/fire responder records (informational, not routed). |
 | POST   | `/simulate` | One scenario for a clicked point.                              |
 | GET    | `/docs`     | Interactive OpenAPI documentation.                             |
 
@@ -291,7 +291,23 @@ fallback), `depth_source` and `disclaimer`.
 * **Network, hubs, terrain:** OpenStreetMap via Overpass (Gulmarg bbox
   `74.22, 33.93, 74.54, 34.26`) and Copernicus DEM GLO-30, both fetched live on
   2026-12-16 and exported by `build_artifacts.py`. Every mapped facility is an
-  unverified OSM record. No fire station or Ski Patrol base is mapped here.
+  OSM community record, checked against live OSM by `build_osm_verification.py`
+  (`artifacts/osm_verification.json`: 49/49 bundled hubs present; OSM base
+  2026-12-19T04:49:27Z). Presence confirms only that OSM has the feature, not
+  that it is open, staffed or equipped. That script also lists mapped responder
+  records: Gulmarg Ski Patrol Office and Ski Patrol Hut inside the study area,
+  and five fire stations nearby (nearest: Firestation Pattan, ~19 km). These
+  responders are informational only and are not in the routing model or the
+  hospital ranking.
+* **Weather:** `forecast_public` fetches Open-Meteo live (Open-Meteo forecast
+  at Gulmarg town 34.04897, 74.39212, 2,650 m; 15-minute in-process TTL, 4 s
+  timeout; `KANGRI_LIVE_WEATHER=0` forces the bundled snapshot). Any failure
+  falls back to the bundled snapshot, labelled `source: "snapshot"` with
+  `live_error`. A real METAR observation from Srinagar airport (VISR, 1,655 m)
+  is attached as a regional cross-check only — never used for Gulmarg snow
+  depth or snowline. The valley outlook, surrogate and stress bench remain
+  computed on the bundled forecast baseline the surrogate was fitted to; this
+  is stated in the payload notes.
 * **Drivable network:** GEOFF's routable core minus track-class edges at or above
   2,700 m mean elevation. This excludes the mapped summer tracks up Apharwat /
   Kongdori / Mary Shoulder from vehicle routing; clicks beyond 1,500 m of the
@@ -305,8 +321,8 @@ fallback), `depth_source` and `disclaimer`.
 * **Snow-chains toggle:** a hypothetical scenario lever. It only reopens low-class
   roads that the base rule closes, when the depth is below 1.5× their threshold,
   at an assumed 0.45× speed factor. It is not fitted or validated.
-* **Full road-network model:** `network_model.valley_run` applies the cached
-  forecast moved by the levers, `engine.condition`, and Dijkstra over the
+* **Full road-network model:** `network_model.valley_run` applies the bundled
+  forecast baseline moved by the levers, `engine.condition`, and Dijkstra over the
   drivable graph from mapped health facilities to the 52 mapped settlements.
   This is the primary valley outlook, the default `simulate` depth and the
   impact depth.
@@ -319,8 +335,10 @@ fallback), `depth_source` and `disclaimer`.
   empirical error intervals measure fidelity to the road-network model inside the
   design box. No observational dataset is bundled; observational validation is
   reported as not claimed.
-* **No network access at runtime.** Travel times are free-flow model estimates;
-  delay is modelled, not live traffic.
+* **Network access at runtime is limited to weather:** the live Open-Meteo
+  forecast and the regional METAR cross-check, both optional with labelled
+  fallbacks. No live road-closure or traffic feed is connected; travel times
+  are free-flow model estimates and delay is modelled, not live traffic.
 
 ## Run locally
 

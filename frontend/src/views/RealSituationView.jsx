@@ -17,7 +17,7 @@ const chipClass = (on) =>
     on ? "border-ink bg-ink text-paper" : "border-ink/25 text-ink-soft hover:border-ink hover:text-ink"
   }`;
 
-/** Real situation view: the cached forecast exactly as issued, run through
+/** Real situation view: the current forecast (live Open-Meteo, else labelled cached snapshot) exactly as issued, run through
  * the road model with no what-if levers. */
 
 const num = (v, digits = 1) => {
@@ -437,7 +437,7 @@ function LoadingOrError({ error, onRetry }) {
       <section className="sheet p-5">
         <p className="kicker">Loading</p>
         <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
-          Running the cached forecast as issued through the road model…
+          Running the current forecast as issued through the road model…
         </p>
         <div className="mt-3 h-[2px] w-full overflow-hidden bg-ink/10" aria-hidden="true">
           <div className="load-bar" />
@@ -529,7 +529,7 @@ export default function RealSituationView({ onOpenLab, grid }) {
         <section className="sheet p-5">
           <p className="kicker text-signal">Real situation</p>
           <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
-            {data.reason || "No cached forecast snapshot is bundled with this backend."}
+            {data.reason || "No forecast is available from the backend (live fetch failed and no snapshot is bundled)."}
           </p>
         </section>
       </Frame>
@@ -537,6 +537,8 @@ export default function RealSituationView({ onOpenLab, grid }) {
   }
 
   const f = data.forecast || {};
+  const isLive = f.source === "live";
+  const obs = f.observation || null;
   const cur = f.current || {};
   const lying = Number(data.lying_snow_cm);
   const snowing = Boolean(data.snowing);
@@ -632,16 +634,56 @@ export default function RealSituationView({ onOpenLab, grid }) {
               What the forecast says, right now
             </h2>
           </div>
-          <span className="mt-1 border border-ink/25 px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-signal-dark">
-            {f.label || "External forecast product (cached)"}
+          <span
+            className={`mt-1 border px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] ${isLive ? "border-glacier bg-glacier-soft/60 text-glacier-dark" : "border-ochre/60 bg-ochre/10 text-signal-dark"}`}
+            data-forecast-source={f.source || "snapshot"}
+          >
+            {f.label || (isLive ? "Live Open-Meteo forecast" : "External forecast product (cached)")}
           </span>
         </div>
         <p className="mt-3 max-w-[76ch] text-[13px] leading-relaxed text-ink-soft">
-          This view takes the cached forecast exactly as issued — no levers, no invented snow — and
-          runs the same road model on the forecast&apos;s own snow depth: the same real forecast snow
-          the Overview map shows by default. This is the real forecast data the dashboard holds, but
-          it is a cached forecast, not a live observation.
+          {isLive ? (
+            <>
+              This view takes the <strong className="font-semibold text-ink">live Open-Meteo forecast</strong>{" "}
+              (fetched {stampLabel(f.live_fetched_at_utc || f.retrieved_at_utc)}) exactly as issued — no
+              levers, no invented snow — and runs the same road model on the forecast&apos;s own snow
+              depth: the same forecast snow the Overview map shows by default. It is a forecast (model
+              output), not an observation: snow depth is modelled, not measured.
+            </>
+          ) : (
+            <>
+              The live fetch failed, so this view takes the bundled{" "}
+              <strong className="font-semibold text-ink">cached forecast snapshot</strong>{" "}
+              {f.live_error ? `(${f.live_error}) ` : ""}exactly as issued — no levers, no invented snow —
+              and runs the same road model on the forecast&apos;s own snow depth. It is a cached
+              forecast, not live data and not an observation.
+            </>
+          )}
         </p>
+        <div
+          className="mt-3 max-w-[86ch] border-l-2 border-ochre bg-paper-dark/50 px-3 py-2"
+          data-observation-check
+        >
+          <p className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-ink-mute">
+            Real observation cross-check · regional, not Gulmarg
+          </p>
+          {obs ? (
+            <p className="mt-1 text-[11.5px] leading-relaxed text-ink-soft">
+              {obs.station || "Srinagar airport"} METAR: {obs.temperature_c ?? "—"}°C
+              {obs.weather ? `, ${obs.weather}` : ""}, observed {stampLabel(obs.observed_at_utc)} at{" "}
+              {obs.elevation_m ?? 1655} m
+              {obs.distance_km != null ? `, about ${obs.distance_km} km from Gulmarg` : ""}. A real
+              station observation, but in the valley — not at Gulmarg, and not used for the snow depth
+              or snowline.
+            </p>
+          ) : (
+            <p className="mt-1 text-[11.5px] leading-relaxed text-ink-soft">
+              The Srinagar airport METAR observation is unavailable right now
+              {f.observation_error ? ` (${f.observation_error})` : ""}. None is shown rather than a
+              stale or invented one.
+            </p>
+          )}
+        </div>
         <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 border-t border-ink/15 pt-3 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ink-mute">
           <span>
             Retrieved <span className="text-ink-soft">{stampLabel(f.retrieved_at_utc)}</span>
@@ -987,7 +1029,7 @@ export default function RealSituationView({ onOpenLab, grid }) {
           ) : (
             <>
               This block is not AI: it is the full road-network run with all five levers at their
-              defaults — the same numbers Snow Lab opens on. The cached forecast is downscaled, fresh
+              defaults — the same numbers Snow Lab opens on. The bundled forecast baseline (the snapshot the model was fitted to, not the live weather) is downscaled, fresh
               snow is computed, then Dijkstra runs from every mapped clinic and hospital over the
               drivable road graph to all {nSett} mapped settlements{nFac ? ` (${nFac} facilities)` : ""}.
               A fitted {model.family || "gradient boosting"} surrogate emulator
@@ -1055,11 +1097,16 @@ export default function RealSituationView({ onOpenLab, grid }) {
         </h3>
         <div className="mt-4 grid gap-x-8 gap-y-3.5 border-t border-ink/15 pt-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">A real forecast, cached</h4>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">
+              {isLive ? "A real forecast, fetched live" : "A real forecast, cached fallback"}
+            </h4>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
-              The weather inputs are the bundled cached forecast snapshot — {f.provider || "Open-Meteo"} —
-              retrieved {stampLabel(f.retrieved_at_utc)}. It is an external forecast product: not a
-              live feed and not a weather observation.
+              {isLive
+                ? `The weather inputs are fetched live from Open-Meteo (${f.provider || "Open-Meteo"}) when this page asks, at ${stampLabel(f.live_fetched_at_utc || f.retrieved_at_utc)}. It is an external forecast product (model output): live, but still a forecast — not an observation.`
+                : `The live Open-Meteo fetch is unavailable${f.live_error ? ` (${f.live_error})` : ""}, so the weather inputs are the bundled cached forecast snapshot — ${f.provider || "Open-Meteo"} — retrieved ${stampLabel(f.retrieved_at_utc)}. It is an external forecast product: not live and not a weather observation.`}
+              {obs
+                ? ` A real METAR observation from ${obs.station || "Srinagar airport"} (${obs.elevation_m ?? 1655} m, about ${obs.distance_km ?? 36} km away) is attached as a regional cross-check only.`
+                : " No observation cross-check is available right now."}
             </p>
           </div>
           <div>
@@ -1070,10 +1117,20 @@ export default function RealSituationView({ onOpenLab, grid }) {
             </p>
           </div>
           <div>
-            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">No live road closures</h4>
+            <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">No live road closures or traffic</h4>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
               Which road classes are shut comes from KangriNAV snow-depth thresholds applied to the
-              forecast depth — not from a road-authority advisory or police report.
+              forecast depth — not from a road-authority advisory or police report, and no live traffic
+              feed is connected. Check the{" "}
+              <a
+                href="https://trafficpolice.jk.gov.in/advisory.html"
+                target="_blank"
+                rel="noreferrer"
+                className="underline decoration-ochre underline-offset-2 hover:text-signal-dark"
+              >
+                official J&amp;K Traffic Police advisories
+              </a>{" "}
+              before travelling.
             </p>
           </div>
           <div>
@@ -1093,7 +1150,8 @@ export default function RealSituationView({ onOpenLab, grid }) {
           place or clicked-point response time are computed on the road graph without AI.
         </p>
         <p className="mt-3 border-t border-ink/10 pt-3 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-mute/80">
-          Forecast data: {f.provider || "Open-Meteo"} · snapshot fingerprint {f.fingerprint || "—"}
+          Forecast data: {f.provider || "Open-Meteo"} · {isLive ? "live fetch" : "cached snapshot"} fingerprint {f.fingerprint || "—"}
+          {obs ? ` · observation ${obs.icao || "VISR"} METAR ${obs.observed_at_utc || ""}` : ""}
         </p>
       </section>
     </Frame>

@@ -413,9 +413,9 @@ export default function App() {
     nextView({ mode: "route" });
     setReply({
       kind,
-      text: `SOS is routing only: it does not call or alert anyone.${extra ? ` ${extra}` : ""} The line on the map is the modelled drive-and-walk route from ${fromLabel} to the nearest mapped hospital under ${Math.round(
+      text: `SOS is routing only: it does not call, alert or dispatch anyone.${extra ? ` ${extra}` : ""} The line on the map is the modelled drive-and-walk route from ${fromLabel} to the nearest mapped hospital under ${Math.round(
         Number(effectiveDepth)
-      )} cm of lying snow; times are in Step 4 and Step 5 below. In a real emergency call the local authorities.`,
+      )} cm of lying snow; times are in Step 4 and Step 5 below. In a real emergency, tap Call 112 above to open your phone's dialler and call the local authorities.`,
     });
   };
 
@@ -448,7 +448,7 @@ export default function App() {
         if (fail.reason === "outside") {
           setReply({
             kind: "sos",
-            text: `${outsideGpsText(fail.lat, fail.lng)} SOS has not changed the route. If this is a real emergency, call local emergency services — 112 in India. You can tap the map where you are, then press SOS again${chipNote}`,
+            text: `${outsideGpsText(fail.lat, fail.lng)} SOS has not changed the route. If this is a real emergency, tap Call 112 above to open your phone's dialler (India's ERSS number). You can tap the map where you are, then press SOS again${chipNote}`,
             suggestions: fallback,
           });
           return;
@@ -467,7 +467,7 @@ export default function App() {
     nextView({ mode: "route" });
     setReply({
       kind: "info",
-      text: `Routing to ${h.name} (${h.nursing_home ? "nursing home, not a hospital" : h.type}), the facility you picked on the map. It is an unverified OpenStreetMap record; the line is the modelled route under ${Math.round(
+      text: `Routing to ${h.name} (${h.nursing_home ? "nursing home, not a hospital" : h.type}), the facility you picked on the map. It is an OpenStreetMap community record (checked against OSM; not proof it is open or staffed); the line is the modelled route under ${Math.round(
         Number(effectiveDepth)
       )} cm of lying snow.`,
     });
@@ -510,7 +510,7 @@ export default function App() {
       nextView({ mode: "route" });
       setReply({
         kind: "info",
-        text: `Routing to ${h.name} (${h.nursing_home ? "nursing home, not a hospital" : h.type}). It is a mapped facility in the OpenStreetMap records (unverified); the line is the modelled route under ${cm} cm of lying snow.`,
+        text: `Routing to ${h.name} (${h.nursing_home ? "nursing home, not a hospital" : h.type}). It is an OpenStreetMap community record (checked against OSM, but that does not confirm it is open or staffed); the line is the modelled route under ${cm} cm of lying snow.`,
       });
       return;
     }
@@ -558,7 +558,7 @@ export default function App() {
           fromLink
             ? "the depth from a shared KangriLAB link"
             : isForecast
-              ? "the cached forecast's modelled depth at Gulmarg town (not a gauge reading)"
+              ? "the current forecast's modelled depth at Gulmarg town (a forecast, not a gauge reading)"
               : "a what-if depth you set"
         }. Change it in Step 2.`,
       });
@@ -673,7 +673,7 @@ export default function App() {
       : result?.recommended_care
         ? `${fmtBig(result.recommended_care.snow_eta_min)} min to ${result.recommended_care.hub.name}`
         : sitCached
-          ? "Cached forecast — no new simulation"
+          ? "Last forecast on this device — no new simulation"
           : simState.error
             ? "No result — Kangri Core unreachable"
             : "Loading the result…";

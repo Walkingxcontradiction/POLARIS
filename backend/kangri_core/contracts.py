@@ -20,9 +20,12 @@ from . import CORE_VERSION, SCHEMA_ID, SCHEMA_VERSION
 
 #: Epistemic class of a result. Never mix these in a label or a sentence.
 SOURCES = {
-    "forecast": "cached external forecast product, not an observation and not live",
-    "dataset": "bundled static dataset or map record, not a live feed",
-    "observed": "measured observation",
+    "forecast": (
+        "external forecast product (model output), fetched live from Open-Meteo when reachable "
+        "and otherwise a clearly labelled cached snapshot; never an observation"
+    ),
+    "observation": "real weather-station observation (regional METAR cross-check, not at Gulmarg)",
+    "dataset": "bundled or OpenStreetMap map record, checked against OSM (community data, not an official register)",
     "simulation": "model simulation",
     "model_fit": "statistics of the fitted surrogate over its design box, not weather",
     "model_internals": "live state of the fitted model at one setting (weights, trees, activations)",
@@ -33,20 +36,23 @@ SOURCES = {
 #: with the honesty labels the two front ends display.
 ASSUMPTIONS: dict[str, list[str]] = {
     "meta": [
-        "The engine is loaded from the bundled artifacts/ directory; no network access at request time.",
-        "Hubs are unverified OpenStreetMap records; no fire station and no Ski Patrol base are mapped.",
+        "The engine loads bundled artifacts; the weather is fetched live from Open-Meteo when reachable and falls back to the bundled snapshot (labelled).",
+        "Hubs are OpenStreetMap community records checked against OSM; Mapped Ski Patrol and fire-station records are listed separately and are not in the routing model.",
     ],
     "forecast": [
-        "Cached Open-Meteo forecast snapshot, not live and not observed.",
+        "Live Open-Meteo forecast when reachable, otherwise the bundled snapshot (labelled source and live_error). A forecast (model output), not an observation.",
+        "Snow depth is modelled by the forecast provider, not measured at Gulmarg.",
+        "The observation cross-check is a real METAR from Srinagar airport (1,655 m), a regional check only, not Gulmarg.",
         "Snowline is the forecast freezing level; snow is only shown where the forecast puts it.",
     ],
     "situation": [
-        "Cached forecast as issued, with no what-if levers.",
+        "Current forecast as issued (live Open-Meteo when reachable, else the labelled cached snapshot), with no what-if levers.",
         "ETAs are free-flow road-network simulations, not live traffic.",
         "Hospital ranking is a simulation, not medical advice; police posts are excluded from medical ranking.",
     ],
     "hubs": [
-        "Unverified OpenStreetMap records: a marker means OSM records a feature there, not that it is open or staffed.",
+        "OpenStreetMap community records checked against live OSM: a present record means OSM has the feature, not that it is open, staffed or equipped.",
+        "Mapped Ski Patrol / fire / ambulance records are informational and are not in the routing model or the hospital ranking.",
     ],
     "terrain": [
         "Copernicus DEM downsampled for the overlay; elevation is terrain, not snow.",

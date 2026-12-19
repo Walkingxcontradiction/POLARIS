@@ -549,7 +549,7 @@ function LayersPanel({
           />
           <LayerToggle
             label="Health facilities"
-            hint="Hospitals and clinics from OpenStreetMap — unverified records"
+            hint="Hospitals and clinics from OpenStreetMap — community records, checked against OSM"
             color="#f59e0b"
             on={layers.health}
             onToggle={() => onToggle("health")}
@@ -557,7 +557,7 @@ function LayersPanel({
           />
           <LayerToggle
             label="Emergency services"
-            hint="Police stations from OpenStreetMap — unverified records"
+            hint="Police stations from OpenStreetMap — community records, checked against OSM"
             color="#38bdf8"
             on={layers.emergency}
             onToggle={() => onToggle("emergency")}
@@ -687,10 +687,10 @@ function MapLegend({ snowlineM, snowPossible, result }) {
           Reference places — click a dot to pick it
         </Row>
         <Row swatch={<Dot color="#f59e0b" />}>
-          Health facilities (hospital, clinic) — unverified OSM records
+          Health facilities (hospital, clinic) — OSM community records, checked against OSM
         </Row>
         <Row swatch={<Dot color="#38bdf8" />}>
-          Emergency services (police) — unverified OSM records
+          Emergency services (police) — OSM community records, checked against OSM
         </Row>
         {result && (
           <Row swatch={<span className="block h-[9px] w-[9px] rotate-45 bg-[#f8fafc] ring-1 ring-[#070c18]" />}>
@@ -699,7 +699,7 @@ function MapLegend({ snowlineM, snowPossible, result }) {
         )}
       </ul>
       <p className="mt-2.5 border-t border-white/10 pt-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.1em] text-[#71839c]">
-        Simulation only · modelled delay, not live traffic · free-flow assumptions
+        Simulation only · modelled delay, not live traffic · no live road closures (check trafficpolice.jk.gov.in/advisory.html) · free-flow assumptions
       </p>
       </div>
       )}
@@ -765,7 +765,7 @@ function Overview({
   const toggleLayer = useCallback((key) => setLayers((l) => ({ ...l, [key]: !l[key] })), []);
 
   // Health facilities (hospital, clinic) and emergency services (police) are
-  // separate layers, both cut from the same unverified OSM hub list.
+  // separate layers, both cut from the same OSM hub list (checked against OSM).
   const isEmergencyHub = (h) => /police|fire|emergency|rescue|ambulance/i.test(String(h?.type || ""));
   const healthHubs = useMemo(() => hubs.filter((h) => !isEmergencyHub(h)), [hubs]);
   const emergencyHubs = useMemo(() => hubs.filter((h) => isEmergencyHub(h)), [hubs]);
@@ -1064,8 +1064,8 @@ function Overview({
               ) : (
                 <>
                   {hasSnow
-                    ? `Cached Open-Meteo forecast depth at Gulmarg town (2,650 m)${snowAt ? `, ${snowAt}` : ""} — modelled, not a gauge reading. `
-                    : "Waiting for the cached forecast's snow depth. "}
+                    ? `Current Open-Meteo forecast depth at Gulmarg town (2,650 m)${snowAt ? `, ${snowAt}` : ""} — a forecast (model output), not a gauge reading. `
+                    : "Waiting for the current forecast's snow depth. "}
                   Read-only here; change it in Snow Lab (04).
                 </>
               )}
@@ -1174,8 +1174,9 @@ function Overview({
             </h2>
             <p className="mt-1.5 text-[11.5px] leading-snug text-ink-soft">
               This map runs on the real forecast snow and the road graph — no AI. Snow Lab&apos;s
-              valley outlook is the full road-network run too. Forecast (03) is the cached Open-Meteo
-              forecast, shown as issued.
+              valley outlook is the full road-network run too. Forecast (03) is the current Open-Meteo
+              forecast (live fetch, or the labelled cached snapshot when the live fetch fails), shown
+              as issued.
             </p>
             <details className="group mt-2">
               <summary className="cursor-pointer list-none font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#8ea2bd] transition hover:text-white">
@@ -1210,8 +1211,8 @@ function Overview({
                   No AI
                 </span>
                 <span className="text-[11.5px] leading-snug text-ink-soft">
-                  <strong className="font-semibold text-ink">Forecast (03)</strong> — the cached
-                  Open-Meteo forecast, shown as issued.
+                  <strong className="font-semibold text-ink">Forecast (03)</strong> — the current
+                  Open-Meteo forecast (live fetch, or labelled cached snapshot fallback), shown as issued.
                 </span>
               </li>
             </ul>

@@ -28,7 +28,7 @@ const CLOSURE = [
 ];
 
 const CHAIN = [
-  ["A", "Forecast snowline", "The cached Open-Meteo forecast's freezing level becomes the snowline. Ground above it is where snow can fall."],
+  ["A", "Forecast snowline", "The Open-Meteo forecast's freezing level becomes the snowline. The forecast is fetched live when reachable (the bundled snapshot is the labelled fallback). Ground above the snowline is where snow can fall."],
   ["B", "Terrain mask", "The 30 m Copernicus elevation grid is cut at the snowline, so flakes and accumulation only cover high ground."],
   ["C", "Surrogate emulator (Snow Lab)", "The only AI in KangriNAV. Five levers on the forecast feed a fitted gradient-boosting surrogate - boosted trees, with a lower-scoring neural network (MLP) kept as a comparison candidate in the panel - which emulates the road-network runs in milliseconds. It is reported beside the full road-network valley outlook as a comparison, drives the live model panel and the KangriLAB stress bench, and is shown as a labelled fallback if that run is unavailable. It is not used on the Overview or Real situation maps."],
   ["D", "Road graph", "The lying snow — the real forecast snow by default, or the fresh-snow depth of a storm you send from Snow Lab (from the full road-network outlook, or the labelled surrogate fallback) — sets which road classes close. Dijkstra over the OSM graph returns the route, split into driven, walked and approach legs."],
@@ -104,6 +104,10 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
   const tstats = terrain.stats || {};
   const fl = forecast?.available ? forecast : meta.forecast || {};
   const hubs = Array.isArray(meta.hubs) ? meta.hubs : [];
+  const responders = Array.isArray(meta.responders) ? meta.responders : [];
+  const osmVer = meta.osm_verification || null;
+  const fcLive = forecast?.available ? forecast.source === "live" : null;
+  const fcObs = forecast?.available ? forecast.observation || null : null;
   const hubCounts = hubs.reduce((acc, h) => {
     acc[h.type] = (acc[h.type] || 0) + 1;
     return acc;
@@ -124,8 +128,10 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
           What this is built on
         </h2>
         <p className="mt-3 max-w-[74ch] text-[13px] leading-relaxed text-ink-soft">
-          Open map data, a satellite base map, a public elevation model, a cached weather forecast
-          and one AI — a surrogate fitted to the KangriNAV road-network runs, used in Snow Lab only.
+          Open map data, a satellite base map, a public elevation model, Open-Meteo weather (fetched
+          live when reachable, else the labelled cached snapshot) with a real METAR observation
+          cross-check, and one AI — a surrogate fitted to the KangriNAV road-network runs, used in
+          Snow Lab only.
           Every piece is listed here with its limits, so a number on the dashboard can be traced to
           where it came from.
         </p>
@@ -195,12 +201,13 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
                   Open-Meteo forecast
                 </th>
                 <td className="py-3 pr-5 align-top">
-                  Cached hourly forecast at Gulmarg town (2,650 m): temperature, snowfall, precipitation, snow depth, freezing level, wind, cloud. A forecast product — not observed, not live.
+                  Hourly forecast at Gulmarg town (2,650 m): temperature, snowfall, precipitation, snow depth, freezing level, wind, cloud. Fetched live from Open-Meteo when reachable, else the bundled cached snapshot (labelled). A forecast (model output) — not observed; snow depth is modelled, not measured.{fcObs ? ` Real observation cross-check: ${fcObs.icao || "VISR"} METAR from ${fcObs.station || "Srinagar airport"} (${fcObs.elevation_m ?? 1655} m, regional only, not Gulmarg).` : ""}
                 </td>
                 <td className="py-3 align-top font-mono text-[10.5px]">
                   {fl.period ? String(fl.period).replace(" to ", " → ") : "—"}
                   <br />
-                  {fl.retrieved_at_utc ? `retrieved ${stampLabel(fl.retrieved_at_utc)}` : ""}
+                  {fcLive === true ? "live fetch " : fcLive === false ? "cached fallback " : "retrieved "}
+                  {fl.retrieved_at_utc ? stampLabel(fl.retrieved_at_utc) : ""}
                   {fl.fingerprint ? ` · ${fl.fingerprint}` : ""}
                 </td>
               </tr>
@@ -218,7 +225,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
                   OpenStreetMap facilities
                 </th>
                 <td className="py-3 pr-5 align-top">
-                  Mapped hospitals, clinics and police posts that can be assigned as responders. Every record is unverified; no fire station and no Ski Patrol base is mapped.
+                  Mapped hospitals, clinics and police posts that can be assigned as responders. OpenStreetMap community records, checked against live OSM{osmVer?.checked_at_utc ? ` on ${stampLabel(osmVer.checked_at_utc)} (${osmVer.hubs_checked?.present_in_osm} of ${osmVer.hubs_checked?.count} found)` : ""}: a present record means OSM has the feature, not that it is open, staffed or equipped.{responders.length ? ` Also ${responders.length} mapped Ski Patrol / fire-station records (OSM), informational only and not in the routing model.` : ""}
                 </td>
                 <td className="py-3 align-top font-mono text-[10.5px]">
                   {hubs.length} records{hubSummary ? ` · ${hubSummary}` : ""}
@@ -423,11 +430,12 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
           {[
             "Travel times are free-flow model estimates, not guaranteed response times or live dispatch.",
             "Road closures follow assumed snow-depth thresholds, not orders or conditions reported by any road authority.",
-            "The forecast is a cached external product (Open-Meteo) for a fixed window; it is not live and not observed weather.",
-            "Facilities are unverified OpenStreetMap records. Similarly named places can be duplicated, and no fire station or Ski Patrol base is mapped.",
+            "The forecast is an external product (Open-Meteo), fetched live when reachable and otherwise a labelled cached snapshot. Either way it is a forecast (model output), not an observation, and snow depth is modelled, not measured at Gulmarg. The METAR cross-check is from Srinagar airport in the valley, not Gulmarg.",
+            "Facilities are OpenStreetMap community records checked against live OSM; presence does not confirm a facility is open, staffed or equipped, and similarly named places can be duplicated. Mapped Ski Patrol and fire-station records are informational and not in the routing model.",
+            "No live road-closure or traffic feed is connected: closure classes follow KangriNAV's own thresholds, and ETAs assume free-flow speeds. Check the official J&K Traffic Police advisories (trafficpolice.jk.gov.in/advisory.html) before travelling.",
             "Ski runs, ropeways, informal tracks and helicopter access are not in the routing graph; the off-road approach is a foot party on mapped tracks only.",
             "Avalanche hazard, slope stability, bridge condition and building safety are not assessed.",
-            "The valley outlook is the full road-network model. The AI surrogate is a regression fit to those runs on the cached forecast: it is shown beside the outlook as a comparison, drives the model panel and stress bench, and is labelled as a fallback if the road-network run is unavailable. A neural network was trained on the same runs, scored lower, and is kept as a comparison candidate. Neither layer forecasts weather; both reproduce model runs.",
+            "The valley outlook is the full road-network model. The AI surrogate is a regression fit to those runs on the bundled forecast baseline (the snapshot the surrogate was fitted to, not the live weather): it is shown beside the outlook as a comparison, drives the model panel and stress bench, and is labelled as a fallback if the road-network run is unavailable. A neural network was trained on the same runs, scored lower, and is kept as a comparison candidate. Neither layer forecasts weather; both reproduce model runs.",
           ].map((t, i) => (
             <li key={i} className="flex gap-2 text-[11.5px] leading-relaxed text-ink-soft">
               <span className="mt-[6px] h-[5px] w-[5px] shrink-0 bg-signal" aria-hidden="true" />

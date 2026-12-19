@@ -70,8 +70,8 @@ export function provenanceLine(contract) {
 export function basisLine(contract) {
   const b = contract?.basis;
   if (contract?.hypothetical === true) return "Hypothetical what-if: these conditions differ from the forecast as issued";
-  if (b === "forecast_depth") return "Forecast conditions: lying snow from the cached forecast, no what-if";
-  if (b === "road_network_fresh_snow") return "Forecast as issued: fresh snow from the full road-network outlook over the cached forecast";
+  if (b === "forecast_depth") return "Forecast conditions: lying snow from the current forecast (live fetch or labelled snapshot), no what-if";
+  if (b === "road_network_fresh_snow") return "Forecast as issued: fresh snow from the full road-network outlook over the forecast baseline";
   if (b === "surrogate_fresh_snow") return "Forecast as issued: surrogate estimate (full road-network run unavailable)";
   if (b === "forecast_as_issued") return "Forecast as issued: no what-if levers";
   return "";
@@ -82,7 +82,7 @@ export function forecastLine(contract) {
   const f = contract?.forecast;
   if (!f) return "";
   const parts = [
-    f.label || "forecast snapshot",
+    f.source === "live" ? "live Open-Meteo forecast" : f.label || "forecast snapshot",
     f.fingerprint ? `fingerprint ${f.fingerprint}` : null,
     f.period ? `window ${f.period}` : null,
     f.is_stale ? "marked stale" : null,

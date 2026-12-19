@@ -38,6 +38,17 @@ from scipy.sparse.csgraph import dijkstra as cs_dijkstra
 
 ARTIFACTS = Path(__file__).resolve().parent / "artifacts"
 
+try:  # live weather is optional: any failure falls back to the bundled snapshot
+    from kangri_core.weather import LiveWeather, haversine_km, live_enabled
+except Exception:  # noqa: BLE001 - keep the engine importable standalone
+    LiveWeather = None  # type: ignore[assignment]
+    haversine_km = None  # type: ignore[assignment]
+    live_enabled = lambda: False  # type: ignore[assignment]
+
+#: Forecast location used by the bundled snapshot: Gulmarg town (Gulmarg Market pin).
+FORECAST_LAT = 34.04897
+FORECAST_LNG = 74.39212
+
 #: Scenario lever for snow chains on low-class roads (assumption, see module docstring).
 CHAINS_CLOSURE_MULTIPLIER = 1.5
 CHAINS_LOW_SPEED_FACTOR = 0.45
@@ -313,6 +324,17 @@ class GulmargEngine:
         self.area = meta["area"]
         self.w, self.s, self.e, self.n = [float(v) for v in self.area["bbox"]]
         self.ref_elev = float(self.area["reference_elevation_m"])
+        # Live Open-Meteo forecast + METAR observation cross-check (optional; the
+        # bundled snapshot stays the model baseline for the fitted surrogate).
+        self.live_weather = (
+            LiveWeather(FORECAST_LAT, FORECAST_LNG, self.ref_elev)
+            if (LiveWeather is not None and live_enabled()) else None
+        )
+        # OSM verification / responders built by build_osm_verification.py (optional).
+        vpath = self.dir / "osm_verification.json"
+        self.osm_verification = (
+            json.loads(vpath.read_text(encoding="utf-8")) if vpath.exists() else None
+        )
 
         gd = np.load(self.dir / "graph_data.npz", allow_pickle=False)
         with (self.dir / "graph_meta.pkl").open("rb") as fh:
@@ -1527,15 +1549,32 @@ class GulmargEngine:
             "lat": round(float(hub["lat"]), 6), "lng": round(float(hub["lon"]), 6),
             "coordinates": [round(float(hub["lat"]), 6), round(float(hub["lon"]), 6)],
             "elevation_m": round(float(hub["elevation_m"]), 0) if np.isfinite(hub["elevation_m"]) else None,
-            "osm_id": hub["osm_id"], "operational_status": hub["operational_status"],
+            "osm_id": hub["osm_id"],
+            # The bundled record says "unverified (OSM record)"; the API states it
+            # plainly: this is an OSM community record whose working status is
+            # not confirmed (even when the live OSM check finds the feature).
+            "operational_status": "status not confirmed (OSM community record)",
         }
         if _is_nursing_home(hub):
             # The OSM tag may say hospital/clinic, but a nursing home is not a
             # hospital: say so on the record so every front end can too.
             d["nursing_home"] = True
+        ver = getattr(self, "osm_verification", None) or {}
+        hc = ver.get("hubs_checked") or {}
+        if hc.get("checked_at_utc"):
+            missing_ids = {str(m.get("osm_id")) for m in (hc.get("missing_from_osm") or [])}
+            d["record"] = "OpenStreetMap (community data)"
+            d["osm_checked_at_utc"] = hc.get("checked_at_utc")
+            d["osm_present"] = str(hub.get("osm_id")) not in missing_ids
         if extra:
             d.update(extra)
         return d
+
+    def responders_public(self) -> list[dict[str, Any]]:
+        """Mapped Ski Patrol / fire / ambulance records from the OSM verification
+        artifact. Informational only: they are not part of the routing model."""
+        v = getattr(self, "osm_verification", None) or {}
+        return list(v.get("responders") or [])
 
     # ------------------------------------------------------ delay on the map
     def _coord_dist_m(self, a: list[float], b: list[float]) -> float:
@@ -2337,14 +2376,30 @@ class GulmargEngine:
             return {"available": False}
         return {"available": True, **self.elev_grid}
 
+    def _observation(self) -> dict[str, Any] | None:
+        lw = getattr(self, "live_weather", None)
+        if lw is None:
+            return None
+        try:
+            return lw.observation()
+        except Exception:  # noqa: BLE001 - observation is optional
+            return None
+
     def forecast_public(self) -> dict[str, Any]:
-        """The cached Open-Meteo forecast snapshot as a compact hourly series,
-        plus a daily summary and a snowline derived from the forecast's
-        freezing level. This is a cached external forecast product, not an
-        observation and not live data."""
-        f = self.forecast_series
+        """The current Open-Meteo forecast as a compact hourly series, plus a
+        daily summary and a snowline derived from the forecast's freezing
+        level. This is an external forecast product (model output), not an
+        observation: it is fetched live from Open-Meteo when reachable, with
+        the bundled snapshot served - clearly labelled - when it is not."""
+        live = getattr(self, "live_weather", None)
+        live_series, live_error = live.series() if live is not None else (None, None)
+        source = "live" if live_series else "snapshot"
+        f = live_series or self.forecast_series
         if not f:
             return {"available": False}
+        if source == "snapshot" and live is not None:
+            reason = live_error or "live fetch disabled"
+            f = {**f, "label": f"{f.get('label') or 'EXTERNAL FORECAST PRODUCT (cached)'} - live fetch unavailable, using bundled snapshot ({reason})"}
         times = list(f.get("times") or [])
         v = f.get("variables") or {}
         n = len(times)
@@ -2444,8 +2499,19 @@ class GulmargEngine:
             return round(float(sum(vals)), 2)
 
         # Hourly series as compact parallel arrays.
+        live_at = f.get("retrieved_at_utc") if source == "live" else None
+        obs = self._observation()
         return {
             "available": True,
+            "source": source,
+            "live": source == "live",
+            "live_fetched_at_utc": live_at,
+            "live_error": None if source == "live" else (live_error or ("live fetch disabled" if live is None else None)),
+            "snapshot_fingerprint": (self.forecast_series or {}).get("fingerprint"),
+            "observation": obs,
+            "observation_error": (
+                getattr(live, "observation_error", lambda: None)() if (live is not None and obs is None) else None
+            ),
             "provider": f.get("provider", "Open-Meteo"),
             "label": f.get("label", ""),
             "fingerprint": f.get("fingerprint"),
@@ -2493,9 +2559,23 @@ class GulmargEngine:
             },
             "units": f.get("units") or {},
             "note": (
-                "Cached external forecast product from Open-Meteo for Gulmarg town "
-                f"({int(round(self.ref_elev))} m). A forecast, not an observation; valid "
-                f"only for the cached period {f.get('period') or times[0] + ' to ' + times[-1]}."
+                (
+                    "Live external forecast product fetched from Open-Meteo for Gulmarg town "
+                    f"({int(round(self.ref_elev))} m) at {live_at}. A forecast (model output), not an "
+                    "observation; snow depth is modelled, not measured. "
+                    + (
+                        "A real METAR observation from Srinagar airport is attached as a regional "
+                        "cross-check only (lower elevation, not Gulmarg)."
+                        if obs else "The observation cross-check is unavailable right now."
+                    )
+                )
+                if source == "live" else
+                (
+                    "Bundled cached external forecast product from Open-Meteo for Gulmarg town "
+                    f"({int(round(self.ref_elev))} m). A forecast, not an observation; valid "
+                    f"only for the cached period {f.get('period') or times[0] + ' to ' + times[-1]}. "
+                    f"Live fetch unavailable: {live_error or 'disabled'}."
+                )
             ),
         }
 
@@ -2574,8 +2654,16 @@ class GulmargEngine:
 
         return {
             "available": True,
+            "source": f.get("source"),
+            "live": f.get("live"),
+            "live_fetched_at_utc": f.get("live_fetched_at_utc"),
+            "live_error": f.get("live_error"),
+            "observation": f.get("observation"),
             "forecast": {
                 "provider": f.get("provider"), "label": f.get("label"),
+                "source": f.get("source"), "live": f.get("live"),
+                "live_fetched_at_utc": f.get("live_fetched_at_utc"),
+                "live_error": f.get("live_error"), "observation": f.get("observation"),
                 "fingerprint": f.get("fingerprint"), "is_stale": f.get("is_stale"),
                 "period": f.get("period"), "retrieved_at_utc": f.get("retrieved_at_utc"),
                 "timezone": f.get("timezone"), "now": f.get("now"),
@@ -2591,15 +2679,24 @@ class GulmargEngine:
             "lying_snow_cm": lying_cm,
             "snowing": snowing,
             "regime": cond.name,
-            "snow_basis": "the forecast's modelled snow depth at Gulmarg town — not a measured depth",
+            "snow_basis": (
+                "the live Open-Meteo forecast's modelled snow depth at Gulmarg town - a forecast "
+                "(model output), not a measured depth"
+                if f.get("source") == "live" else
+                "the cached forecast snapshot's modelled snow depth at Gulmarg town - a forecast "
+                "(model output), not a measured depth"
+            ),
             "road_classes": road_classes,
             "places": places,
             "outlook": self.surrogate_predict(None),
             "note": (
                 "The forecast as issued, with every Snow Lab lever at its default. Lying snow is "
-                "the cached forecast's snow depth at Gulmarg town; routes and ETAs come from the "
-                "road graph at that depth. The valley-wide figures are the fitted surrogate's "
-                "prediction for the same unmodified forecast."
+                + ("the live Open-Meteo forecast's " if f.get("source") == "live" else
+                   "the cached forecast snapshot's ")
+                + "modelled snow depth at Gulmarg town (forecast model output, not a measured "
+                "depth); routes and ETAs come from the road graph at that depth. The valley-wide "
+                "figures are computed on the model's bundled forecast baseline (the snapshot the "
+                "surrogate was fitted to), not on the live weather."
             ),
             "disclaimer": DISCLAIMER,
         }
@@ -2618,8 +2715,26 @@ class GulmargEngine:
                 "source": self.meta["infrastructure"]["source"],
                 "retrieved_at_utc": self.meta["infrastructure"]["retrieved_at_utc"],
                 "note": self.meta["infrastructure"]["note"],
+                "osm_verification": self._osm_verification_summary(),
             },
             "generated_at_utc": self.meta["generated_at_utc"],
+        }
+
+    def _osm_verification_summary(self) -> dict[str, Any] | None:
+        v = getattr(self, "osm_verification", None)
+        if not v:
+            return None
+        return {
+            "source": v.get("source"),
+            "checked_at_utc": v.get("retrieved_at_utc"),
+            "osm_base_timestamp": v.get("osm_base_timestamp"),
+            "hubs_checked": {
+                "count": (v.get("hubs_checked") or {}).get("count"),
+                "present_in_osm": (v.get("hubs_checked") or {}).get("present_in_osm"),
+                "missing_from_osm": (v.get("hubs_checked") or {}).get("missing_from_osm") or [],
+            },
+            "counts": v.get("counts") or {},
+            "note": v.get("note"),
         }
 
     def hubs_public(self) -> list[dict[str, Any]]:
@@ -2632,6 +2747,8 @@ class GulmargEngine:
             "terrain": self.meta["terrain"],
             "forecast": self.meta.get("forecast"),
             "hubs": self.hubs_public(),
+            "responders": self.responders_public(),
+            "osm_verification": self._osm_verification_summary(),
             "storm_lab": {
                 "param_specs": self.meta["storm_lab"]["param_specs"],
                 "targets": self.meta["storm_lab"]["targets"],
