@@ -244,7 +244,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
     return (
       <Frame>
         <section className="sheet p-5">
-          <p className="kicker">05 — Data</p>
+          <p className="kicker">05 · Data</p>
           <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">Loading the dataset metadata…</p>
           <div className="mt-3 h-[2px] w-full overflow-hidden bg-ink/10" aria-hidden="true">
             <div className="load-bar" />
@@ -304,7 +304,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
       <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="kicker text-signal">05 — Data</p>
+            <p className="kicker text-signal">05 · Data</p>
             <h2 className="mt-2 font-display text-[32px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[42px]">
               Every dataset, laid out
             </h2>
@@ -355,7 +355,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
         title="Open-Meteo at Gulmarg town, hour by hour"
         note={
           f
-            ? `${f.provider || "Open-Meteo"} · ${hourly.length} hourly points (${String(f.period || "").replace(" to ", " → ")}) · ${fcLive ? `fetched live ${stampLabel(f.retrieved_at_utc)}` : `cached snapshot retrieved ${stampLabel(f.retrieved_at_utc)}; live fetch unavailable${f.live_error ? ` (${f.live_error})` : ""}`} — a forecast (model output), not an observation; snow depth is modelled, not measured.`
+            ? `${f.provider || "Open-Meteo"} · ${hourly.length} hourly points (${String(f.period || "").replace(" to ", " → ")}) · ${fcLive ? `fetched live ${stampLabel(f.retrieved_at_utc)}` : `cached snapshot retrieved ${stampLabel(f.retrieved_at_utc)}; live fetch unavailable${f.live_error ? ` (${f.live_error})` : ""}`}: a forecast (model output), not an observation; snow depth is modelled, not measured.`
             : forecastError || "The forecast is not loaded yet."
         }
         right={
@@ -386,7 +386,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
               {[
                 ["Forecast hour (now_index)", `${nowIdx ?? "—"} · ${f.now ? dateTimeLabel(f.now) : "—"}`],
                 ["Snowline", f.snowline_m != null ? `${num(f.snowline_m, 0)} m` : "—"],
-                ["Snow possible", f.snow_possible ? "Yes — snow above the snowline" : "No — snowline above the terrain"],
+                ["Snow possible", f.snow_possible ? "Yes: snow above the snowline" : "No: snowline above the terrain"],
                 ["Current lying snow (depth)", cm(Number(f.current?.snow_depth_m) * 100)],
               ].map(([k, v]) => (
                 <div key={k} className="border-l-2 border-ink/20 pl-3">
@@ -627,7 +627,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
       <Section
         kicker="Real situation · road classes"
         title="Which road classes are shut at the forecast's lying snow"
-        note="KangriNAV planning thresholds applied to the forecast's own snow depth — not published road-authority criteria, not a live closure report, and no live traffic feed is connected. Official advisories: trafficpolice.jk.gov.in/advisory.html."
+        note="KangriNAV planning thresholds applied to the forecast's own snow depth, not published road-authority criteria, not a live closure report, and no live traffic feed is connected. Official advisories: trafficpolice.jk.gov.in/advisory.html."
         right={<RawLink path="/v1/situation" />}
       >
         {roadClasses.length > 0 ? (
@@ -743,7 +743,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
               </tbody>
             </table>
             {grid?.available && (
-              <p className="mt-2 font-mono text-[9px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+              <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
                 Snow overlay grid: {grid.rows} × {grid.cols} (downsampled ×{grid.step} from {grid.source_rows} × {grid.source_cols}),
                 min {num(grid.min_m, 0)} m, max {num(grid.max_m, 0)} m.
               </p>
@@ -755,8 +755,8 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
       {/* ---------------- hubs ---------------- */}
       <Section
         kicker="Facilities · OpenStreetMap records"
-        title="Mapped health facilities and police posts — OSM community records"
-        note={`${hubs.length} OpenStreetMap hospital, clinic and police records that can be assigned as responders. ${osmVer?.checked_at_utc ? `Checked against live OSM on ${stampLabel(osmVer.checked_at_utc)}: ${osmVer.hubs_checked?.present_in_osm} of ${osmVer.hubs_checked?.count} records were found (${(osmVer.hubs_checked?.missing_from_osm || []).length} missing).` : "Not yet checked against live OSM."} A record being present means OSM has the feature — not that it is open, staffed or equipped.`}
+        title="Mapped health facilities and police posts: OSM community records"
+        note={`${hubs.length} OpenStreetMap hospital, clinic and police records that can be assigned as responders. ${osmVer?.checked_at_utc ? `Checked against live OSM on ${stampLabel(osmVer.checked_at_utc)}: ${osmVer.hubs_checked?.present_in_osm} of ${osmVer.hubs_checked?.count} records were found (${(osmVer.hubs_checked?.missing_from_osm || []).length} missing).` : "Not yet checked against live OSM."} A record being present means OSM has the feature, not that it is open, staffed or equipped.`}
         right={
           <div className="flex flex-wrap items-center gap-1.5">
             {hubs.length > 0 && (
@@ -875,7 +875,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
                     <td className="whitespace-nowrap py-2 pr-4 text-right font-mono text-[10px] text-ink-soft">{num(r.lat, 5)}, {num(r.lng, 5)}</td>
                     <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(r.distance_from_gulmarg_market_km, 1)} km</td>
                     <td className="py-2 pr-4 font-mono text-[10px] uppercase tracking-[0.06em] text-ink-soft">{r.within_study_area ? "yes" : "no"}</td>
-                    <td className="py-2 font-mono text-[10px] uppercase tracking-[0.06em] text-ink-mute">no — informational</td>
+                    <td className="py-2 font-mono text-[10px] uppercase tracking-[0.06em] text-ink-mute">no: informational</td>
                   </tr>
                 ))}
               </tbody>
@@ -935,7 +935,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
 
       {/* ---------------- surrogate structure ---------------- */}
       <Section
-        kicker="Surrogate emulator — structure"
+        kicker="Surrogate emulator: structure"
         title="What the fitted model is made of"
         note={
           surrogate?.available

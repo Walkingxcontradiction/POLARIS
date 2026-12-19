@@ -1,0 +1,475 @@
+{
+ "generated_at_utc": "2026-12-19T05:49:26+00:00",
+ "experiments": [
+  {
+   "id": "E1",
+   "name": "Forecast 2 m temperature skill by lead time (Srinagar airport)",
+   "status": "PARTIAL",
+   "independent_data": [
+    "VISR METAR archive (Iowa Environmental Mesonet)",
+    "Open-Meteo previous-runs archive"
+   ],
+   "period": [
+    [
+     "2025-11-01",
+     "2026-03-31"
+    ],
+    [
+     "2026-11-01",
+     "2026-12-17"
+    ]
+   ],
+   "n_metar_reports": 1029,
+   "n_matched": 1028,
+   "metrics_by_lead_day": {
+    "day0": {
+     "n": 1026,
+     "mae": 2.415,
+     "rmse": 2.986,
+     "bias": 0.017,
+     "corr": 0.856
+    },
+    "day1": {
+     "n": 1026,
+     "mae": 2.538,
+     "rmse": 3.098,
+     "bias": -0.043,
+     "corr": 0.844
+    },
+    "day2": {
+     "n": 1026,
+     "mae": 2.585,
+     "rmse": 3.125,
+     "bias": 0.009,
+     "corr": 0.843
+    },
+    "day3": {
+     "n": 1026,
+     "mae": 2.635,
+     "rmse": 3.166,
+     "bias": 0.077,
+     "corr": 0.838
+    },
+    "day5": {
+     "n": 1026,
+     "mae": 2.692,
+     "rmse": 3.321,
+     "bias": 0.068,
+     "corr": 0.822
+    }
+   },
+   "method": "Hourly Open-Meteo best-match forecast issued d days before the valid time, at the airport coordinates and elevation, vs the METAR temperature at the nearest hour. Temporally independent: no model in KangriNAV was fitted to these observations.",
+   "limitations": [
+    "Validated at Srinagar airport (1,655 m, valley floor, ~35 km from Gulmarg), not at Gulmarg (2,650 m).",
+    "No public routine observation station exists at Gulmarg, so Gulmarg forecast skill remains UNVERIFIED.",
+    "METAR temperatures are whole degrees C (quantisation error up to 0.5 C)."
+   ],
+   "elapsed_s": 25.4,
+   "run_at_utc": "2026-12-19T05:42:25+00:00"
+  },
+  {
+   "id": "E2",
+   "name": "Forecast precipitation occurrence (hourly, >= 0.1 mm) vs METAR present weather",
+   "status": "PARTIAL",
+   "independent_data": [
+    "VISR METAR present-weather codes"
+   ],
+   "metrics_by_lead_day": {
+    "day1": {
+     "n": 1028,
+     "hits": 53,
+     "false_alarms": 85,
+     "misses": 9,
+     "correct_negatives": 881,
+     "accuracy": 0.909,
+     "pod": 0.855,
+     "far": 0.616,
+     "precision": 0.384,
+     "recall": 0.855,
+     "f1": 0.53,
+     "csi": 0.361,
+     "hss": 0.487,
+     "base_rate_observed": 0.06
+    },
+    "day2": {
+     "n": 1028,
+     "hits": 50,
+     "false_alarms": 83,
+     "misses": 12,
+     "correct_negatives": 883,
+     "accuracy": 0.908,
+     "pod": 0.806,
+     "far": 0.624,
+     "precision": 0.376,
+     "recall": 0.806,
+     "f1": 0.513,
+     "csi": 0.345,
+     "hss": 0.469,
+     "base_rate_observed": 0.06
+    },
+    "day3": {
+     "n": 1028,
+     "hits": 48,
+     "false_alarms": 95,
+     "misses": 14,
+     "correct_negatives": 871,
+     "accuracy": 0.894,
+     "pod": 0.774,
+     "far": 0.664,
+     "precision": 0.336,
+     "recall": 0.774,
+     "f1": 0.468,
+     "csi": 0.306,
+     "hss": 0.419,
+     "base_rate_observed": 0.06
+    }
+   },
+   "method": "Event = forecast hourly precipitation >= 0.1 mm; observed event = METAR present-weather group with RA/SN/DZ/SG/PL/GR/GS/SH/TS at the station (VC excluded).",
+   "limitations": [
+    "Point occurrence at the airport, not snowfall amount at Gulmarg.",
+    "METAR present weather is an instantaneous report; hourly accumulation is not observed."
+   ],
+   "elapsed_s": 25.4,
+   "run_at_utc": "2026-12-19T05:42:25+00:00"
+  },
+  {
+   "id": "E3",
+   "name": "Forecast snow on ground vs MODIS satellite snow cover at Gulmarg town",
+   "status": "PARTIAL",
+   "independent_data": [
+    "NASA GIBS MODIS Terra/Aqua NDSI Snow Cover (MOD10A1/MYD10A1, 500 m)",
+    "Open-Meteo historical-forecast archive (snow_depth, 06 UTC)"
+   ],
+   "n_clear_sky_days": 132,
+   "tile_errors": 15,
+   "metrics": {
+    "forecast_depth_ge_1cm": {
+     "n": 132,
+     "hits": 62,
+     "false_alarms": 21,
+     "misses": 4,
+     "correct_negatives": 45,
+     "accuracy": 0.811,
+     "pod": 0.939,
+     "far": 0.253,
+     "precision": 0.747,
+     "recall": 0.939,
+     "f1": 0.832,
+     "csi": 0.713,
+     "hss": 0.621,
+     "base_rate_observed": 0.5
+    },
+    "forecast_depth_ge_5cm": {
+     "n": 132,
+     "hits": 60,
+     "false_alarms": 7,
+     "misses": 6,
+     "correct_negatives": 59,
+     "accuracy": 0.902,
+     "pod": 0.909,
+     "far": 0.104,
+     "precision": 0.896,
+     "recall": 0.909,
+     "f1": 0.902,
+     "csi": 0.822,
+     "hss": 0.803,
+     "base_rate_observed": 0.5
+    }
+   },
+   "method": "3x3 pixel window (~1.5 km) centred on Gulmarg Market; snow if most clear pixels have NDSI > 0, cloud/night/missing pixels excluded; days with no clear view on either sensor dropped. Forecast snow present if modelled depth >= threshold.",
+   "limitations": [
+    "Satellite snow cover is presence, not depth; depth accuracy remains UNVERIFIED.",
+    "Cloud-free days are biased toward fair weather, so storm days are under-sampled.",
+    "Forest canopy around Gulmarg can hide snow from MODIS (false 'no snow').",
+    "The colour-to-NDSI decoding relies on GIBS's published palette (index 0 no snow, 1-100 NDSI, 106 cloud)."
+   ],
+   "elapsed_s": 421.1,
+   "run_at_utc": "2026-12-19T05:49:26+00:00"
+  },
+  {
+   "id": "E4",
+   "name": "DEM elevation vs SRTM 30 m and independent slope recomputation",
+   "status": "PASS",
+   "independent_data": [
+    "SRTM 30 m via OpenTopoData (independent radar DEM, 2000)"
+   ],
+   "grid": {
+    "shape": [
+     928,
+     900
+    ],
+    "cell_m": [
+     32.8,
+     39.4
+    ],
+    "crs": "EPSG:4326 (WGS84 lon/lat)"
+   },
+   "elevation_vs_srtm": {
+    "n": 91,
+    "mae": 7.22,
+    "rmse": 10.33,
+    "bias": -0.89,
+    "corr": 1.0
+   },
+   "gulmarg_market": {
+    "bundled_m": 2644.0,
+    "srtm_m": 2642.0
+   },
+   "slope_recompute": {
+    "engine_vs_independent_horn_median_diff_deg": 0.0,
+    "engine_vs_independent_horn_p95_abs_diff_deg": 0.0,
+    "bundled_30m_square_layer_median_overstatement_deg": 2.439,
+    "bundled_30m_square_layer_p95_overstatement_deg": 7.035,
+    "cells_crossing_30deg_threshold_due_to_bug": 64055,
+    "note": "Self-consistency check of the slope the engine serves (independent re-implementation), plus the size of the defect in the bundled 30 m-square slope layer. Not an independent slope measurement."
+   },
+   "limitations": [
+    "Both DEMs are surface models of terrain; neither shows snowpack.",
+    "Cell size is ~30 m east-west x ~40 m north-south; slopes on short road edges are unresolved (stated in graph warnings).",
+    "No field survey: elevations are cross-checked against another dataset, not ground truth."
+   ],
+   "elapsed_s": 0.1,
+   "run_at_utc": "2026-12-19T05:41:55+00:00"
+  },
+  {
+   "id": "E5",
+   "name": "Surrogate fidelity vs the full road-network model on 30 fresh storms",
+   "status": "PARTIAL",
+   "per_target": {
+    "loading_snow_cm": {
+     "mae": 3.949,
+     "r2": 0.948,
+     "mean_predictor_mae": 20.419,
+     "range": [
+      0.2,
+      95.02
+     ]
+    },
+    "valley_snow_cm": {
+     "mae": 8.267,
+     "r2": 0.911,
+     "mean_predictor_mae": 35.509,
+     "range": [
+      0.21,
+      157.32
+     ]
+    },
+    "valley_rain_mm": {
+     "mae": 5.262,
+     "r2": 0.951,
+     "mean_predictor_mae": 31.626,
+     "range": [
+      0.0,
+      114.94
+     ]
+    },
+    "median_effective_min": {
+     "mae": 3.817,
+     "r2": 0.911,
+     "mean_predictor_mae": 18.238,
+     "range": [
+      6.65,
+      58.65
+     ]
+    },
+    "p90_effective_min": {
+     "mae": 13.836,
+     "r2": 0.851,
+     "mean_predictor_mae": 51.288,
+     "range": [
+      16.24,
+      168.05
+     ]
+    },
+    "n_over_2h": {
+     "mae": 0.687,
+     "r2": 0.808,
+     "mean_predictor_mae": 2.8,
+     "range": [
+      0.0,
+      7.0
+     ]
+    },
+    "n_losing_access": {
+     "mae": 5.962,
+     "r2": 0.755,
+     "mean_predictor_mae": 20.396,
+     "range": [
+      0.0,
+      52.0
+     ]
+    }
+   },
+   "runtime": {
+    "network_ms_mean": 184.2,
+    "surrogate_ms_mean": 44.4,
+    "speedup": 4.1
+   },
+   "method": "Latin hypercube over the five lever ranges (seed 777, not the training design). Each storm is run through the full road-network model and the selected surrogate; R2 and MAE are surrogate vs network. Baseline = predicting the mean of these network runs.",
+   "limitations": [
+    "This measures emulator fidelity to KangriNAV's own physics model, not accuracy against real storms.",
+    "Inside the training box only; inputs outside it are rejected by the API (pydantic bounds = training bounds)."
+   ],
+   "elapsed_s": 6.9,
+   "run_at_utc": "2026-12-19T05:40:46+00:00"
+  },
+  {
+   "id": "E6",
+   "name": "Routing behaviour under controlled snow depths and pin moves",
+   "status": "PASS",
+   "eta_vs_depth_min": {
+    "depths_cm": [
+     0,
+     5,
+     10,
+     15,
+     20,
+     25,
+     30,
+     35,
+     40,
+     45,
+     50,
+     55,
+     60,
+     65,
+     70,
+     75,
+     80,
+     85,
+     90,
+     95,
+     100
+    ],
+    "series": {
+     "Gulmarg Market": [
+      1.8,
+      2.2,
+      2.8,
+      3.4,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3
+     ],
+     "Gondola Phase 1": [
+      1.4,
+      3.1,
+      3.5,
+      7.7,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2
+     ],
+     "Tangmarg Road Hairpins": [
+      6.3,
+      10.0,
+      10.0,
+      16.2,
+      16.2,
+      16.2,
+      21.6,
+      21.6,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1
+     ],
+     "Apharwat Ridge": [
+      779.0,
+      785.2,
+      796.3,
+      806.0,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8
+     ]
+    },
+    "monotonic_violations": []
+   },
+   "pin_jitter_30m": {
+    "n": 24,
+    "median_abs_change_min": 0.5,
+    "p95_abs_change_min": 2.25,
+    "max_abs_change_min": 2.6
+   },
+   "sos_destination_is_hospital": "12/12",
+   "snow_faster_than_clear": [],
+   "limitations": [
+    "Checks internal consistency of the simulation; no observed travel times exist to compare against.",
+    "Large jitter changes can be correct where a 30 m move crosses to another road or ridge side."
+   ],
+   "elapsed_s": 16.7,
+   "run_at_utc": "2026-12-19T05:41:03+00:00"
+  },
+  {
+   "id": "E7",
+   "name": "Snow physics plausibility (phase partition and snow-to-liquid ratio)",
+   "status": "PASS",
+   "checks": {
+    "slr_within_physical_3_to_30": true,
+    "slr_wet_snow_near_0C_below_cold_snow": true,
+    "p_snow_decreasing_with_temperature": true,
+    "p_snow_near_1_at_minus10C": true,
+    "p_snow_near_0_at_plus8C": true,
+    "dry_air_favours_snow_at_plus2C": true
+   },
+   "method": "Jennings et al. (2018, Nat. Commun. 9:1148) bivariate logistic for phase; temperature-dependent SLR clipped to its bounds.",
+   "limitations": [
+    "Plausibility only: no Gulmarg snowfall or snow-depth observations exist to fit or score against."
+   ],
+   "elapsed_s": 0.0,
+   "run_at_utc": "2026-12-19T05:41:03+00:00"
+  }
+ ]
+}

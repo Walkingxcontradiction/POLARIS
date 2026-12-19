@@ -18,6 +18,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import threading
 import time
 import urllib.parse
@@ -26,6 +27,12 @@ from typing import Any
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 METAR_URL = "https://aviationweather.gov/api/data/metar"
+#: Second, independent METAR route: NOAA's raw station file (plain text). Used
+#: only when the aviationweather.gov JSON API cannot be reached.
+METAR_TGFTP_URL = "https://tgftp.nws.noaa.gov/data/observations/metar/stations/{icao}.TXT"
+#: Published station facts for VISR (AIP India): used when the raw file path is
+#: taken, because that file carries no coordinates.
+VISR_FACTS = {"name": "Srinagar Intl", "lat": 33.987, "lon": 74.774, "elev": 1655}
 #: Srinagar International Airport (VISR): the nearest station that publishes a
 #: routine weather observation. It is a real observation, but at 1,655 m in the
 #: valley, not at Gulmarg (2,650 m).
@@ -55,6 +62,42 @@ def _get_json(url: str, params: dict[str, Any], timeout: float) -> Any:
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - fixed public URLs
         return json.loads(resp.read().decode("utf-8"))
+
+
+def _get_text(url: str, timeout: float) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": "KangriNAV/1.0 (simulation demo)"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - fixed public URL
+        return resp.read().decode("utf-8", "replace")
+
+
+_TEMP_RE = re.compile(r"(?:^|\s)(M?\d{2})/(M?\d{2})?(?=\s|$)")
+_WIND_RE = re.compile(r"(?:^|\s)(\d{3}|VRB)(\d{2,3})(?:G\d{2,3})?KT(?=\s|$)")
+_TIME_RE = re.compile(r"(?:^|\s)(\d{2})(\d{2})(\d{2})Z(?=\s|$)")
+
+
+def parse_metar(raw: str, header_time: str | None = None) -> dict[str, Any]:
+    """Minimal METAR decode: time, temperature, dew point, wind. Missing groups are None."""
+    out: dict[str, Any] = {"temp": None, "dewp": None, "wdir": None, "wspd": None, "reportTime": None}
+
+    def _t(x: str | None) -> float | None:
+        if not x:
+            return None
+        return -float(x[1:]) if x.startswith("M") else float(x)
+
+    m = _TEMP_RE.search(raw)
+    if m:
+        out["temp"], out["dewp"] = _t(m.group(1)), _t(m.group(2))
+    m = _WIND_RE.search(raw)
+    if m:
+        out["wdir"] = m.group(1)
+        out["wspd"] = int(m.group(2))
+    if header_time:  # "2026/12/19 05:30" from the NOAA station file
+        try:
+            d = dt.datetime.strptime(header_time.strip(), "%Y/%m/%d %H:%M").replace(tzinfo=dt.timezone.utc)
+            out["reportTime"] = d.isoformat(timespec="seconds")
+        except ValueError:
+            pass
+    return out
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -140,18 +183,28 @@ class LiveWeather:
             if not self._stale(self._obs_at, ttl):
                 return self._obs
             try:
-                data = _get_json(METAR_URL, {"ids": OBSERVATION_STATION, "format": "json", "hours": "3"},
-                                 LIVE_TIMEOUT_S)
-                row = data[0] if isinstance(data, list) and data else None
-                if not isinstance(row, dict):
-                    raise ValueError("no METAR returned")
+                route = "aviationweather.gov METAR (NOAA/NWS)"
+                try:
+                    data = _get_json(METAR_URL, {"ids": OBSERVATION_STATION, "format": "json", "hours": "3"},
+                                     LIVE_TIMEOUT_S)
+                    row = data[0] if isinstance(data, list) and data else None
+                    if not isinstance(row, dict):
+                        raise ValueError("no METAR returned")
+                except Exception as first:  # noqa: BLE001 - try the second, independent route
+                    text = _get_text(METAR_TGFTP_URL.format(icao=OBSERVATION_STATION), LIVE_TIMEOUT_S)
+                    lines = [ln for ln in text.splitlines() if ln.strip()]
+                    if len(lines) < 2 or not lines[1].startswith(OBSERVATION_STATION):
+                        raise ValueError(f"no METAR from either route ({type(first).__name__})") from first
+                    row = {**parse_metar(lines[1], lines[0]), "rawOb": lines[1].strip(),
+                           "icaoId": OBSERVATION_STATION, **VISR_FACTS}
+                    route = "NOAA tgftp raw METAR file (NWS)"
                 lat, lon = row.get("lat"), row.get("lon")
                 dist = None
                 if isinstance(lat, (int, float)) and isinstance(lon, (int, float)):
                     dist = round(haversine_km(self.lat, self.lng, float(lat), float(lon)), 1)
                 self._obs = {
                     "kind": "observation",
-                    "source": "aviationweather.gov METAR (NOAA/NWS)",
+                    "source": route,
                     "station": row.get("name") or "Srinagar airport",
                     "icao": row.get("icaoId") or OBSERVATION_STATION,
                     "lat": lat, "lng": lon,

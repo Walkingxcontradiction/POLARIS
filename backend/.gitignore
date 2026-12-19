@@ -7,3 +7,6 @@ venv/
 
 .vercel
 .env*
+
+# Satellite tiles are re-fetched by validation/run_validation.py (14 MB)
+validation/data/gibs/

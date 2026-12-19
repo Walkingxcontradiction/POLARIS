@@ -1,0 +1,713 @@
+{
+ "generated_at_utc": "2026-12-19T05:52:14+00:00",
+ "repository": "Walkingxcontradiction/POLARIS (branch gulmarg-migration)",
+ "status_definitions": {
+  "PASS": "tested and supported by evidence",
+  "PARTIAL": "implemented, partly validated",
+  "FAIL": "shown incorrect",
+  "UNVERIFIED": "insufficient evidence",
+  "BLOCKED": "external dependency unavailable"
+ },
+ "test_runs": {
+  "pytest_offline": {
+   "command": "cd backend && python -m pytest tests -m \"not live\"",
+   "passed": 115,
+   "failed": 0,
+   "skipped": 0,
+   "subtests_passed": 99,
+   "by_module": {
+    "test_core (pre-existing)": 25,
+    "test_weather": 17,
+    "test_snow": 9,
+    "test_terrain": 6,
+    "test_infrastructure": 7,
+    "test_roads": 6,
+    "test_routing": 12,
+    "test_surrogate": 5,
+    "test_sos": 8,
+    "test_provenance": 8,
+    "test_integration": 12
+   }
+  },
+  "pytest_live": {
+   "command": "cd backend && python -m pytest tests/validation -m live",
+   "passed": 2,
+   "failed": 0,
+   "blocked": 0
+  },
+  "frontend_builds": {
+   "kangrinav-app": "ok",
+   "frontend": "ok",
+   "kangrilab": "ok"
+  }
+ },
+ "totals": {
+  "executed": 124,
+  "passed": 120,
+  "partial": 4,
+  "failed": 0,
+  "blocked": 0,
+  "subtests_passed": 99
+ },
+ "experiments": [
+  {
+   "id": "E1",
+   "name": "Forecast 2 m temperature skill by lead time (Srinagar airport)",
+   "status": "PARTIAL",
+   "independent_data": [
+    "VISR METAR archive (Iowa Environmental Mesonet)",
+    "Open-Meteo previous-runs archive"
+   ],
+   "period": [
+    [
+     "2025-11-01",
+     "2026-03-31"
+    ],
+    [
+     "2026-11-01",
+     "2026-12-17"
+    ]
+   ],
+   "n_metar_reports": 1029,
+   "n_matched": 1028,
+   "metrics_by_lead_day": {
+    "day0": {
+     "n": 1026,
+     "mae": 2.415,
+     "rmse": 2.986,
+     "bias": 0.017,
+     "corr": 0.856
+    },
+    "day1": {
+     "n": 1026,
+     "mae": 2.538,
+     "rmse": 3.098,
+     "bias": -0.043,
+     "corr": 0.844
+    },
+    "day2": {
+     "n": 1026,
+     "mae": 2.585,
+     "rmse": 3.125,
+     "bias": 0.009,
+     "corr": 0.843
+    },
+    "day3": {
+     "n": 1026,
+     "mae": 2.635,
+     "rmse": 3.166,
+     "bias": 0.077,
+     "corr": 0.838
+    },
+    "day5": {
+     "n": 1026,
+     "mae": 2.692,
+     "rmse": 3.321,
+     "bias": 0.068,
+     "corr": 0.822
+    }
+   },
+   "method": "Hourly Open-Meteo best-match forecast issued d days before the valid time, at the airport coordinates and elevation, vs the METAR temperature at the nearest hour. Temporally independent: no model in KangriNAV was fitted to these observations.",
+   "limitations": [
+    "Validated at Srinagar airport (1,655 m, valley floor, ~35 km from Gulmarg), not at Gulmarg (2,650 m).",
+    "No public routine observation station exists at Gulmarg, so Gulmarg forecast skill remains UNVERIFIED.",
+    "METAR temperatures are whole degrees C (quantisation error up to 0.5 C)."
+   ],
+   "elapsed_s": 25.4,
+   "run_at_utc": "2026-12-19T05:42:25+00:00"
+  },
+  {
+   "id": "E2",
+   "name": "Forecast precipitation occurrence (hourly, >= 0.1 mm) vs METAR present weather",
+   "status": "PARTIAL",
+   "independent_data": [
+    "VISR METAR present-weather codes"
+   ],
+   "metrics_by_lead_day": {
+    "day1": {
+     "n": 1028,
+     "hits": 53,
+     "false_alarms": 85,
+     "misses": 9,
+     "correct_negatives": 881,
+     "accuracy": 0.909,
+     "pod": 0.855,
+     "far": 0.616,
+     "precision": 0.384,
+     "recall": 0.855,
+     "f1": 0.53,
+     "csi": 0.361,
+     "hss": 0.487,
+     "base_rate_observed": 0.06
+    },
+    "day2": {
+     "n": 1028,
+     "hits": 50,
+     "false_alarms": 83,
+     "misses": 12,
+     "correct_negatives": 883,
+     "accuracy": 0.908,
+     "pod": 0.806,
+     "far": 0.624,
+     "precision": 0.376,
+     "recall": 0.806,
+     "f1": 0.513,
+     "csi": 0.345,
+     "hss": 0.469,
+     "base_rate_observed": 0.06
+    },
+    "day3": {
+     "n": 1028,
+     "hits": 48,
+     "false_alarms": 95,
+     "misses": 14,
+     "correct_negatives": 871,
+     "accuracy": 0.894,
+     "pod": 0.774,
+     "far": 0.664,
+     "precision": 0.336,
+     "recall": 0.774,
+     "f1": 0.468,
+     "csi": 0.306,
+     "hss": 0.419,
+     "base_rate_observed": 0.06
+    }
+   },
+   "method": "Event = forecast hourly precipitation >= 0.1 mm; observed event = METAR present-weather group with RA/SN/DZ/SG/PL/GR/GS/SH/TS at the station (VC excluded).",
+   "limitations": [
+    "Point occurrence at the airport, not snowfall amount at Gulmarg.",
+    "METAR present weather is an instantaneous report; hourly accumulation is not observed."
+   ],
+   "elapsed_s": 25.4,
+   "run_at_utc": "2026-12-19T05:42:25+00:00"
+  },
+  {
+   "id": "E3",
+   "name": "Forecast snow on ground vs MODIS satellite snow cover at Gulmarg town",
+   "status": "PARTIAL",
+   "independent_data": [
+    "NASA GIBS MODIS Terra/Aqua NDSI Snow Cover (MOD10A1/MYD10A1, 500 m)",
+    "Open-Meteo historical-forecast archive (snow_depth, 06 UTC)"
+   ],
+   "n_clear_sky_days": 132,
+   "tile_errors": 15,
+   "metrics": {
+    "forecast_depth_ge_1cm": {
+     "n": 132,
+     "hits": 62,
+     "false_alarms": 21,
+     "misses": 4,
+     "correct_negatives": 45,
+     "accuracy": 0.811,
+     "pod": 0.939,
+     "far": 0.253,
+     "precision": 0.747,
+     "recall": 0.939,
+     "f1": 0.832,
+     "csi": 0.713,
+     "hss": 0.621,
+     "base_rate_observed": 0.5
+    },
+    "forecast_depth_ge_5cm": {
+     "n": 132,
+     "hits": 60,
+     "false_alarms": 7,
+     "misses": 6,
+     "correct_negatives": 59,
+     "accuracy": 0.902,
+     "pod": 0.909,
+     "far": 0.104,
+     "precision": 0.896,
+     "recall": 0.909,
+     "f1": 0.902,
+     "csi": 0.822,
+     "hss": 0.803,
+     "base_rate_observed": 0.5
+    }
+   },
+   "method": "3x3 pixel window (~1.5 km) centred on Gulmarg Market; snow if most clear pixels have NDSI > 0, cloud/night/missing pixels excluded; days with no clear view on either sensor dropped. Forecast snow present if modelled depth >= threshold.",
+   "limitations": [
+    "Satellite snow cover is presence, not depth; depth accuracy remains UNVERIFIED.",
+    "Cloud-free days are biased toward fair weather, so storm days are under-sampled.",
+    "Forest canopy around Gulmarg can hide snow from MODIS (false 'no snow').",
+    "The colour-to-NDSI decoding relies on GIBS's published palette (index 0 no snow, 1-100 NDSI, 106 cloud)."
+   ],
+   "elapsed_s": 421.1,
+   "run_at_utc": "2026-12-19T05:49:26+00:00"
+  },
+  {
+   "id": "E4",
+   "name": "DEM elevation vs SRTM 30 m and independent slope recomputation",
+   "status": "PASS",
+   "independent_data": [
+    "SRTM 30 m via OpenTopoData (independent radar DEM, 2000)"
+   ],
+   "grid": {
+    "shape": [
+     928,
+     900
+    ],
+    "cell_m": [
+     32.8,
+     39.4
+    ],
+    "crs": "EPSG:4326 (WGS84 lon/lat)"
+   },
+   "elevation_vs_srtm": {
+    "n": 91,
+    "mae": 7.22,
+    "rmse": 10.33,
+    "bias": -0.89,
+    "corr": 1.0
+   },
+   "gulmarg_market": {
+    "bundled_m": 2644.0,
+    "srtm_m": 2642.0
+   },
+   "slope_recompute": {
+    "engine_vs_independent_horn_median_diff_deg": 0.0,
+    "engine_vs_independent_horn_p95_abs_diff_deg": 0.0,
+    "bundled_30m_square_layer_median_overstatement_deg": 2.439,
+    "bundled_30m_square_layer_p95_overstatement_deg": 7.035,
+    "cells_crossing_30deg_threshold_due_to_bug": 64055,
+    "note": "Self-consistency check of the slope the engine serves (independent re-implementation), plus the size of the defect in the bundled 30 m-square slope layer. Not an independent slope measurement."
+   },
+   "limitations": [
+    "Both DEMs are surface models of terrain; neither shows snowpack.",
+    "Cell size is ~30 m east-west x ~40 m north-south; slopes on short road edges are unresolved (stated in graph warnings).",
+    "No field survey: elevations are cross-checked against another dataset, not ground truth."
+   ],
+   "elapsed_s": 0.1,
+   "run_at_utc": "2026-12-19T05:41:55+00:00"
+  },
+  {
+   "id": "E5",
+   "name": "Surrogate fidelity vs the full road-network model on 30 fresh storms",
+   "status": "PARTIAL",
+   "per_target": {
+    "loading_snow_cm": {
+     "mae": 3.949,
+     "r2": 0.948,
+     "mean_predictor_mae": 20.419,
+     "range": [
+      0.2,
+      95.02
+     ]
+    },
+    "valley_snow_cm": {
+     "mae": 8.267,
+     "r2": 0.911,
+     "mean_predictor_mae": 35.509,
+     "range": [
+      0.21,
+      157.32
+     ]
+    },
+    "valley_rain_mm": {
+     "mae": 5.262,
+     "r2": 0.951,
+     "mean_predictor_mae": 31.626,
+     "range": [
+      0.0,
+      114.94
+     ]
+    },
+    "median_effective_min": {
+     "mae": 3.817,
+     "r2": 0.911,
+     "mean_predictor_mae": 18.238,
+     "range": [
+      6.65,
+      58.65
+     ]
+    },
+    "p90_effective_min": {
+     "mae": 13.836,
+     "r2": 0.851,
+     "mean_predictor_mae": 51.288,
+     "range": [
+      16.24,
+      168.05
+     ]
+    },
+    "n_over_2h": {
+     "mae": 0.687,
+     "r2": 0.808,
+     "mean_predictor_mae": 2.8,
+     "range": [
+      0.0,
+      7.0
+     ]
+    },
+    "n_losing_access": {
+     "mae": 5.962,
+     "r2": 0.755,
+     "mean_predictor_mae": 20.396,
+     "range": [
+      0.0,
+      52.0
+     ]
+    }
+   },
+   "runtime": {
+    "network_ms_mean": 184.2,
+    "surrogate_ms_mean": 44.4,
+    "speedup": 4.1
+   },
+   "method": "Latin hypercube over the five lever ranges (seed 777, not the training design). Each storm is run through the full road-network model and the selected surrogate; R2 and MAE are surrogate vs network. Baseline = predicting the mean of these network runs.",
+   "limitations": [
+    "This measures emulator fidelity to KangriNAV's own physics model, not accuracy against real storms.",
+    "Inside the training box only; inputs outside it are rejected by the API (pydantic bounds = training bounds)."
+   ],
+   "elapsed_s": 6.9,
+   "run_at_utc": "2026-12-19T05:40:46+00:00"
+  },
+  {
+   "id": "E6",
+   "name": "Routing behaviour under controlled snow depths and pin moves",
+   "status": "PASS",
+   "eta_vs_depth_min": {
+    "depths_cm": [
+     0,
+     5,
+     10,
+     15,
+     20,
+     25,
+     30,
+     35,
+     40,
+     45,
+     50,
+     55,
+     60,
+     65,
+     70,
+     75,
+     80,
+     85,
+     90,
+     95,
+     100
+    ],
+    "series": {
+     "Gulmarg Market": [
+      1.8,
+      2.2,
+      2.8,
+      3.4,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3,
+      7.3
+     ],
+     "Gondola Phase 1": [
+      1.4,
+      3.1,
+      3.5,
+      7.7,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2,
+      10.2
+     ],
+     "Tangmarg Road Hairpins": [
+      6.3,
+      10.0,
+      10.0,
+      16.2,
+      16.2,
+      16.2,
+      21.6,
+      21.6,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1,
+      78.1
+     ],
+     "Apharwat Ridge": [
+      779.0,
+      785.2,
+      796.3,
+      806.0,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8,
+      874.8
+     ]
+    },
+    "monotonic_violations": []
+   },
+   "pin_jitter_30m": {
+    "n": 24,
+    "median_abs_change_min": 0.5,
+    "p95_abs_change_min": 2.25,
+    "max_abs_change_min": 2.6
+   },
+   "sos_destination_is_hospital": "12/12",
+   "snow_faster_than_clear": [],
+   "limitations": [
+    "Checks internal consistency of the simulation; no observed travel times exist to compare against.",
+    "Large jitter changes can be correct where a 30 m move crosses to another road or ridge side."
+   ],
+   "elapsed_s": 16.7,
+   "run_at_utc": "2026-12-19T05:41:03+00:00"
+  },
+  {
+   "id": "E7",
+   "name": "Snow physics plausibility (phase partition and snow-to-liquid ratio)",
+   "status": "PASS",
+   "checks": {
+    "slr_within_physical_3_to_30": true,
+    "slr_wet_snow_near_0C_below_cold_snow": true,
+    "p_snow_decreasing_with_temperature": true,
+    "p_snow_near_1_at_minus10C": true,
+    "p_snow_near_0_at_plus8C": true,
+    "dry_air_favours_snow_at_plus2C": true
+   },
+   "method": "Jennings et al. (2018, Nat. Commun. 9:1148) bivariate logistic for phase; temperature-dependent SLR clipped to its bounds.",
+   "limitations": [
+    "Plausibility only: no Gulmarg snowfall or snow-depth observations exist to fit or score against."
+   ],
+   "elapsed_s": 0.0,
+   "run_at_utc": "2026-12-19T05:41:03+00:00"
+  }
+ ],
+ "performance": {
+  "engine_load_s": 2.54,
+  "engine_rss_mb": 194,
+  "simulate_ms_median": 84.0,
+  "valley_run_ms_median": 139.9,
+  "surrogate_ms_median": 35.2,
+  "forecast_public_ms": 2.0,
+  "situation_ms": 449
+ },
+ "security": {
+  "secrets_in_tracked_files": "none found (one test fixture string 'test-token-not-a-secret')",
+  "npm_audit_prod": {
+   "kangrinav-app": 0,
+   "frontend": 0,
+   "kangrilab": 0
+  },
+  "osv_python_pins": "0 known vulnerabilities for 7 pinned packages",
+  "notes": [
+   "Artifacts are loaded with pickle/joblib; safe only while artifacts come from this repo.",
+   "CORS is '*' without credentials; acceptable for a public read-mostly API.",
+   "Backend logs path, status and timing only; request bodies (coordinates) are not logged."
+  ]
+ },
+ "defects": [
+  {
+   "id": "D1",
+   "component": "backend/engine.py forecast_public",
+   "severity": "high",
+   "finding": "Bundled forecast snapshot was presented as current with is_stale=false copied from the file; after the window ends the last snapshot hour became 'now'.",
+   "fix": "kangri_core/freshness.py computes LIVE/CACHED/STALE from retrieval age (24 h limit) and window; is_stale is now computed; data_status block on /v1/forecast and /v1/situation.",
+   "status": "FIXED",
+   "tests": [
+    "tests/validation/test_weather.py"
+   ]
+  },
+  {
+   "id": "D2",
+   "component": "kangri_core/service.py contract",
+   "severity": "high",
+   "finding": "contract.forecast always described the bundled snapshot, even when the live Open-Meteo series was served.",
+   "fix": "Forecast-backed results carry the served forecast's source, status, label and retrieval time.",
+   "status": "FIXED",
+   "tests": [
+    "tests/validation/test_provenance.py"
+   ]
+  },
+  {
+   "id": "D3",
+   "component": "backend/engine.py daily summary",
+   "severity": "medium",
+   "finding": "Missing midday weather code defaulted to WMO 0 ('Clear sky'); midday was picked by array index assuming a 00:00 start.",
+   "fix": "Midday chosen by the hour in the timestamp; missing code reads 'Unknown'.",
+   "status": "FIXED",
+   "tests": [
+    "tests/validation/test_weather.py"
+   ]
+  },
+  {
+   "id": "D4",
+   "component": "backend/engine.py snowline",
+   "severity": "medium",
+   "finding": "Snowline was the 0 C level; snow reaches the ground a few hundred metres lower, so snow_possible was understated.",
+   "fix": "snow_level_m = freezing level - 300 m (labelled rule of thumb, Minder et al. 2011); snow_possible uses it; phone shows 'Snow level'.",
+   "status": "FIXED",
+   "tests": [
+    "tests/validation/test_weather.py"
+   ]
+  },
+  {
+   "id": "D5",
+   "component": "terrain slope",
+   "severity": "high",
+   "finding": "Slope assumed 30 m square cells; the grid is 32.8 m x 39.4 m. Median overstatement 2.4 deg, p95 7.0 deg; 64,055 cells crossed the 30 deg steep-slope warning wrongly.",
+   "fix": "engine.horn_slope_deg with per-axis metric cell size, recomputed at load; build_artifacts.py uses it.",
+   "status": "FIXED",
+   "tests": [
+    "tests/validation/test_terrain.py",
+    "E4"
+   ]
+  },
+  {
+   "id": "D6",
+   "component": "graph metadata",
+   "severity": "low",
+   "finding": "meta.json warned of 52 disconnected components; the loaded drivable and core graphs are each one component.",
+   "fix": "Connectivity recomputed at load; stale warning replaced.",
+   "status": "FIXED",
+   "tests": [
+    "tests/validation/test_roads.py"
+   ]
+  },
+  {
+   "id": "D7",
+   "component": "kangri_core/weather.py METAR",
+   "severity": "medium",
+   "finding": "One METAR route (aviationweather.gov JSON); it times out from Vercel, so production showed no observation.",
+   "fix": "Second independent route: NOAA tgftp raw station file, decoded by parse_metar.",
+   "status": "FIXED (production effect UNVERIFIED until redeployed)",
+   "tests": [
+    "tests/validation/test_weather.py"
+   ]
+  },
+  {
+   "id": "D8",
+   "component": "point_terrain",
+   "severity": "low",
+   "finding": "Points in the 0.02 deg pad outside the DEM silently took edge values.",
+   "fix": "outside_dem flag and note.",
+   "status": "FIXED",
+   "tests": [
+    "tests/validation/test_terrain.py"
+   ]
+  },
+  {
+   "id": "D9",
+   "component": "responders",
+   "severity": "medium",
+   "finding": "Responder records had no operational status; 'Gulmarg Ski Patrol Office' and 'Ski Patrol Hut' are ~15 m apart and read as two units.",
+   "fix": "operational_status 'unverified'; co_located_with flag for records under 50 m apart.",
+   "status": "FIXED",
+   "tests": [
+    "tests/validation/test_infrastructure.py"
+   ]
+  },
+  {
+   "id": "D10",
+   "component": "kangrinav-app SOS/GPS",
+   "severity": "medium",
+   "finding": "A coarse GPS fix (e.g. +/-1,500 m) was routed with no warning.",
+   "fix": "Warning above 250 m accuracy or when accuracy is missing, in SOS and Use-my-GPS replies.",
+   "status": "FIXED",
+   "tests": [
+    "tests/validation/test_sos.py"
+   ]
+  },
+  {
+   "id": "D11",
+   "component": "kangrinav-app ForecastCard",
+   "severity": "medium",
+   "finding": "Status chip derived from source only; the 'snapshot is old' line could never appear (is_stale was always false).",
+   "fix": "Chip reads Core's data_status (Live / Cached / Stale forecast) with the stale reason.",
+   "status": "FIXED",
+   "tests": [
+    "manual: browser check 2026-12-19"
+   ]
+  },
+  {
+   "id": "D12",
+   "component": "kangrinav-app ForecastCard",
+   "severity": "low",
+   "finding": "Forecast time shown in device local time without a zone beside the METAR time in UTC.",
+   "fix": "Both shown in UTC with the zone.",
+   "status": "FIXED",
+   "tests": [
+    "manual: browser check"
+   ]
+  },
+  {
+   "id": "D13",
+   "component": "UI copy (all three apps)",
+   "severity": "low",
+   "finding": "124 lines of prose with em dashes; 51 multi-sentence notes set in 7.5-9 px uppercase monospace.",
+   "fix": "Dashes rewritten as colons, commas or parentheses (placeholders kept); notes set in 11-12 px sentence case.",
+   "status": "FIXED",
+   "tests": [
+    "vite build x3"
+   ]
+  },
+  {
+   "id": "D14",
+   "component": "backend deploy bundle",
+   "severity": "low",
+   "finding": "tests/ and build scripts shipped to Vercel.",
+   "fix": ".vercelignore excludes tests/, validation/, build_*.py.",
+   "status": "FIXED",
+   "tests": []
+  }
+ ],
+ "remaining_limitations": [
+  "Gulmarg forecast skill is UNVERIFIED: no public observation station at Gulmarg. Temperature skill measured only at Srinagar airport (1,655 m).",
+  "Snow depth accuracy is UNVERIFIED: MODIS gives presence only. The provider model keeps residual snow too long (E3 false alarms at >=1 cm).",
+  "Over-snow walking speed is a constant 3 km/h at any depth, so ETAs plateau once a road class closes; not calibrated.",
+  "The valley outlook and surrogate run on the bundled snapshot (fetched 2026-12-16, window ends 2026-12-22); it is STALE by the 24 h rule and needs a re-fetch and refit.",
+  "Facility operational status, staffing and capacity are UNVERIFIED for every hub and responder.",
+  "No machine-readable road-closure or traffic feed exists for the area; closures are SIMULATED thresholds.",
+  "Surrogate n_losing_access fidelity R2 0.755 on fresh storms; surrogate speed-up only ~4x per call.",
+  "Fixes are local until pushed and redeployed; production behaviour of the METAR fallback is UNVERIFIED.",
+  "Android: not assessed (APK dropped by the user on 2026-12-19)."
+ ]
+}

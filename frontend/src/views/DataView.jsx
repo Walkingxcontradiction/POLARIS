@@ -31,7 +31,7 @@ const CHAIN = [
   ["A", "Forecast snowline", "The Open-Meteo forecast's freezing level becomes the snowline. The forecast is fetched live when reachable (the bundled snapshot is the labelled fallback). Ground above the snowline is where snow can fall."],
   ["B", "Terrain mask", "The 30 m Copernicus elevation grid is cut at the snowline, so flakes and accumulation only cover high ground."],
   ["C", "Surrogate emulator (Snow Lab)", "The only AI in KangriNAV. Five levers on the forecast feed a fitted gradient-boosting surrogate - boosted trees, with a lower-scoring neural network (MLP) kept as a comparison candidate in the panel - which emulates the road-network runs in milliseconds. It is reported beside the full road-network valley outlook as a comparison, drives the live model panel and the KangriLAB stress bench, and is shown as a labelled fallback if that run is unavailable. It is not used on the Overview or Real situation maps."],
-  ["D", "Road graph", "The lying snow — the real forecast snow by default, or the fresh-snow depth of a storm you send from Snow Lab (from the full road-network outlook, or the labelled surrogate fallback) — sets which road classes close. Dijkstra over the OSM graph returns the route, split into driven, walked and approach legs."],
+  ["D", "Road graph", "The lying snow (the real forecast snow by default, or the fresh-snow depth of a storm you send from Snow Lab, taken from the full road-network outlook or the labelled surrogate fallback) sets which road classes close. Dijkstra over the OSM graph returns the route, split into driven, walked and approach legs."],
 ];
 
 const fmt = (v, d = 1) => {
@@ -123,14 +123,14 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
     <Frame>
       {/* ---------------- header ---------------- */}
       <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
-        <p className="kicker text-signal">06 — Sources &amp; limits</p>
+        <p className="kicker text-signal">06 · Sources &amp; limits</p>
         <h2 className="mt-2 font-display text-[32px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[42px]">
           What this is built on
         </h2>
         <p className="mt-3 max-w-[74ch] text-[13px] leading-relaxed text-ink-soft">
           Open map data, a satellite base map, a public elevation model, Open-Meteo weather (fetched
           live when reachable, else the labelled cached snapshot) with a real METAR observation
-          cross-check, and one AI — a surrogate fitted to the KangriNAV road-network runs, used in
+          cross-check, and one AI: a surrogate fitted to the KangriNAV road-network runs, used in
           Snow Lab only.
           Every piece is listed here with its limits, so a number on the dashboard can be traced to
           where it came from.
@@ -201,7 +201,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
                   Open-Meteo forecast
                 </th>
                 <td className="py-3 pr-5 align-top">
-                  Hourly forecast at Gulmarg town (2,650 m): temperature, snowfall, precipitation, snow depth, freezing level, wind, cloud. Fetched live from Open-Meteo when reachable, else the bundled cached snapshot (labelled). A forecast (model output) — not observed; snow depth is modelled, not measured.{fcObs ? ` Real observation cross-check: ${fcObs.icao || "VISR"} METAR from ${fcObs.station || "Srinagar airport"} (${fcObs.elevation_m ?? 1655} m, regional only, not Gulmarg).` : ""}
+                  Hourly forecast at Gulmarg town (2,650 m): temperature, snowfall, precipitation, snow depth, freezing level, wind, cloud. Fetched live from Open-Meteo when reachable, else the bundled cached snapshot (labelled). A forecast (model output), not observed; snow depth is modelled, not measured.{fcObs ? ` Real observation cross-check: ${fcObs.icao || "VISR"} METAR from ${fcObs.station || "Srinagar airport"} (${fcObs.elevation_m ?? 1655} m, regional only, not Gulmarg).` : ""}
                 </td>
                 <td className="py-3 align-top font-mono text-[10.5px]">
                   {fl.period ? String(fl.period).replace(" to ", " → ") : "—"}
@@ -273,8 +273,8 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
             </p>
             <p>
               <strong className="font-semibold text-ink">The last metres are walked, and timed.</strong>{" "}
-              When a pin is more than {APPROACH_MIN_M} m from the mapped road — driveways, forecourts and
-              building entrances are not mapped in OpenStreetMap here — that hop is a separate{" "}
+              When a pin is more than {APPROACH_MIN_M} m from the mapped road: driveways, forecourts and
+              building entrances are not mapped in OpenStreetMap here: that hop is a separate{" "}
               <span className="font-medium text-ink">approach</span> leg, walked at {FOOT_KPH} km/h and
               added to both the clear and snowy times. The route up to the road is still driven (or
               walked only where its road class is shut at the snow depth).
@@ -409,7 +409,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
                       <td className="py-2 pr-5 font-mono text-[11px] text-ink-soft">{m ? fmt(m.r2, 3) : "—"}</td>
                       <td className="py-2 pr-5 font-mono text-[11px] text-ink-soft">{m ? fmt(m.mae, 2) : "—"}</td>
                       <td className="py-2 text-[11px] text-ink-mute">
-                        {k.startsWith("n_") ? "Count of 52 mapped settlements — clipped to observed range" : "Clipped to observed range"}
+                        {k.startsWith("n_") ? "Count of 52 mapped settlements: clipped to observed range" : "Clipped to observed range"}
                       </td>
                     </tr>
                   );
@@ -446,7 +446,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
         <p className="mt-4 border-t border-ink/15 pt-3 text-[11.5px] leading-relaxed text-ink-soft">
           {meta.disclaimer}
         </p>
-        <div className="mt-3 flex flex-col gap-1 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.1em] text-ink-mute/85">
+        <div className="mt-3 flex flex-col gap-1 text-[12px] leading-relaxed text-ink-mute/85">
           <span>Map imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community</span>
           <span>Road overlay © Esri, HERE, Garmin, © OpenStreetMap contributors</span>
           <span>Map data © OpenStreetMap contributors · Open Database License (ODbL)</span>

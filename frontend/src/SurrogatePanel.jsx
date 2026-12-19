@@ -996,7 +996,7 @@ function SweepChart({ input, curve, targetKey, current, focused }) {
         <span>{fmtLever(input.key, input.min)}</span>
         <span>{fmtLever(input.key, input.max)}</span>
       </div>
-      <p className="mt-1.5 font-mono text-[8px] uppercase leading-relaxed tracking-[0.06em] text-ink-soft">
+      <p className="mt-1.5 text-[12px] leading-relaxed text-ink-soft">
         {isFlat ? "flat across the range here" : `full-range swing ${signedStr(delta, 1)} ${unit}`}
       </p>
     </div>
@@ -1210,15 +1210,15 @@ export default function SurrogatePanel({ active, paramKey }) {
         <p className="mt-2.5 max-w-[86ch] text-[12.5px] leading-relaxed text-ink-soft">
           {isMlp ? (
             <>
-              What the backend actually loaded, drawn from the artifact rather than a sketch. This is the
+              Drawn from the trained model file the backend loaded. This is the
               second fitted candidate: a real{" "}
-              <strong className="font-semibold text-ink">neural network — a multilayer perceptron</strong>{" "}
+              <strong className="font-semibold text-ink">neural network: a multilayer perceptron</strong>{" "}
               with {inputs.length} standardised lever inputs, two hidden layers ({mlpHidden} ReLU neurons)
               and {arch.n_outputs ?? 8} linear outputs: {Number(structure.n_weights || totals.weights || 0).toLocaleString("en-GB")}{" "}
               weights trained on the same {structure.n_samples} full KangriNAV runs as the boosted trees. It
               scored mean held-out R² {Number(structure.mean_heldout_r2).toFixed(3)} against{" "}
               {Number(otherCand?.mean_heldout_r2 ?? 0).toFixed(3)} for the boosted trees, so{" "}
-              <strong className="font-semibold text-ink">it is not the selected surrogate</strong> —
+              <strong className="font-semibold text-ink">it is not the selected surrogate</strong>;
               that stays the boosted trees (and the valley outlook itself is the full road-network run).
               It is kept here so you can see what the neural network predicts for the same levers. Every
               line below is a fitted weight; circle and square opacity is each neuron&apos;s activation
@@ -1226,9 +1226,9 @@ export default function SurrogatePanel({ active, paramKey }) {
             </>
           ) : (
             <>
-              What the backend actually loaded, drawn from the artifact rather than a sketch. The selected
+              Drawn from the trained model file the backend loaded. The selected
               surrogate emulator is a <strong className="font-semibold text-ink">{structure.family}</strong>{" "}
-              ensemble — boosted trees, <strong className="font-semibold text-ink">not a neural network</strong>:
+              ensemble of boosted trees, <strong className="font-semibold text-ink">not a neural network</strong>:
               there are no hidden layers of neurons. The valley outlook itself is the full road-network
               run, not this emulator; the emulator is reported beside it as a comparison and drives the
               trace, curves and stress bench. Five levers are standardised, and each of the{" "}
@@ -1364,7 +1364,7 @@ export default function SurrogatePanel({ active, paramKey }) {
                   {Number(structure.n_weights || totals.weights || 0).toLocaleString("en-GB")} would be a
                   solid block. Trained on {structure.n_samples} full KangriNAV runs
                   {trainedLabel(structure.trained_at_utc) ? ` (artifact trained ${trainedLabel(structure.trained_at_utc)})` : ""}
-                  , mean held-out R² {Number(structure.mean_heldout_r2).toFixed(3)} — lower than the boosted
+                  , mean held-out R² {Number(structure.mean_heldout_r2).toFixed(3)}: lower than the boosted
                   trees, so it is shown for comparison and is not the selected surrogate (nor the valley
                   outlook, which is the full road-network run). Output values are clipped to the range
                   seen in training.
@@ -1471,12 +1471,12 @@ export default function SurrogatePanel({ active, paramKey }) {
             </div>
             <p className="mt-2.5 max-w-[98ch] text-[10.5px] leading-relaxed text-ink-mute">
               Every point here is the fitted {isMlp ? "neural network" : "boosted-tree model"}&apos;s own
-              output for your settings, computed when the panel last refreshed — not a stored or
+              output for your settings, computed when the panel last refreshed, not a stored or
               hand-drawn line. It shows how this {isMlp ? "fitted candidate" : "surrogate"} behaves around
               your levers, not what the weather will do
               {isMlp
                 ? "; where a curve is flat, the neural network is insensitive to that lever at these settings."
-                : "; where a curve is flat, the trees simply do not split on that lever at these settings."}
+                : "; where a curve is flat, the trees do not split on that lever at these settings."}
             </p>
           </div>
         </>

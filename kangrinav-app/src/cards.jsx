@@ -1,3 +1,4 @@
+import { fmtUtc } from "./core.js";
 import { useMemo } from "react";
 import { RISK_LABEL, delayColor, fmtDistance, fmtEta, fmtKm, fmtMin, snowWord } from "./ui.js";
 
@@ -61,12 +62,21 @@ export function ForecastCard({ forecast, snowingNow, stale }) {
   if (!forecast) return null;
   const cur = forecast.current || {};
   const isLive = forecast.source === "live";
+  // Core's computed freshness (LIVE / CACHED / STALE ...), never inferred from the source alone.
+  const status = forecast.data_status?.forecast?.status || (isLive ? "LIVE" : stale ? "STALE" : "CACHED");
+  const staleReasons = forecast.data_status?.forecast?.reasons || [];
+  const chipTone =
+    status === "LIVE"
+      ? "border-glacier/60 bg-glacier/15 text-[#bdefff]"
+      : status === "STALE"
+      ? "border-signal/60 bg-signal/15 text-[#ffd0c2]"
+      : "border-[#fbbf24]/55 bg-[#fbbf24]/10 text-[#fde9b8]";
   const obs = forecast.observation || null;
   const shownAt = forecast.retrieved_at_utc
-    ? new Date(forecast.retrieved_at_utc).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+    ? fmtUtc(forecast.retrieved_at_utc)
     : null;
   const obsAt = obs?.observed_at_utc
-    ? new Date(obs.observed_at_utc).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })
+    ? fmtUtc(obs.observed_at_utc)
     : null;
   return (
     <section className="sheet relative overflow-hidden px-4 pb-4 pt-4" data-forecast-card>
@@ -86,18 +96,19 @@ export function ForecastCard({ forecast, snowingNow, stale }) {
           </div>
           <p className="mt-2 text-[12px] leading-relaxed text-ink-soft" data-snow-now>
             {snowingNow
-              ? `Snow is falling now — ${fmtNum(cur.snowfall_cm, 2)} cm in this forecast hour.`
+              ? `Snow is falling now: ${fmtNum(cur.snowfall_cm, 2)} cm in this forecast hour.`
               : "The forecast says it is not snowing right now."}
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <span
-            className={`chip ${isLive ? "border-glacier/60 bg-glacier/15 text-[#bdefff]" : "border-[#fbbf24]/55 bg-[#fbbf24]/10 text-[#fde9b8]"}`}
-            data-forecast-source={forecast.source || "snapshot"}
-          >
-            {isLive ? "Live forecast" : "Cached snapshot"}
+          <span className={`chip ${chipTone}`} data-forecast-source={forecast.source || "snapshot"} data-forecast-status={status}>
+            {status === "LIVE" ? "Live forecast" : status === "STALE" ? "Stale forecast" : "Cached forecast"}
           </span>
-          {stale && <p className="mt-1.5 font-mono text-[8px] uppercase tracking-[0.1em] text-ochre">Forecast snapshot is old</p>}
+          {status === "STALE" && (
+            <p className="mt-1.5 max-w-[150px] text-[10px] leading-snug text-[#ffd0c2]">
+              Out of date{staleReasons[0] ? `: ${staleReasons[0]}` : ""}. Do not read these numbers as current.
+            </p>
+          )}
         </div>
       </div>
 
@@ -105,7 +116,12 @@ export function ForecastCard({ forecast, snowingNow, stale }) {
         {[
           { l: "Snow next 24 h", v: fmtNum(forecast.next_24h_snowfall_cm, 2), u: "cm" },
           { l: "Snow next 48 h", v: fmtNum(forecast.next_48h_snowfall_cm, 2), u: "cm" },
-          { l: "Snowline", v: forecast.snowline_m != null ? Math.round(forecast.snowline_m).toLocaleString() : "—", u: "m" },
+          {
+            // Snow level sits ~300 m below the forecast freezing level (Core's rule of thumb).
+            l: "Snow level",
+            v: (forecast.snow_level_m ?? forecast.snowline_m) != null ? Math.round(forecast.snow_level_m ?? forecast.snowline_m).toLocaleString() : "—",
+            u: "m",
+          },
         ].map((f) => (
           <div key={f.l} className="rounded-[9px] border border-white/10 bg-white/[0.035] px-2.5 py-2">
             <dt className="font-mono text-[7.5px] font-medium uppercase leading-snug tracking-[0.12em] text-ink-mute">{f.l}</dt>
@@ -116,16 +132,17 @@ export function ForecastCard({ forecast, snowingNow, stale }) {
           </div>
         ))}
       </dl>
-      <p className="relative mt-3 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute" data-forecast-note>
+      <p className="relative mt-3 text-[11px] leading-relaxed text-ink-mute" data-forecast-note>
         {isLive
           ? `${forecast.provider} · live fetch${shownAt ? ` ${shownAt}` : ""} · forecast model output, not an observation. Snow depth is modelled, not measured. Snow animation appears only when the forecast says snow is falling now.`
           : `${forecast.provider} · cached snapshot${shownAt ? ` fetched ${shownAt}` : ""} · live fetch unavailable, so this is the bundled fallback · forecast, not an observation. Snow animation appears only when the forecast says snow is falling now.`}
       </p>
       {obs && (
-        <p className="relative mt-2 rounded-[8px] border border-white/10 bg-white/[0.03] px-2.5 py-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.06em] text-ink-soft" data-observation-check>
+        <p className="relative mt-2 rounded-[8px] border border-white/10 bg-white/[0.03] px-2.5 py-2 text-[11px] leading-relaxed text-ink-soft" data-observation-check>
           Real observation cross-check: {obs.station || "Srinagar airport"} METAR {obs.temperature_c ?? "—"}°C
-          {obs.weather ? ` (${obs.weather})` : ""}{obsAt ? ` at ${obsAt} UTC` : ""} · {obs.elevation_m ?? 1655} m
-          {obs.distance_km != null ? `, about ${obs.distance_km} km away` : ""} — not Gulmarg. A regional check only.
+          {obs.weather ? ` (${obs.weather})` : ""}{obsAt ? ` at ${obsAt}` : ""} · {obs.elevation_m ?? 1655} m
+          {obs.distance_km != null ? `, about ${obs.distance_km} km away` : ""}, not Gulmarg. A regional check only.
+          {forecast.data_status?.observation?.status === "STALE" ? " This report is more than 6 h old." : ""}
         </p>
       )}
     </section>
@@ -258,10 +275,10 @@ export function DepthControl({ value, forecastCm, onChange, chains, onChains, fr
           <span className={`absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-white transition-all ${chains ? "left-[22px]" : "left-[3px]"}`} />
         </span>
       </button>
-      <p className="mt-2.5 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+      <p className="mt-2.5 text-[11px] leading-relaxed text-ink-mute">
         {isForecast
           ? "Depth starts at the current forecast's modelled snow depth at Gulmarg town - a forecast, not a gauge reading."
-          : "Depth is set by you for a what-if scenario — not a weather forecast."}
+          : "Depth is set by you for a what-if scenario, not a weather forecast."}
       </p>
     </section>
   );
@@ -487,7 +504,7 @@ export function DelayCard({ careRoute, delayModel, hubName }) {
         </ul>
       )}
       {delayModel?.note && (
-        <p className="mt-2.5 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">{delayModel.note}</p>
+        <p className="mt-2.5 text-[11px] leading-relaxed text-ink-mute">{delayModel.note}</p>
       )}
     </div>
   );
@@ -612,7 +629,7 @@ export function AiCard({ result, chainsOn }) {
           Digital twin \u2197
         </a>
       </div>
-      <p className="mt-2.5 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+      <p className="mt-2.5 text-[11px] leading-relaxed text-ink-mute">
         KangriNAV phone app \u00b7 KangriLAB \u00b7 KangriNAV digital twin \u2014 three front doors, one API, one model at kangrinav-api.vercel.app
       </p>
     </section>

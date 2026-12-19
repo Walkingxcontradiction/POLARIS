@@ -1,0 +1,794 @@
+[
+ {
+  "date": "2025-11-01",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-02",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-03",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-04",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-06",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.01
+ },
+ {
+  "date": "2025-11-07",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.01
+ },
+ {
+  "date": "2025-11-08",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.01
+ },
+ {
+  "date": "2025-11-09",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-10",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-11",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-12",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.01
+ },
+ {
+  "date": "2025-11-13",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-14",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-15",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-16",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-17",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-18",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-19",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-20",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-21",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-22",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-23",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-24",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-25",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-26",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-27",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-28",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-29",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-11-30",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-12-01",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-12-02",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-12-03",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-12-04",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-12-06",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.01
+ },
+ {
+  "date": "2025-12-07",
+  "modis": "no_snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.01
+ },
+ {
+  "date": "2025-12-08",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.01
+ },
+ {
+  "date": "2025-12-10",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-12-11",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-12-12",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-12-14",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-12-15",
+  "modis": "no_snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-12-16",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-12-19",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2025-12-22",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.16
+ },
+ {
+  "date": "2025-12-24",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.13
+ },
+ {
+  "date": "2025-12-25",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.12
+ },
+ {
+  "date": "2025-12-26",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.12
+ },
+ {
+  "date": "2025-12-27",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.1
+ },
+ {
+  "date": "2025-12-29",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.1
+ },
+ {
+  "date": "2026-01-04",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.22
+ },
+ {
+  "date": "2026-01-06",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.21
+ },
+ {
+  "date": "2026-01-07",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.22
+ },
+ {
+  "date": "2026-01-08",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.21
+ },
+ {
+  "date": "2026-01-09",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.21
+ },
+ {
+  "date": "2026-01-10",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.2
+ },
+ {
+  "date": "2026-01-11",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.2
+ },
+ {
+  "date": "2026-01-13",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.18
+ },
+ {
+  "date": "2026-01-14",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.18
+ },
+ {
+  "date": "2026-01-15",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.17
+ },
+ {
+  "date": "2026-01-18",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.16
+ },
+ {
+  "date": "2026-01-19",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.15
+ },
+ {
+  "date": "2026-01-20",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.15
+ },
+ {
+  "date": "2026-01-21",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.15
+ },
+ {
+  "date": "2026-01-25",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.71
+ },
+ {
+  "date": "2026-01-30",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.71
+ },
+ {
+  "date": "2026-01-31",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.69
+ },
+ {
+  "date": "2026-02-02",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.67
+ },
+ {
+  "date": "2026-02-04",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.67
+ },
+ {
+  "date": "2026-02-05",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.65
+ },
+ {
+  "date": "2026-02-06",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.64
+ },
+ {
+  "date": "2026-02-07",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.64
+ },
+ {
+  "date": "2026-02-12",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.74
+ },
+ {
+  "date": "2026-02-13",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.72
+ },
+ {
+  "date": "2026-02-14",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.7
+ },
+ {
+  "date": "2026-02-15",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.68
+ },
+ {
+  "date": "2026-02-16",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.67
+ },
+ {
+  "date": "2026-02-17",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.65
+ },
+ {
+  "date": "2026-02-18",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.63
+ },
+ {
+  "date": "2026-02-19",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.61
+ },
+ {
+  "date": "2026-02-20",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.59
+ },
+ {
+  "date": "2026-02-21",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.57
+ },
+ {
+  "date": "2026-02-22",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.54
+ },
+ {
+  "date": "2026-02-23",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.51
+ },
+ {
+  "date": "2026-02-24",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.49
+ },
+ {
+  "date": "2026-02-25",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.46
+ },
+ {
+  "date": "2026-02-26",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.44
+ },
+ {
+  "date": "2026-02-27",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.41
+ },
+ {
+  "date": "2026-02-28",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.39
+ },
+ {
+  "date": "2026-03-01",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.37
+ },
+ {
+  "date": "2026-03-02",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.34
+ },
+ {
+  "date": "2026-03-03",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.32
+ },
+ {
+  "date": "2026-03-04",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.28
+ },
+ {
+  "date": "2026-03-05",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.25
+ },
+ {
+  "date": "2026-03-08",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.12
+ },
+ {
+  "date": "2026-03-13",
+  "modis": "no_snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.18
+ },
+ {
+  "date": "2026-03-14",
+  "modis": "no_snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.14
+ },
+ {
+  "date": "2026-03-22",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.23
+ },
+ {
+  "date": "2026-03-24",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.15
+ },
+ {
+  "date": "2026-03-25",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.11
+ },
+ {
+  "date": "2026-03-27",
+  "modis": "no_snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.02
+ },
+ {
+  "date": "2026-11-01",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2026-11-02",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2026-11-03",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2026-11-04",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2026-11-06",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2026-11-07",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2026-11-08",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2026-11-09",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2026-11-10",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2026-11-15",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.09
+ },
+ {
+  "date": "2026-11-16",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.08
+ },
+ {
+  "date": "2026-11-17",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.07
+ },
+ {
+  "date": "2026-11-18",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.06
+ },
+ {
+  "date": "2026-11-19",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.05
+ },
+ {
+  "date": "2026-11-20",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.04
+ },
+ {
+  "date": "2026-11-21",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.03
+ },
+ {
+  "date": "2026-11-22",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.02
+ },
+ {
+  "date": "2026-11-23",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.02
+ },
+ {
+  "date": "2026-11-24",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.02
+ },
+ {
+  "date": "2026-11-25",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.01
+ },
+ {
+  "date": "2026-11-26",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.01
+ },
+ {
+  "date": "2026-11-27",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.01
+ },
+ {
+  "date": "2026-11-28",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2026-11-29",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2026-11-30",
+  "modis": "no_snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2026-12-01",
+  "modis": "snow",
+  "sensor": "Terra",
+  "model_depth_m": 0.0
+ },
+ {
+  "date": "2026-12-07",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.19
+ },
+ {
+  "date": "2026-12-10",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.22
+ },
+ {
+  "date": "2026-12-12",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.29
+ },
+ {
+  "date": "2026-12-13",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.28
+ },
+ {
+  "date": "2026-12-14",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.27
+ },
+ {
+  "date": "2026-12-17",
+  "modis": "snow",
+  "sensor": "Aqua",
+  "model_depth_m": 0.33
+ }
+]

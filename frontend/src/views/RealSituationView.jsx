@@ -157,7 +157,7 @@ function PlaceCard({ place, index, active, onShowOnMap }) {
       </p>
       {hub.type === "Police" && (
         <p className="mt-1 text-[10.5px] leading-snug text-ink-mute">
-          Police post — the fastest mapped responder here, but not a medical facility.
+          Police post: the fastest mapped responder here, but not a medical facility.
         </p>
       )}
       {place.recommended_care?.hub && (
@@ -280,7 +280,7 @@ function CustomPointPanel({ point, status, result, error, lying, onRetry, onClea
                 {status === "loading" ? "updating…" : `delay +${num(result.delay_min, 1)} min`}
               </p>
               {routeBits.length > 0 && (
-                <p className="mt-2 font-mono text-[9px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+                <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
                   {routeBits.join(" · ")}
                 </p>
               )}
@@ -294,7 +294,7 @@ function CustomPointPanel({ point, status, result, error, lying, onRetry, onClea
               </p>
               {hub.type === "Police" && (
                 <p className="mt-1 text-[10.5px] leading-snug text-ink-mute">
-                  Police post — the fastest mapped responder here, but not a medical facility.
+                  Police post: the fastest mapped responder here, but not a medical facility.
                 </p>
               )}
               <p className="mt-1.5 text-[11.5px] leading-snug text-ink-soft">
@@ -356,9 +356,9 @@ function CustomPointPanel({ point, status, result, error, lying, onRetry, onClea
               )}
             </div>
           </div>
-          <p className="mt-3 border-t border-ink/10 pt-2 font-mono text-[9px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+          <p className="mt-3 border-t border-ink/10 pt-2 text-[12px] leading-relaxed text-ink-mute">
             Simulation only: free-flow estimate from mapped roads at the forecast&apos;s own {cm(lying)}{" "}
-            lying snow, no traffic, ploughing progress or driver behaviour. Not a live dispatch time —
+            lying snow, no traffic, ploughing progress or driver behaviour. Not a live dispatch time:
             in an emergency call the local authorities.
           </p>
         </>
@@ -629,7 +629,7 @@ export default function RealSituationView({ onOpenLab, grid }) {
       <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="kicker text-signal">02 — Real situation · forecast as issued</p>
+            <p className="kicker text-signal">02 · Real situation · forecast as issued</p>
             <h2 className="mt-2 font-display text-[32px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[42px]">
               What the forecast says, right now
             </h2>
@@ -645,8 +645,8 @@ export default function RealSituationView({ onOpenLab, grid }) {
           {isLive ? (
             <>
               This view takes the <strong className="font-semibold text-ink">live Open-Meteo forecast</strong>{" "}
-              (fetched {stampLabel(f.live_fetched_at_utc || f.retrieved_at_utc)}) exactly as issued — no
-              levers, no invented snow — and runs the same road model on the forecast&apos;s own snow
+              (fetched {stampLabel(f.live_fetched_at_utc || f.retrieved_at_utc)}) exactly as issued (no
+              levers, no invented snow) and runs the same road model on the forecast&apos;s own snow
               depth: the same forecast snow the Overview map shows by default. It is a forecast (model
               output), not an observation: snow depth is modelled, not measured.
             </>
@@ -654,7 +654,7 @@ export default function RealSituationView({ onOpenLab, grid }) {
             <>
               The live fetch failed, so this view takes the bundled{" "}
               <strong className="font-semibold text-ink">cached forecast snapshot</strong>{" "}
-              {f.live_error ? `(${f.live_error}) ` : ""}exactly as issued — no levers, no invented snow —
+              {f.live_error ? `(${f.live_error}) ` : ""}exactly as issued (no levers, no invented snow)
               and runs the same road model on the forecast&apos;s own snow depth. It is a cached
               forecast, not live data and not an observation.
             </>
@@ -673,14 +673,14 @@ export default function RealSituationView({ onOpenLab, grid }) {
               {obs.weather ? `, ${obs.weather}` : ""}, observed {stampLabel(obs.observed_at_utc)} at{" "}
               {obs.elevation_m ?? 1655} m
               {obs.distance_km != null ? `, about ${obs.distance_km} km from Gulmarg` : ""}. A real
-              station observation, but in the valley — not at Gulmarg, and not used for the snow depth
+              station observation, but in the valley, not at Gulmarg, and not used for the snow depth
               or snowline.
             </p>
           ) : (
             <p className="mt-1 text-[11.5px] leading-relaxed text-ink-soft">
               The Srinagar airport METAR observation is unavailable right now
-              {f.observation_error ? ` (${f.observation_error})` : ""}. None is shown rather than a
-              stale or invented one.
+              {f.observation_error ? ` (${f.observation_error})` : ""}. No older or estimated
+              reading is shown in its place.
             </p>
           )}
         </div>
@@ -782,7 +782,7 @@ export default function RealSituationView({ onOpenLab, grid }) {
               </>
             ) : activePlace ? (
               <>
-                <span className="font-semibold text-ink">{activePlace.name}</span> —{" "}
+                <span className="font-semibold text-ink">{activePlace.name}</span> ·{" "}
                 {activePlace.nearest_hub?.name} → pin at {cm(lying)} lying snow:{" "}
                 <span className="font-semibold text-ink">
                   {fmtEta(activePlace.snow_eta_min).value} min
@@ -794,11 +794,11 @@ export default function RealSituationView({ onOpenLab, grid }) {
               <>
                 All four routes are drawn from each place&apos;s nearest mapped responder at the
                 forecast&apos;s own {cm(lying)} of lying snow. Pick a place above, on the map, or a
-                card below to highlight its route — or click anywhere on the map to test a point.
+                card below to highlight its route, or click anywhere on the map to test a point.
               </>
             )}
           </p>
-          <p className="max-w-[46ch] font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+          <p className="max-w-[46ch] text-[12px] leading-relaxed text-ink-mute">
             Imagery © Esri, Maxar, Earthstar Geographics · Roads © Esri, HERE, Garmin, OSM
             contributors
           </p>
@@ -854,7 +854,7 @@ export default function RealSituationView({ onOpenLab, grid }) {
               the forecast, not measured. Every route below is run at this depth.
             </p>
             <p className="mt-3 text-[10.5px] leading-snug text-ink-mute">
-              The Overview map shows this same real forecast snow by default — the snow amount can
+              The Overview map shows this same real forecast snow by default: the snow amount can
               only be changed in Snow Lab.
             </p>
             <button
@@ -925,7 +925,7 @@ export default function RealSituationView({ onOpenLab, grid }) {
           {shut.length > 0 && open.length > 0 && (
             <>
               At {cm(lying)} the model shuts {shut.length === 1 ? "one road class" : `${shut.length} road classes`} to
-              vehicles — {joinLabels(shut)}. The {open.length === 1 ? "higher class stays" : `${open.length} higher classes stay`} open,
+              vehicles: {joinLabels(shut)}. The {open.length === 1 ? "higher class stays" : `${open.length} higher classes stay`} open,
               slowed to {factorPct}% of clear-road speed: {open.map((c) => `${c.label} ×${num(c.factor, 2)}`).join(", ")}.
               Where a route needs a shut class it is walked at 3 km/h.
             </>
@@ -1029,7 +1029,7 @@ export default function RealSituationView({ onOpenLab, grid }) {
           ) : (
             <>
               This block is not AI: it is the full road-network run with all five levers at their
-              defaults — the same numbers Snow Lab opens on. The bundled forecast baseline (the snapshot the model was fitted to, not the live weather) is downscaled, fresh
+              defaults: the same numbers Snow Lab opens on. The bundled forecast baseline (the snapshot the model was fitted to, not the live weather) is downscaled, fresh
               snow is computed, then Dijkstra runs from every mapped clinic and hospital over the
               drivable road graph to all {nSett} mapped settlements{nFac ? ` (${nFac} facilities)` : ""}.
               A fitted {model.family || "gradient boosting"} surrogate emulator
@@ -1067,7 +1067,7 @@ export default function RealSituationView({ onOpenLab, grid }) {
               />
             </div>
             {outlookSurro && !outlookIsFallback && (
-              <p className="mt-3 border-l-2 border-ink/25 pl-3 font-mono text-[9px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute" data-surrogate-compare>
+              <p className="mt-3 border-l-2 border-ink/25 pl-3 text-[12px] leading-relaxed text-ink-mute" data-surrogate-compare>
                 Surrogate emulator at the same levers, comparison only:{" "}
                 <span className="text-ink-soft">{num(outlookSurro.loading_snow_cm, 1)} cm</span> fresh snow ·{" "}
                 <span className="text-ink-soft">{num(outlookSurro.n_losing_access, 1)}</span> of {nSett} losing access
@@ -1093,7 +1093,7 @@ export default function RealSituationView({ onOpenLab, grid }) {
       <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
         <p className="kicker">Read this before quoting a number</p>
         <h3 className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink">
-          What &ldquo;real&rdquo; means here — and what it does not
+          What &ldquo;real&rdquo; means here, and what it does not
         </h3>
         <div className="mt-4 grid gap-x-8 gap-y-3.5 border-t border-ink/15 pt-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
@@ -1102,8 +1102,8 @@ export default function RealSituationView({ onOpenLab, grid }) {
             </h4>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
               {isLive
-                ? `The weather inputs are fetched live from Open-Meteo (${f.provider || "Open-Meteo"}) when this page asks, at ${stampLabel(f.live_fetched_at_utc || f.retrieved_at_utc)}. It is an external forecast product (model output): live, but still a forecast — not an observation.`
-                : `The live Open-Meteo fetch is unavailable${f.live_error ? ` (${f.live_error})` : ""}, so the weather inputs are the bundled cached forecast snapshot — ${f.provider || "Open-Meteo"} — retrieved ${stampLabel(f.retrieved_at_utc)}. It is an external forecast product: not live and not a weather observation.`}
+                ? `The weather inputs are fetched live from Open-Meteo (${f.provider || "Open-Meteo"}) when this page asks, at ${stampLabel(f.live_fetched_at_utc || f.retrieved_at_utc)}. It is an external forecast product (model output): live, but still a forecast, not an observation.`
+                : `The live Open-Meteo fetch is unavailable${f.live_error ? ` (${f.live_error})` : ""}, so the weather inputs are the bundled cached forecast snapshot: ${f.provider || "Open-Meteo"}: retrieved ${stampLabel(f.retrieved_at_utc)}. It is an external forecast product: not live and not a weather observation.`}
               {obs
                 ? ` A real METAR observation from ${obs.station || "Srinagar airport"} (${obs.elevation_m ?? 1655} m, about ${obs.distance_km ?? 36} km away) is attached as a regional cross-check only.`
                 : " No observation cross-check is available right now."}
@@ -1120,7 +1120,7 @@ export default function RealSituationView({ onOpenLab, grid }) {
             <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">No live road closures or traffic</h4>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
               Which road classes are shut comes from KangriNAV snow-depth thresholds applied to the
-              forecast depth — not from a road-authority advisory or police report, and no live traffic
+              forecast depth, not from a road-authority advisory or police report, and no live traffic
               feed is connected. Check the{" "}
               <a
                 href="https://trafficpolice.jk.gov.in/advisory.html"

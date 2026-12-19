@@ -43,7 +43,8 @@ ASSUMPTIONS: dict[str, list[str]] = {
         "Live Open-Meteo forecast when reachable, otherwise the bundled snapshot (labelled source and live_error). A forecast (model output), not an observation.",
         "Snow depth is modelled by the forecast provider, not measured at Gulmarg.",
         "The observation cross-check is a real METAR from Srinagar airport (1,655 m), a regional check only, not Gulmarg.",
-        "Snowline is the forecast freezing level; snow is only shown where the forecast puts it.",
+        "snowline_m is the forecast freezing level; snow_level_m sits 300 m below it (melting-layer rule of thumb, not fitted). Snow is only shown where the forecast puts it.",
+        "data_status classifies each input as LIVE, RECENT, CACHED, STALE, SIMULATED, UNVERIFIED or UNAVAILABLE; a snapshot more than 24 h old or outside its window is STALE.",
     ],
     "situation": [
         "Current forecast as issued (live Open-Meteo when reachable, else the labelled cached snapshot), with no what-if levers.",

@@ -127,7 +127,7 @@ export default function ForecastView({ forecast, error, onRetry }) {
       <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="kicker text-signal">03 — Forecast weather</p>
+            <p className="kicker text-signal">03 · Forecast weather</p>
             <h2 className="mt-2 font-display text-[32px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[42px]">
               What the forecast says, as issued
             </h2>
@@ -144,19 +144,19 @@ export default function ForecastView({ forecast, error, onRetry }) {
           {isLive ? (
             <>
               This is a <strong className="font-semibold text-ink">live forecast fetched from Open-Meteo</strong>{" "}
-              for Gulmarg town at {stampLabel(f.live_fetched_at_utc || f.retrieved_at_utc)} — a forecast
+              for Gulmarg town at {stampLabel(f.live_fetched_at_utc || f.retrieved_at_utc)}: a forecast
               (model output), not an observation. Snow depth is modelled, not measured.
             </>
           ) : (
             <>
               The live fetch failed, so this is the bundled{" "}
               <strong className="font-semibold text-ink">cached forecast snapshot</strong> for Gulmarg town
-              {f.live_error ? ` (${f.live_error})` : ""} — a forecast, not an observation and not live data.
+              {f.live_error ? ` (${f.live_error})` : ""}: a forecast, not an observation and not live data.
             </>
           )}{" "}
           <strong className="font-semibold text-ink">No AI is used on this tab:</strong> the numbers
           below are the external forecast as issued. It is the product the road model reacts to in
-          Snow Lab — where the five levers modify it — and runs unmodified in Real situation. Its
+          Snow Lab (where the five levers modify it) and runs unmodified in Real situation. Its
           freezing level sets the snowline for the map&apos;s snow layer.
         </p>
         <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 border-t border-ink/15 pt-3 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ink-mute">
@@ -227,7 +227,7 @@ export default function ForecastView({ forecast, error, onRetry }) {
               {obs.temperature_c ?? "—"}°C{obs.weather ? `, ${obs.weather}` : ""}, observed{" "}
               {stampLabel(obs.observed_at_utc)} at {obs.elevation_m ?? 1655} m
               {obs.distance_km != null ? `, about ${obs.distance_km} km from Gulmarg` : ""}. This is a
-              real station observation, but it is in the valley at Srinagar airport — not at Gulmarg,
+              real station observation, but it is in the valley at Srinagar airport, not at Gulmarg,
               and it is not used for the snow depth or snowline.
               {obs.raw_report ? <span className="mt-1 block font-mono text-[9px] text-ink-mute">{obs.raw_report}</span> : null}
             </p>

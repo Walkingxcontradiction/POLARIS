@@ -222,9 +222,9 @@ def main():
           f"settlements {n_sett}, health facilities {n_fac}")
 
     # ---- terrain + slope (POLARIS Horn derivatives, as GEOFF uses 30 m) -----
-    from polaris.geospatial.raster_ops import terrain_derivatives
     z = np.asarray(terrain.elevation, dtype=np.float32)
-    slope = np.asarray(terrain_derivatives(z.astype(float), 30.0)["slope_deg"], dtype=np.float32)
+    from engine import horn_slope_deg  # true per-axis cell size, not a 30 m square
+    slope = np.asarray(horn_slope_deg(z.astype(float), [float(v) for v in terrain.bbox]), dtype=np.float32)
     np.savez_compressed(
         OUT / "terrain.npz", elevation=z, slope_deg=slope,
         bbox=np.asarray(terrain.bbox, dtype=np.float64),
@@ -308,7 +308,7 @@ def main():
             "stats": {k: round(float(v), 1) for k, v in terrain.stats().items()},
             "source": "Copernicus DEM GLO-30 via Microsoft Planetary Computer",
             "tiles": list(getattr(terrain, "tile_ids", []) or []),
-            "slope_method": "Horn (1981) finite differences via polaris.geospatial.raster_ops.terrain_derivatives(elevation, 30.0)",
+            "slope_method": "Horn (1981) finite differences with true per-axis cell size (engine.horn_slope_deg)",
         },
         "infrastructure": {
             "source": "OpenStreetMap via Overpass",

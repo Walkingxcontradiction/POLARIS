@@ -38,6 +38,11 @@ from scipy.sparse.csgraph import dijkstra as cs_dijkstra
 
 ARTIFACTS = Path(__file__).resolve().parent / "artifacts"
 
+try:  # freshness vocabulary (pure functions; always importable with kangri_core)
+    from kangri_core import freshness as _fresh
+except Exception:  # noqa: BLE001 - keep the engine importable standalone
+    _fresh = None  # type: ignore[assignment]
+
 try:  # live weather is optional: any failure falls back to the bundled snapshot
     from kangri_core.weather import LiveWeather, haversine_km, live_enabled
 except Exception:  # noqa: BLE001 - keep the engine importable standalone
@@ -48,6 +53,10 @@ except Exception:  # noqa: BLE001 - keep the engine importable standalone
 #: Forecast location used by the bundled snapshot: Gulmarg town (Gulmarg Market pin).
 FORECAST_LAT = 34.04897
 FORECAST_LNG = 74.39212
+
+#: Depth below the forecast 0 degC level at which snow can still reach the
+#: ground (melting-layer rule of thumb; see forecast_public).
+SNOW_LEVEL_BELOW_FREEZING_M = 300.0
 
 #: Scenario lever for snow chains on low-class roads (assumption, see module docstring).
 CHAINS_CLOSURE_MULTIPLIER = 1.5
@@ -100,6 +109,26 @@ STRESS_STATES = (
 STRESS_RETURN_PERIODS = (2, 5, 10, 20, 50, 100)
 #: Design box for the 2-D stress matrix when the client does not override it.
 STRESS_MATRIX_DEFAULTS = {"x": "precip_multiplier", "y": "temperature_offset_c", "nx": 9, "ny": 9, "inner": 48}
+
+
+def horn_slope_deg(z: np.ndarray, bbox: list[float]) -> np.ndarray:
+    """Slope in degrees by Horn (1981) on a lon/lat grid with its true metric
+    cell sizes.
+
+    The bundled DEM is a 928 x 900 resample of Copernicus GLO-30 over the study
+    box, so a cell is ~32.8 m east-west and ~39.4 m north-south at 34.1 N, not
+    30 m square. Treating it as 30 m overstated slopes (median +2.4 deg, up to
+    ~30 % on north-south gradients); this uses the real spacing per axis."""
+    w, s, e, n = [float(v) for v in bbox]
+    rows, cols = z.shape
+    lat_mid = math.radians((s + n) / 2.0)
+    dx = (e - w) / max(cols - 1, 1) * 111_320.0 * math.cos(lat_mid)
+    dy = (n - s) / max(rows - 1, 1) * 110_540.0
+    zz = np.where(np.isfinite(z), z, np.nanmedian(z))
+    p = np.pad(zz, 1, mode="edge")
+    gx = ((p[:-2, 2:] + 2 * p[1:-1, 2:] + p[2:, 2:]) - (p[:-2, :-2] + 2 * p[1:-1, :-2] + p[2:, :-2])) / (8.0 * dx)
+    gy = ((p[2:, :-2] + 2 * p[2:, 1:-1] + p[2:, 2:]) - (p[:-2, :-2] + 2 * p[:-2, 1:-1] + p[:-2, 2:])) / (8.0 * dy)
+    return np.degrees(np.arctan(np.hypot(gx, gy)))
 
 
 def _unit_sample(rng: np.random.Generator, n: int, d: int, method: str = "lhs") -> np.ndarray:
@@ -363,6 +392,7 @@ class GulmargEngine:
         self._drv_struct = self._build_struct(self.drv_e)
         self._core_struct = self._build_struct(self.core_e)
         self._drv_lut = self._edge_lookup(self._drv_struct)
+        self._refresh_graph_warnings()
         self._core_lut = self._edge_lookup(self._core_struct)
         self._clear_veh = self._weights(self._drv_struct, clear=True)
         # Endpoints of every drivable edge, for the point-to-road distance
@@ -373,8 +403,13 @@ class GulmargEngine:
         tp = self.dir / "terrain.npz"
         td = np.load(tp, allow_pickle=False)
         self.terrain_z = td["elevation"].astype(np.float64)
-        self.terrain_slope = td["slope_deg"].astype(np.float64)
         self.terrain_bbox = [float(v) for v in td["bbox"]]
+        # Recomputed with the grid's true anisotropic cell size; the bundled
+        # slope_deg layer was built assuming 30 m square cells (see horn_slope_deg).
+        self.terrain_slope = horn_slope_deg(self.terrain_z, self.terrain_bbox)
+        self.meta.setdefault("terrain", {})["slope_method"] = (
+            "Horn (1981) finite differences with true cell size per axis "
+            "(~32.8 m E-W, ~39.4 m N-S), recomputed at load from the bundled DEM")
 
         # Optional forecast series and downsampled elevation grid for the
         # dashboard (generated from the same cached datasets as the rest).
@@ -424,6 +459,32 @@ class GulmargEngine:
                 [m["r2"] for m in self.surrogate["metrics"].values()
                  if m.get("std", 0.0) > 1e-6] or [float("nan")]))
         self.load_seconds = round(__import__("time").perf_counter() - t0, 2)
+
+    def _refresh_graph_warnings(self) -> None:
+        """Replace the build-time connectivity warning with the graph as loaded.
+
+        meta.json was written with a warning about 52 disconnected components
+        from an earlier build stage; the bundled drivable and core graphs are
+        checked here at load so the API never repeats a stale claim."""
+        from scipy.sparse.csgraph import connected_components
+
+        g = self.meta.setdefault("graph", {})
+        facts = {}
+        for name, st, mask in (("drivable", self._drv_struct, self.drivable_mask),
+                               ("core", self._core_struct, self.core_mask)):
+            n, lab = connected_components(self._matrix(st, st["length"]), directed=False)
+            vals, cnt = np.unique(lab[mask], return_counts=True)
+            facts[name] = {"components": int(len(vals)),
+                           "largest_share": round(float(cnt.max() / max(cnt.sum(), 1)), 4) if len(cnt) else 0.0}
+        g["connectivity_checked_at_load"] = facts
+        warnings = [w for w in (g.get("warnings") or []) if "disconnected components" not in w]
+        d = facts["drivable"]
+        if d["components"] > 1:
+            warnings.insert(0, (
+                f"The drivable graph has {d['components']} disconnected components; the largest holds "
+                f"{d['largest_share'] * 100:.0f}% of drivable nodes. Journeys between components are reported "
+                "as unreachable."))
+        g["warnings"] = warnings
 
     # ------------------------------------------------------------------ arrays
     def _build_struct(self, edge_idx: np.ndarray) -> dict[str, Any]:
@@ -524,7 +585,12 @@ class GulmargEngine:
         z = self.terrain_z
         elev = (z[y0, x0] * (1 - tx) + z[y0, x1] * tx) * (1 - ty) + (z[y1, x0] * (1 - tx) + z[y1, x1] * tx) * ty
         slope = float(self.terrain_slope[int(round(fy)), int(round(fx))])
-        return {"elevation_m": round(float(elev), 0), "slope_deg": round(slope, 1)}
+        out = {"elevation_m": round(float(elev), 0), "slope_deg": round(slope, 1)}
+        if not (w <= lon <= e and s <= lat <= n):
+            # Outside the DEM the nearest edge cell is used; say so.
+            out["outside_dem"] = True
+            out["note"] = "Point is outside the bundled DEM; elevation and slope are taken from the nearest DEM edge."
+        return out
 
     # ------------------------------------------------------------- conditions
     def condition(self, snow_cm: float, has_chains: bool, is_snowing: bool = True) -> "Condition":
@@ -1574,7 +1640,27 @@ class GulmargEngine:
         """Mapped Ski Patrol / fire / ambulance records from the OSM verification
         artifact. Informational only: they are not part of the routing model."""
         v = getattr(self, "osm_verification", None) or {}
-        return list(v.get("responders") or [])
+        rows = [dict(r) for r in (v.get("responders") or [])]
+        for r in rows:
+            # Mapped existence is all OSM shows; staffing and hours are unknown.
+            r.setdefault("operational_status", "unverified (OSM record; staffing, hours and equipment unknown)")
+            r.setdefault("verification", "mapped in OpenStreetMap; not confirmed by an official directory")
+            near = []
+            for o in rows:
+                if o is r:
+                    continue
+                try:
+                    d = self._coord_dist_m([r["lat"], r["lng"]], [o["lat"], o["lng"]])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if d < 50.0:
+                    near.append({"id": o.get("id"), "name": o.get("name"), "distance_m": round(d, 1)})
+            if near:
+                # e.g. "Gulmarg Ski Patrol Office" and "Ski Patrol Hut" are two OSM
+                # ways ~15 m apart: probably one site, so never count them as two units.
+                r["co_located_with"] = near
+                r["co_location_note"] = "Within 50 m of another mapped record; probably the same site, counted once."
+        return rows
 
     # ------------------------------------------------------ delay on the map
     def _coord_dist_m(self, a: list[float], b: list[float]) -> float:
@@ -2458,6 +2544,11 @@ class GulmargEngine:
             snowline_basis = "not available"
         max_elev = float(np.nanmax(self.terrain_z))
         min_elev = float(np.nanmin(self.terrain_z))
+        # Snow level: falling snow commonly survives a few hundred metres below
+        # the 0 degC level before melting completely (melting-layer depth,
+        # e.g. Minder et al. 2011, J. Atmos. Sci. 68). A fixed 300 m offset is
+        # a planning rule of thumb, not a fitted value.
+        snow_level = snowline - SNOW_LEVEL_BELOW_FREEZING_M if math.isfinite(snowline) else float("nan")
 
         # Daily summary from the hourly series.
         days: dict[str, dict[str, Any]] = {}
@@ -2478,7 +2569,7 @@ class GulmargEngine:
                 row["wind_max_kph"] = kph if row["wind_max_kph"] is None else max(row["wind_max_kph"], kph)
             if flev[i] is not None:
                 row["freezing_level_max_m"] = flev[i] if row["freezing_level_max_m"] is None else max(row["freezing_level_max_m"], flev[i])
-            if i % 24 == 12:
+            if t[11:13] == "12":
                 row["code_midday"] = code[i]
         daily = []
         for d in sorted(days):
@@ -2491,7 +2582,8 @@ class GulmargEngine:
                 "tmax_c": None if r["tmax_c"] is None else round(r["tmax_c"], 1),
                 "wind_max_kph": None if r["wind_max_kph"] is None else round(r["wind_max_kph"], 1),
                 "freezing_level_max_m": None if r["freezing_level_max_m"] is None else round(r["freezing_level_max_m"], 0),
-                "weather": wmo_text(r["code_midday"] if r["code_midday"] is not None else 0),
+                # A missing midday code is "Unknown", never silently "Clear sky".
+                "weather": wmo_text(r["code_midday"]),
             })
 
         def _sum_window(key_arr: list[Any], start: int, hours: int) -> float:
@@ -2501,6 +2593,23 @@ class GulmargEngine:
         # Hourly series as compact parallel arrays.
         live_at = f.get("retrieved_at_utc") if source == "live" else None
         obs = self._observation()
+        obs_err = (getattr(live, "observation_error", lambda: None)() if (live is not None and obs is None) else None)
+        freshness: dict[str, Any] = {}
+        is_stale = bool(f.get("is_stale", False))
+        if _fresh is not None:
+            fstat = _fresh.forecast_status(
+                source=source, retrieved_at_utc=f.get("retrieved_at_utc"),
+                window_start=times[0], window_end=times[-1],
+            )
+            freshness = {
+                "forecast": fstat,
+                "observation": _fresh.observation_status(obs, obs_err or ("live fetch disabled" if live is None else None)),
+                **_fresh.static_statuses(),
+            }
+            # Old information is never presented as current: the stale flag is
+            # computed from the retrieval time and the forecast window, not
+            # copied from the snapshot file.
+            is_stale = is_stale or fstat["status"] == _fresh.STALE
         return {
             "available": True,
             "source": source,
@@ -2509,13 +2618,12 @@ class GulmargEngine:
             "live_error": None if source == "live" else (live_error or ("live fetch disabled" if live is None else None)),
             "snapshot_fingerprint": (self.forecast_series or {}).get("fingerprint"),
             "observation": obs,
-            "observation_error": (
-                getattr(live, "observation_error", lambda: None)() if (live is not None and obs is None) else None
-            ),
+            "observation_error": obs_err,
+            "data_status": freshness,
             "provider": f.get("provider", "Open-Meteo"),
             "label": f.get("label", ""),
             "fingerprint": f.get("fingerprint"),
-            "is_stale": bool(f.get("is_stale", False)),
+            "is_stale": is_stale,
             "period": f.get("period") or f"{times[0]} to {times[-1]}",
             "requested_elevation_m": f.get("requested_elevation_m", self.ref_elev),
             "model_elevation_m": f.get("model_elevation_m"),
@@ -2540,7 +2648,15 @@ class GulmargEngine:
             },
             "snowline_m": None if not math.isfinite(snowline) else round(float(snowline), 0),
             "snowline_basis": snowline_basis,
-            "snow_possible": bool(math.isfinite(snowline) and snowline < max_elev),
+            "freezing_level_m": None if not math.isfinite(snowline) else round(float(snowline), 0),
+            "snow_level_m": None if not math.isfinite(snow_level) else round(float(snow_level), 0),
+            "snow_level_basis": (
+                f"freezing level minus {SNOW_LEVEL_BELOW_FREEZING_M:.0f} m (melting-layer rule of thumb, not fitted)"
+                if math.isfinite(snow_level) else "not available"
+            ),
+            # Snow is possible wherever terrain rises above the snow level (which
+            # sits below the freezing level), not only above the freezing level.
+            "snow_possible": bool(math.isfinite(snow_level) and snow_level < max_elev),
             "max_elevation_m": round(max_elev, 1),
             "min_elevation_m": round(min_elev, 1),
             "reference_elevation_m": self.ref_elev,
@@ -2669,13 +2785,17 @@ class GulmargEngine:
                 "timezone": f.get("timezone"), "now": f.get("now"),
                 "now_in_window": f.get("now_in_window"), "current": cur,
                 "snowline_m": f.get("snowline_m"), "snowline_basis": f.get("snowline_basis"),
+                "snow_level_m": f.get("snow_level_m"), "snow_level_basis": f.get("snow_level_basis"),
                 "snow_possible": f.get("snow_possible"),
+                "data_status": f.get("data_status"),
                 "min_elevation_m": f.get("min_elevation_m"),
                 "max_elevation_m": f.get("max_elevation_m"),
                 "reference_elevation_m": f.get("reference_elevation_m"),
                 "next_24h_snowfall_cm": f.get("next_24h_snowfall_cm"),
                 "next_48h_snowfall_cm": f.get("next_48h_snowfall_cm"),
             },
+            "data_status": f.get("data_status"),
+            "is_stale": f.get("is_stale"),
             "lying_snow_cm": lying_cm,
             "snowing": snowing,
             "regime": cond.name,

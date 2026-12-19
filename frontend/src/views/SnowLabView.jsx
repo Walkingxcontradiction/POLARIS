@@ -107,7 +107,7 @@ function OutcomeCard({ target, value, surro, unit }) {
         full road-network run{target.count ? " · rounded" : ""}
         {surroShown != null && (
           <span className="block normal-case tracking-normal">
-            surrogate emulator: {surroShown} — comparison only
+            surrogate emulator: {surroShown} (comparison only)
           </span>
         )}
       </p>
@@ -271,7 +271,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
       <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="kicker text-signal">04 — Snow Lab · where the storm is designed</p>
+            <p className="kicker text-signal">04 · Snow Lab · where the storm is designed</p>
             <h2 className="mt-2 font-display text-[32px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[42px]">
               Change the storm, not the map
             </h2>
@@ -292,14 +292,14 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
           </div>
         </div>
         <p className="mt-3 max-w-[80ch] text-[13px] leading-relaxed text-ink-soft">
-          This is where the storm is designed. Five levers shift the bundled forecast baseline — the
+          This is where the storm is designed. Five levers shift the bundled forecast baseline: the
           Open-Meteo snapshot the road-network runs and the surrogate were fitted to (the live
-          current weather is shown on Forecast (03) and is not the baseline here) — more
+          current weather is shown on Forecast (03) and is not the baseline here): more
           precipitation, a warmer column, a longer window. The headline valley outlook is the{" "}
           <strong className="font-semibold text-ink">full road-network run</strong>: the modified
           forecast is downscaled and turned into fresh snow, then Dijkstra runs from every mapped
           clinic and hospital over the drivable road graph to all {nSett} mapped settlements. It does
-          not forecast the weather — the levers only modify the forecast baseline.
+          not forecast the weather: the levers only modify the forecast baseline.
           A fitted{" "}
           <strong className="font-semibold text-ink">{surroFamily}</strong> surrogate emulator, trained
           on {surroRuns} full road-network runs, is reported beside it as a comparison and drives the
@@ -308,7 +308,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
           is kept in the artifact and can be run live in the panel below. The storm&apos;s fresh snow
           becomes the lying snow the road graph reacts to: in the route check below, and on the
           Overview map if you send it there. This is the only place the Overview&apos;s snow amount
-          can be changed — otherwise Overview shows the real forecast snow for the current hour.
+          can be changed: otherwise Overview shows the real forecast snow for the current hour.
         </p>
         <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
           Want the bigger lab?{" "}
@@ -345,7 +345,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
           </div>
           <p className="mt-2 text-[11.5px] leading-relaxed text-ink-soft">
             Sliders are relative to the bundled forecast baseline (changed levers are dotted red). Values
-            outside the trained box are not evaluated — each slider stops at the range the surrogate
+            outside the trained box are not evaluated: each slider stops at the range the surrogate
             was fitted on.
           </p>
           <div className="mt-4 flex flex-col gap-3.5">
@@ -458,12 +458,12 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
                       </div>
                     </div>
                     <div className="max-w-[30ch] text-right">
-                      <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[0.1em] text-ink-soft">
+                      <p className="text-[12px] leading-relaxed text-ink-soft">
                         {outlookIsFallback
                           ? `surrogate fallback · ${surroFamily} · ${surroRuns} runs`
                           : `road-network run · ${nSett} settlements${nFac ? ` · ${nFac} facilities` : ""}`}
                       </p>
-                      <p className="mt-1 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.1em] text-ink-mute">
+                      <p className="mt-1 text-[12px] leading-relaxed text-ink-mute">
                         surrogate emulator: {surroFamily} · {surroRuns} runs
                         {meanR2 != null ? ` · held-out R² ${meanR2.toFixed(3)}` : ""}
                       </p>
@@ -517,7 +517,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
                   </p>
                 )}
                 {surroPred && !outlookIsFallback && (
-                  <p className="mt-3 border-l-2 border-ink/25 pl-3 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute" data-surrogate-compare>
+                  <p className="mt-3 border-l-2 border-ink/25 pl-3 text-[12px] leading-relaxed text-ink-mute" data-surrogate-compare>
                     Surrogate emulator at the same levers, comparison only:{" "}
                     <span className="text-ink-soft">{Number(surroPred.loading_snow_cm).toFixed(1)} cm</span> fresh snow ·{" "}
                     <span className="text-ink-soft">{Number(surroPred.n_losing_access).toFixed(1)}</span> of {nSett} losing access
@@ -550,7 +550,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
               </span>
             </div>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
-              The snow depth supplied here is the fresh snow from the valley outlook above — the full
+              The snow depth supplied here is the fresh snow from the valley outlook above: the full
               road-network run, or the labelled surrogate estimate if that run is unavailable. The
               route, the road closures and the response time then come from the road graph at that
               depth: the point chosen on the Overview map is run through{" "}
@@ -598,7 +598,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
                 <p className="mt-2 border-l-2 border-glacier bg-glacier-soft/40 px-3 py-2 text-[11.5px] leading-snug text-ink-soft">
                   {etaModeLine(route)}
                 </p>
-                <p className="mt-2 font-mono text-[9px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+                <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
                   {route.request?.snowfall_basis}
                 </p>
               </div>
@@ -614,7 +614,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
       <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
         <p className="kicker">Read this before quoting a number</p>
         <h3 className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink">
-          What the model does here — and what it does not
+          What the model does here, and what it does not
         </h3>
         <div className="mt-4 grid gap-x-8 gap-y-3.5 border-t border-ink/15 pt-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
@@ -641,7 +641,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
           <div>
             <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Boosted trees, with a neural net on the bench</h4>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
-              The surrogate is an ensemble of boosted decision trees — no hidden layers of neurons.{" "}
+              The surrogate is an ensemble of boosted decision trees, no hidden layers of neurons.{" "}
               {mlpCand ? (
                 <>
                   A real neural network (a multilayer perceptron) was trained on the same{" "}
@@ -682,7 +682,7 @@ export default function SnowLabView({ meta, metaError, onRetryMeta, point, onApp
           <div>
             <h4 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Simulation only</h4>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
-              Every output — road-network run or surrogate estimate — is a planning estimate from
+              Every output (road-network run or surrogate estimate) is a planning estimate from
               assumed speeds and closure thresholds, not operational advice, live road status or a
               guaranteed response time.
             </p>

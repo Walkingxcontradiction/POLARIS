@@ -147,7 +147,7 @@ export default function NavHero({
             </a>
           </div>
         </div>
-        <p className="mt-1.5 font-mono text-[7.5px] uppercase leading-relaxed tracking-[0.07em] text-ink-mute">
+        <p className="mt-1.5 text-[11px] leading-relaxed text-ink-mute">
           These buttons open your phone&apos;s dialler. KangriNAV does not place the call, alert or dispatch
           anyone. 112 is India&apos;s ERSS emergency number (J&amp;K); ambulance 108, fire 101, police 100.
         </p>
@@ -185,7 +185,7 @@ export default function NavHero({
       <p className="mt-2.5 text-[12px] leading-snug text-ink-soft" data-nav-status>
         <span className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute">You · </span>
         <strong className="font-semibold text-ink">{place.name}</strong>
-        {place.note ? <span className="text-ink-mute"> — {place.note}</span> : null}
+        {place.note ? <span className="text-ink-mute">: {place.note}</span> : null}
         <br />
         <span className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute">{routeLabel}</span>
         {navDest === "care" && careHub ? (
@@ -274,13 +274,13 @@ export default function NavHero({
         </div>
       )}
 
-      <p className="mt-2.5 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
-        The bar reads place and facility names plus a few commands — nearest hospital, where am I, snow
-        depth, reset — with a small rule-based parser on this device, not an AI model. Tap a facility dot
+      <p className="mt-2.5 text-[11px] leading-relaxed text-ink-mute">
+        The bar reads place and facility names plus a few commands (nearest hospital, where am I, snow
+        depth, reset) with a small rule-based parser on this device, not an AI model. Tap a facility dot
         to route to it. <strong className="text-ink-soft">SOS routes from a point you tapped on the map;
         with no tapped point it reads your device&apos;s real GPS</strong> and warns if you are outside the
         mapped area (for example not in India, or not in Jammu &amp; Kashmir). It draws a route only:
-        KangriNAV does not call, alert or dispatch anyone — use the Call 112 button above to open your
+        KangriNAV does not call, alert or dispatch anyone: use the Call 112 button above to open your
         phone&apos;s dialler in a real emergency. Facility positions are OpenStreetMap community records
         checked against OSM (a record there does not confirm the facility is open or staffed); the line
         is the modelled route at this depth, not live road status.

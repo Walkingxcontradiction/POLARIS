@@ -546,7 +546,7 @@ export default function App() {
               </div>
             </div>
             <div className="text-right">
-              <p className="font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.12em] text-ink-soft">
+              <p className="text-[12px] leading-relaxed text-ink-soft">
                 full road-network run{outlookPred?.n_settlements != null ? ` · ${outlookPred.n_settlements} settlements` : ""}
                 {outlookPred?.n_facilities != null ? ` · ${outlookPred.n_facilities} facilities` : ""}
                 <br />
@@ -589,9 +589,9 @@ export default function App() {
             </p>
           )}
           {outlookSurro && !outlook?.fallback?.used && (
-            <p className="relative mt-3 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.1em] text-ink-mute" data-surrogate-compare>
+            <p className="relative mt-3 text-[12px] leading-relaxed text-ink-mute" data-surrogate-compare>
               surrogate emulator at the same levers: {fmtVal("loading_snow_cm", outlookSurro.loading_snow_cm)} cm fresh snow ·{" "}
-              {fmtVal("n_losing_access", outlookSurro.n_losing_access)} of 52 losing access — comparison only; it drives the
+              {fmtVal("n_losing_access", outlookSurro.n_losing_access)} of 52 losing access: comparison only; it drives the
               trace, curves and stress bench below
               {outlookCmp?.n_losing_access != null
                 ? ` (differs from the road-network run by ${Number(outlookCmp.n_losing_access) > 0 ? "+" : ""}${Number(outlookCmp.n_losing_access).toFixed(1)} settlements)`
@@ -650,10 +650,10 @@ export default function App() {
         <p className="mt-2 max-w-[82ch] text-[12px] leading-relaxed text-ink-soft">
           The precipitation lever is swept from {fmtLever(SWEEP_LEVER, sweepSpec.min)} to{" "}
           {fmtLever(SWEEP_LEVER, sweepSpec.max)} with your other levers held where they are. Each point is a real
-          call to the same engine — the full road-network run, not the emulator — and only the crossing between two
+          call to the same engine (the full road-network run, not the emulator) and only the crossing between two
           points is interpolated. Breaking point = first time half the mapped valley ({ACCESS_LIMIT} of the 52
           mapped settlements) loses vehicle access, or the slowest tenth of journeys passes 2 hours. For the full
-          stress test — many levers moving at once, with probabilities attached — see the research bench below
+          stress test (many levers moving at once, with probabilities attached) see the research bench below
           (that bench samples the fitted surrogate).
         </p>
 
@@ -770,7 +770,7 @@ export default function App() {
           </h2>
           <p className="mt-2 text-[11.5px] leading-relaxed text-ink-soft">
             Both were fitted on the same {lab.surrogate?.n_samples ?? "—"} full road-network runs. The boosted trees
-            stay as the selected surrogate because they scored higher on held-out runs — the valley outlook above is
+            stay as the selected surrogate because they scored higher on held-out runs: the valley outlook above is
             the full road-network run itself. The neural network is kept as a live comparison, never as the surrogate.
           </p>
           <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
@@ -904,7 +904,7 @@ export default function App() {
             <p className="mt-2 text-[11.5px] leading-relaxed text-ink-soft">
               Opens KangriNAV at {NAV_POINT.label} with{" "}
               <strong className="font-semibold text-ink">{shareCm != null ? `${shareCm} cm` : "…"}</strong> of lying
-              snow — this storm&apos;s fresh-snow figure from the same full road-network run — so the road graph can
+              snow: this storm&apos;s fresh-snow figure from the same full road-network run, so the road graph can
               route the nearest care and show the delay along the way. It is read as a shared-lab depth there, not the
               forecast.
             </p>
@@ -975,7 +975,7 @@ function Shell({ children, core }) {
         </nav>
       </header>
       <main className="relative z-10 mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 pb-10 pt-2 sm:px-6">{children}</main>
-      <footer className="relative z-10 mx-auto w-full max-w-[1240px] px-4 pb-8 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.1em] text-[#5d6f89] sm:px-6">
+      <footer className="relative z-10 mx-auto w-full max-w-[1240px] px-4 pb-8 text-[12px] leading-relaxed text-[#5d6f89] sm:px-6">
         Simulation only · valley outlook from the full road-network run (surrogate shown beside it as a comparison)
         on the bundled Open-Meteo forecast baseline (the snapshot the model was fitted to, not the live weather) ·
         trace, curves and stress-bench statistics are computed on the fitted surrogate over its design box, not

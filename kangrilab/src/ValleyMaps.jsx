@@ -259,14 +259,14 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
       ? `Median journey ${fmt(basePred?.median_effective_min)} → ${fmt(pred?.median_effective_min)} min · ${newlyLostCount} settlement${
           newlyLostCount === 1 ? "" : "s"
         } lose vehicle access because of the levers.`
-      : "Levers are at the forecast as issued — move a lever above to see this storm's change here.";
+      : "Levers are at the forecast as issued: move a lever above to see this storm's change here.";
 
   const snowSummary =
     snowlineM == null
       ? "The forecast baseline's snowline is not available, so no snow shading is drawn."
       : snowPossible
         ? `Forecast snowline ${fmt0(snowlineM)} m · ${nAbove} of ${nSett} mapped settlements sit at or above it · fresh snow ${fmt(freshCm)} cm.`
-        : `The bundled forecast baseline puts the snowline at ${fmt0(snowlineM)} m — no snow accumulation is drawn on the terrain.`;
+        : `The bundled forecast baseline puts the snowline at ${fmt0(snowlineM)} m, no snow accumulation is drawn on the terrain.`;
 
   return (
     <section className="sheet px-5 pb-5 pt-5 sm:px-6" data-lab-maps>
@@ -329,7 +329,7 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
                     <br />
                     {fmt0(p.elevation_m)} m · {fmt(p.effective_min)} min to care
                     <br />
-                    {p.vehicle_reachable ? "vehicle route open" : "no vehicle access — on foot or over snow"}
+                    {p.vehicle_reachable ? "vehicle route open" : "no vehicle access: on foot or over snow"}
                   </Tooltip>
                 </CircleMarker>
               );
@@ -350,7 +350,7 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
           }
           legend={[
             { color: "#34d399", label: "vehicle route open" },
-            { color: "#fb7185", label: "vehicle access lost — foot/snow only" },
+            { color: "#fb7185", label: "vehicle access lost: foot/snow only" },
             { color: "#7dd3fc", label: "health facility" },
           ]}
           note="Access lost means every route to care has to be walked or made over snow; the settlement is still reached, on foot. Closures follow modelled snow-depth thresholds per road class, not road-authority reports."
@@ -374,7 +374,7 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
                   <br />
                   {fmt0(p.elevation_m)} m · {fmt(p.effective_min)} min to care
                   <br />
-                  {p.vehicle_reachable ? "vehicle route open" : "vehicle access lost — reachable on foot or over snow"}
+                  {p.vehicle_reachable ? "vehicle route open" : "vehicle access lost: reachable on foot or over snow"}
                 </Tooltip>
               </CircleMarker>
             ))}
@@ -393,7 +393,7 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
             { color: "#64748b", label: "below the snowline" },
             { color: "#7dd3fc", label: "health facility" },
           ]}
-          note={`White shading covers the 30 m terrain grid at or above the forecast baseline's snowline; its opacity rises with this storm's fresh snow (${fmt(freshCm)} cm). The levers move the fresh-snow figure, not the forecast snowline itself. Forecast model output — not radar, not a measurement.`}
+          note={`White shading covers the 30 m terrain grid at or above the forecast baseline's snowline; its opacity rises with this storm's fresh snow (${fmt(freshCm)} cm). The levers move the fresh-snow figure, not the forecast snowline itself. Forecast model output, not radar, not a measurement.`}
         >
           <BaseMap>
             {overlay && (
@@ -447,7 +447,7 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
             { color: "#34d399", label: "under +2 min" },
             { color: "#7dd3fc", label: "health facility" },
           ]}
-          note="Change is measured against the same full road-network run on the unmodified forecast — a modelled what-if, not a forecast. Grey dots have no baseline to compare."
+          note="Change is measured against the same full road-network run on the unmodified forecast: a modelled what-if, not a forecast. Grey dots have no baseline to compare."
         >
           <BaseMap>
             <HubDots hubs={hubs} />
@@ -489,7 +489,7 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
           Facility rings or the snow gate could not load: {layers.error}
         </p>
       )}
-      <p className="mt-3 font-mono text-[8px] uppercase leading-relaxed tracking-[0.1em] text-ink-mute">
+      <p className="mt-3 text-[12px] leading-relaxed text-ink-mute">
         Imagery © Esri, Maxar, Earthstar Geographics · settlement and facility positions: OpenStreetMap
         community records (checked against OSM; presence does not confirm a facility is open or staffed) ·
         times and access are simulation estimates, not live road status or traffic, not a weather observation

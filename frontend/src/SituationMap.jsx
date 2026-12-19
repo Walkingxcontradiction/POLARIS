@@ -329,9 +329,9 @@ function MapLegend({ snowlineM, lying }) {
   const snowText =
     snowlineM != null
       ? `Snow drawn only above the ${Math.round(snowlineM).toLocaleString("en-GB")} m forecast snowline · ${Number(lying).toFixed(Number.isInteger(Number(lying)) ? 0 : 1)} cm forecast lying snow`
-      : "Snow layer hidden — no snow forecast at any elevation";
+      : "Snow layer hidden, no snow forecast at any elevation";
   return (
-    <div className="pointer-events-none absolute bottom-3 left-3 z-[840] max-w-[264px] border border-ink/20 bg-paper/95 px-2.5 py-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-soft shadow-sheet backdrop-blur-sm sm:max-w-[330px]">
+    <div className="pointer-events-none absolute bottom-3 left-3 z-[840] max-w-[264px] border border-ink/20 bg-paper/95 px-2.5 py-2 text-[12px] leading-relaxed text-ink-soft shadow-sheet backdrop-blur-sm sm:max-w-[330px]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="flex items-center gap-1.5">
           <span className="inline-block w-5 border-t-[3px] border-dashed border-glacier" aria-hidden="true" />

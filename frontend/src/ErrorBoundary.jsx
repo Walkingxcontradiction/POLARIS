@@ -32,7 +32,7 @@ export default class ErrorBoundary extends Component {
             Something in the dashboard broke
           </h1>
           <p className="mt-2.5 text-[12.5px] leading-relaxed text-ink-soft">
-            The simulator stayed up — only this browser tab hit an unexpected error. Reloading
+            The simulator stayed up, only this browser tab hit an unexpected error. Reloading
             rebuilds the view from the URL, including the point and snow depth you had selected.
           </p>
           <p className="mt-3 border-l-2 border-signal bg-signal-soft/60 px-3 py-2 font-mono text-[10px] leading-snug text-signal-dark">

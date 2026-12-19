@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 *.pyo
 .vercel/
+tests/
+validation/
+build_*.py

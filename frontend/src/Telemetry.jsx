@@ -82,7 +82,7 @@ function ClearTab({ result }) {
       <p className="kicker">Before the snow · clear roads</p>
       <Hero value={base.value} unit={base.unit} sub={base.sub} />
       <p className="mt-3 max-w-[38ch] text-[13px] leading-relaxed text-ink-soft">
-        Response time on open roads with no snow effect — the baseline before the storm.
+        Response time on open roads with no snow effect: the baseline before the storm.
       </p>
       {rs.approach_km > 0 && (
         <p className="mt-1.5 text-[11px] leading-snug text-ink-mute">
@@ -263,7 +263,7 @@ function CareTab({ result }) {
       </p>
       <ScoreLine option={rec} top={rec} />
       <p className="mt-1.5 text-[11.5px] leading-snug text-ink-soft">{rec.why}</p>
-      <p className="mt-2 rounded-md border border-glacier/30 bg-glacier/[0.08] px-2.5 py-1.5 font-mono text-[9px] uppercase leading-relaxed tracking-[0.06em] text-[#bfe6ff]">
+      <p className="mt-2 rounded-md border border-glacier/30 bg-glacier/[0.08] px-2.5 py-1.5 text-[12px] leading-relaxed text-[#bfe6ff]">
         Care route drawn on the map: {hub.name} → pin, coloured by modelled delay
       </p>
 
@@ -273,9 +273,9 @@ function CareTab({ result }) {
           {Number(nearHosp.snow_eta_min).toFixed(1)} min
           {nearHosp.vehicle_accessible ? "" : " · walk only"}
           {hospitalOnly.length === 0
-            ? " — no mapped Hospital is reachable, only clinics."
+            ? ", no mapped Hospital is reachable, only clinics."
             : Number(nearHosp.score) > Number(rec.score)
-              ? " — ranks below the recommended option on score."
+              ? ": ranks below the recommended option on score."
               : ""}
         </p>
       )}
@@ -495,7 +495,7 @@ function DispatchTab({ result }) {
           {!result.off_road_rescue && (
             <p className="mt-2.5 text-[11.5px] leading-snug text-ink-soft">
               {approachM > 0
-                ? `The pin is beside the mapped road and is not off-road.${walkClosed > 0 && veh === 0 ? " At this depth the mapped road itself is modelled as closed, so that stretch is walked too." : ""} Because it is ${fmtDistance(approachM)} from the road line — driveways and building entrances are not in OpenStreetMap — that last hop is walked at 3 km/h and counted in the ETA.`
+                ? `The pin is beside the mapped road and is not off-road.${walkClosed > 0 && veh === 0 ? " At this depth the mapped road itself is modelled as closed, so that stretch is walked too." : ""} Because it is ${fmtDistance(approachM)} from the road line (driveways and building entrances are not in OpenStreetMap) that last hop is walked at 3 km/h and counted in the ETA.`
                 : walkClosed > 0 && veh === 0
                   ? "The pin sits on the mapped road; at this depth that road is modelled as closed, so the route is walked."
                   : "The pin sits on the mapped road, so no approach walk is added."}
@@ -702,7 +702,7 @@ export default function Telemetry({ result, loading, lastUpdated, pinned, onPin,
       </div>
       <div className="border-t border-ink/15 px-4 py-2.5 text-[10px] leading-snug text-ink-mute sm:px-5">
         {result.disclaimer}
-        <p className="mt-1 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.1em] text-ink-mute/80">
+        <p className="mt-1 text-[12px] leading-relaxed text-ink-mute/80">
           Imagery © Esri, Maxar, Earthstar Geographics · Roads © Esri, HERE, Garmin · Map data ©
           OpenStreetMap contributors (ODbL)
         </p>

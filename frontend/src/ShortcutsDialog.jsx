@@ -80,7 +80,7 @@ export default function ShortcutsDialog({ open, onClose }) {
             </li>
           ))}
         </ul>
-        <p className="border-t border-ink/15 bg-paper-dark/60 px-4 py-2.5 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.1em] text-ink-mute sm:px-5">
+        <p className="border-t border-ink/15 bg-paper-dark/60 px-4 py-2.5 text-[12px] leading-relaxed text-ink-mute sm:px-5">
           Shortcuts pause while you type in a field. All numbers stay simulation estimates.
         </p>
       </div>

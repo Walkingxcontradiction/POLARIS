@@ -29,7 +29,7 @@ export function delayColor(seg) {
 
 export function delayBandLabel(seg) {
   if (!seg) return "";
-  if (seg.closed) return "road class shut — walked";
+  if (seg.closed) return "road class shut: walked";
   if (seg.leg === "foot") return "walked";
   const m = Number(seg.multiplier);
   if (!Number.isFinite(m) || m <= 1.05) return "no delay";
@@ -123,7 +123,7 @@ export function etaModeLine(result) {
 
   if (offRoad) {
     bits.push(
-      `Off the mapped road network — the pin is ${fmtDistance(offRoadM)} from the nearest drivable road.`
+      `Off the mapped road network: the pin is ${fmtDistance(offRoadM)} from the nearest drivable road.`
     );
     const toHead = [];
     if (veh > 0) toHead.push(`drive ${fmtKm(veh)}`);
@@ -139,7 +139,7 @@ export function etaModeLine(result) {
     return bits.join(" ");
   }
 
-  bits.push("Beside the road — not off-road.");
+  bits.push("Beside the road, not off-road.");
   if (walkClosed > 0) {
     if (veh > 0) {
       bits.push(`Drive ${fmtKm(veh)}, then walk ${fmtKm(walkClosed)} where the road class is shut at this depth.`);

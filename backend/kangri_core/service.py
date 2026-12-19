@@ -216,13 +216,33 @@ class KangriCore:
         return out
 
     # ---- weather ---------------------------------------------------------------
+    @staticmethod
+    def _forecast_contract(f: dict[str, Any]) -> dict[str, Any]:
+        """The contract's forecast block for the forecast actually served.
+
+        The default block describes the bundled snapshot; when the live fetch
+        succeeded (or the snapshot has gone stale) that would mislabel the
+        numbers, so forecast-backed results carry the served forecast's facts."""
+        status = ((f.get("data_status") or {}).get("forecast") or {}).get("status")
+        return {"forecast": {
+            "source": f.get("source"),
+            "status": status,
+            "provider": f.get("provider"),
+            "label": f.get("label"),
+            "fingerprint": f.get("fingerprint"),
+            "is_stale": f.get("is_stale"),
+            "period": f.get("period"),
+            "retrieved_at_utc": f.get("retrieved_at_utc"),
+        }}
+
     def forecast(self) -> dict[str, Any]:
         def build() -> dict[str, Any]:
             f = self.weather.forecast()
             sl = f.get("snowline_m")
             source = f.get("source") or "snapshot"
             obs = f.get("observation") or {}
-            return self.provenance.attach(f, "forecast", source="forecast", mode=f"forecast_{source}", coverage={
+            return self.provenance.attach(f, "forecast", source="forecast", mode=f"forecast_{source}",
+                                          extra=self._forecast_contract(f), coverage={
                 "forecast_source": source,
                 "live_fetched_at_utc": f.get("live_fetched_at_utc"),
                 "live_error": f.get("live_error"),
@@ -355,6 +375,8 @@ class KangriCore:
             return self.provenance.attach(
                 payload, "situation", source="simulation", uncertainty=uncertainty,
                 mode=mode, coverage={"outlook_method": (payload.get("outlook") or {}).get("method")},
+                extra=self._forecast_contract({**(payload.get("forecast") or {}),
+                                               "data_status": payload.get("data_status")}),
             )
         # Live-weather situations must not be pinned by the five-minute result
         # cache: key the cache on which forecast source the payload was built from.

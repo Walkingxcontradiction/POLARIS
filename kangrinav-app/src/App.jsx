@@ -51,10 +51,21 @@ function outsideGpsText(lat, lng) {
     : !inJk
       ? "That is in India but outside Jammu & Kashmir"
       : "That is in Jammu & Kashmir but outside the Gulmarg–Baramulla–Tangmarg study area";
-  return `Your device's GPS position is ${lat.toFixed(3)}, ${lng.toFixed(3)} — about ${kmTxt} from Gulmarg Market. ${where} (a rough check from the coordinates), and outside the mapped study area the model covers, so there is no mapped road to route from.`;
+  return `Your device's GPS position is ${lat.toFixed(3)}, ${lng.toFixed(3)}: about ${kmTxt} from Gulmarg Market. ${where} (a rough check from the coordinates), and outside the mapped study area the model covers, so there is no mapped road to route from.`;
 }
 
 /** Why the browser could not give a position. */
+/** GPS fixes worse than this are routed but flagged: the pin may be on the wrong road. */
+const GPS_POOR_ACCURACY_M = 250;
+
+/** Warning sentence for a coarse GPS fix, or "". */
+function gpsAccuracyText(acc) {
+  if (!Number.isFinite(acc)) return "This device did not report how accurate the GPS fix is, so check the pin on the map.";
+  if (acc > GPS_POOR_ACCURACY_M)
+    return `GPS accuracy is poor (±${Math.round(acc)} m): the pin may be on the wrong road or slope. Check it on the map and tap your real position if it is off.`;
+  return "";
+}
+
 function gpsFailText(reason) {
   if (reason === "unsupported") return "This browser has no location (GPS) support.";
   if (reason === "denied") return "Location permission was declined, so GPS could not place you.";
@@ -376,7 +387,9 @@ export default function App() {
           kind: "info",
           text: `GPS placed you at ${lat.toFixed(4)}, ${lng.toFixed(4)}${
             Number.isFinite(acc) ? ` (±${Math.round(acc)} m)` : ""
-          }${info.close ? `, at ${info.near.place.name}` : info.near.place ? `, ${fmtDistance(info.near.metres)} from ${info.near.place.name}` : ""}. The model now routes from there.`,
+          }${info.close ? `, at ${info.near.place.name}` : info.near.place ? `, ${fmtDistance(info.near.metres)} from ${info.near.place.name}` : ""}. The model now routes from there.${
+            gpsAccuracyText(acc) ? ` ${gpsAccuracyText(acc)}` : ""
+          }`,
         }),
       (fail) =>
         setReply({
@@ -404,7 +417,7 @@ export default function App() {
       kind: "info",
       text: info.close
         ? `You are at ${info.near.place.name} (${lat.toFixed(4)}, ${lng.toFixed(4)}). The model snaps the pin to the nearest mapped road and routes to the best mapped place for care.`
-        : `Tapped point ${lat.toFixed(4)}, ${lng.toFixed(4)} — ${fmtDistance(info.near.metres)} from ${info.near.place.name}. The model snaps the pin to the nearest mapped road and routes to the best mapped place for care.`,
+        : `Tapped point ${lat.toFixed(4)}, ${lng.toFixed(4)}: ${fmtDistance(info.near.metres)} from ${info.near.place.name}. The model snaps the pin to the nearest mapped road and routes to the best mapped place for care.`,
     });
   };
 
@@ -440,7 +453,11 @@ export default function App() {
     const fallbackPlace = places.find((p) => p.id === placeId && p.id !== "pin") || places[0];
     const fallback = fallbackPlace ? [`Route from ${fallbackPlace.name} instead`] : [];
     gpsLocate(
-      (info, lat, lng) => gotoHospital(`your GPS position (${lat.toFixed(4)}, ${lng.toFixed(4)})`, ""),
+      (info, lat, lng, acc) =>
+        gotoHospital(
+          `your GPS position (${lat.toFixed(4)}, ${lng.toFixed(4)}${Number.isFinite(acc) ? `, ±${Math.round(acc)} m` : ""})`,
+          gpsAccuracyText(acc)
+        ),
       (fail) => {
         const chipNote = fallbackPlace
           ? `, or route from ${fallbackPlace.name} instead (a what-if from a chosen place, not your location).`
@@ -489,7 +506,7 @@ export default function App() {
         nextView({ mode: "route" });
         setReply({
           kind: "info",
-          text: `Routing from ${target.name} — the place you selected, not your GPS — to the nearest mapped hospital under ${Math.round(
+          text: `Routing from ${target.name} (the place you selected, not your GPS) to the nearest mapped hospital under ${Math.round(
             Number(effectiveDepth)
           )} cm of lying snow. This is a what-if from a chosen place; SOS itself uses your real position unless you tap a point on the map.`,
         });
@@ -519,7 +536,7 @@ export default function App() {
       nextView({ mode: "route" });
       setReply({
         kind: "info",
-        text: `Routing to the best mapped place for care at ${cm} cm lying snow — the recommendation is in Step 3 below.`,
+        text: `Routing to the best mapped place for care at ${cm} cm lying snow: the recommendation is in Step 3 below.`,
       });
       return;
     }
@@ -554,7 +571,7 @@ export default function App() {
       const isForecast = forecastCm != null && Math.abs(Number(effectiveDepth) - Number(forecastCm)) < 0.05;
       setReply({
         kind: "info",
-        text: `The model is running at ${cm} cm of lying snow — ${
+        text: `The model is running at ${cm} cm of lying snow: ${
           fromLink
             ? "the depth from a shared KangriLAB link"
             : isForecast
@@ -572,7 +589,7 @@ export default function App() {
           kind: "info",
           text: `${fmtBig(target.snow_eta_min)} min to ${chosen.name} under ${cm} cm lying snow (free-flow simulation; clear weather ${fmtBig(
             target.clear_eta_min
-          )} min). ${target.vehicle_accessible === false ? "No vehicle route at this depth — part of it is walked." : ""}`,
+          )} min). ${target.vehicle_accessible === false ? "No vehicle route at this depth: part of it is walked." : ""}`,
         });
       } else {
         setReply({ kind: "info", text: "The model is still working out the route; ask again in a moment." });
@@ -595,7 +612,7 @@ export default function App() {
     if (res.type === "help") {
       setReply({
         kind: "info",
-        text: "Try: “nearest hospital”, “nearest clinic”, “I am at Gondola Phase 1”, “route to Sub District Hospital”, “where am I”, “how deep is the snow”, “how long”, “reset” — or press SOS to route to the nearest mapped hospital from your position.",
+        text: "Try: “nearest hospital”, “nearest clinic”, “I am at Gondola Phase 1”, “route to Sub District Hospital”, “where am I”, “how deep is the snow”, “how long”, “reset”, or press SOS to route to the nearest mapped hospital from your position.",
       });
       return;
     }
@@ -673,9 +690,9 @@ export default function App() {
       : result?.recommended_care
         ? `${fmtBig(result.recommended_care.snow_eta_min)} min to ${result.recommended_care.hub.name}`
         : sitCached
-          ? "Last forecast on this device — no new simulation"
+          ? "Last forecast on this device, no new simulation"
           : simState.error
-            ? "No result — Kangri Core unreachable"
+            ? "No result: Kangri Core unreachable"
             : "Loading the result…";
 
   return (
@@ -808,7 +825,7 @@ export default function App() {
 
           <CoreSource contract={result.contract} />
 
-          <p className="px-1 pb-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-[#5d6f89]">
+          <p className="px-1 pb-2 text-[11px] leading-relaxed text-[#5d6f89]">
             {result.disclaimer ||
               "Simulation only. Travel times are free-flow model estimates from mapped roads and assumed speeds, with no traffic, ploughing progress or driver behaviour. Not a guarantee of response time. In an emergency call the local authorities."}
           </p>
@@ -839,21 +856,21 @@ function CoreSource({ contract }) {
       <p className="kicker text-[#8fd8ff]">Where these numbers come from</p>
       {bLine && (
         <p
-          className="mt-1.5 font-mono text-[8.5px] font-semibold uppercase leading-relaxed tracking-[0.08em] text-ink"
+          className="mt-1.5 text-[11px] font-semibold leading-relaxed text-ink"
           data-basis
           data-hypothetical={contract.hypothetical === true ? "true" : "false"}
         >
           {bLine}
         </p>
       )}
-      <p className="mt-1.5 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.08em] text-ink-soft">
+      <p className="mt-1.5 text-[11px] leading-relaxed text-ink-soft">
         {provenanceLine(contract)}
       </p>
       {fLine && (
-        <p className="mt-1 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">{fLine}</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-ink-mute">{fLine}</p>
       )}
       {assumptions.length > 0 && (
-        <ul className="mt-2 list-disc space-y-0.5 pl-4 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+        <ul className="mt-2 list-disc space-y-0.5 pl-4 text-[11px] leading-relaxed text-ink-mute">
           {assumptions.map((a) => (
             <li key={a}>{a}</li>
           ))}

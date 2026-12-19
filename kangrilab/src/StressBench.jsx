@@ -118,11 +118,11 @@ function EnsembleSection({ data, elapsedClient }) {
             design box: each lever between the base and the box edge shown below, sampled with{" "}
             <strong className="font-semibold text-ink">{methodLabel}</strong>. {data.n.toLocaleString()} runs,
             seed {data.seed}, {data.elapsed_ms} ms server time. The box is a design choice around your storm
-            settings — the probabilities are the model&apos;s, not the weather&apos;s.
+            settings: the probabilities are the model&apos;s, not the weather&apos;s.
           </>
         }
         right={
-          <div className="text-right font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.1em] text-ink-mute">
+          <div className="text-right text-[12px] leading-relaxed text-ink-mute">
             <p>{data.n.toLocaleString()} runs · {data.model.family}</p>
             <p>{elapsedClient ? `round trip ${elapsedClient} ms` : ""}</p>
           </div>
@@ -187,7 +187,7 @@ function EnsembleSection({ data, elapsedClient }) {
               </div>
             ))}
           </div>
-          <p className="mt-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+          <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
             A band of 0 pins that lever. Box edges are clipped to the surrogate&apos;s trained range.
           </p>
         </div>
@@ -239,7 +239,7 @@ function EnsembleSection({ data, elapsedClient }) {
             );
           })}
         </div>
-        <p className="mt-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+        <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
           Bar = share of ensemble runs at or above the threshold; bracket = 95 % Wilson score interval on that share.
           Wilson intervals stay honest when the count is 0 or all runs.
         </p>
@@ -318,7 +318,7 @@ function SensitivitySection({ data, specs }) {
             <div className="mt-2 space-y-1.5">
               {sorted.map((f) => barRow(specs[f]?.label || f, Number(active.s1[f] || 0), Number(active.st[f] || 0)))}
             </div>
-            <p className="mt-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+            <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
               ΣS1 = {nf(active.sum_s1, 2)} · ΣST = {nf(active.sum_st, 2)} · ensemble variance {nf(active.variance, 1)}.
               Indices are clipped to [0, 1]; Monte Carlo noise can push ΣST slightly above 1.
             </p>
@@ -355,7 +355,7 @@ function SensitivitySection({ data, specs }) {
                 ))}
               </tbody>
             </table>
-            <p className="px-2.5 pb-2 pt-1 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+            <p className="px-2.5 pb-2 pt-1 text-[12px] leading-relaxed text-ink-mute">
               {data.prcc?.note}
             </p>
           </div>
@@ -467,7 +467,7 @@ function GevSection({ data }) {
               })}
             </tbody>
           </table>
-          <p className="px-3 pb-2 pt-1 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+          <p className="px-3 pb-2 pt-1 text-[12px] leading-relaxed text-ink-mute">
             Fitted values come from the parametric GEV CDF; large gaps to the ensemble share mean the tail is not
             well described by that fit (often because the surrogate clips at a bound).
           </p>
@@ -493,7 +493,7 @@ function ReliabilitySection({ data, specs, features }) {
             failure probability into standard deviations from the mean: β = 0 is a 50 % chance, 1 is about 16 %,
             2 about 2.3 %. The interval is a 95 % Wilson interval on P_fail mapped through the same inverse normal.
             The design point is the failing scenario closest to your storm settings in standard-normal
-            coordinates — the most probable way this fails — and its importance vector shows which levers it
+            coordinates (the most probable way this fails) and its importance vector shows which levers it
             pushes (the direction of failure).
           </>
         }
@@ -564,7 +564,7 @@ function ReliabilitySection({ data, specs, features }) {
                   </p>
                 </div>
               ) : (
-                <p className="mt-3 border-t border-white/10 pt-2.5 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+                <p className="mt-3 border-t border-white/10 pt-2.5 text-[12px] leading-relaxed text-ink-mute">
                   No run in this ensemble reached the limit state ({st.count} of {data.n.toLocaleString()}). Widen the
                   box or raise the sample count to probe it.
                 </p>
@@ -712,7 +712,7 @@ function FragilitySection({ data, specs, features, fragLever, onFragLever }) {
               </span>
             </div>
           ))}
-          <p className="font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+          <p className="text-[12px] leading-relaxed text-ink-mute">
             {fr.note}
           </p>
         </div>
@@ -972,9 +972,9 @@ export default function StressBench({ lab, specs, features, active }) {
               exceedance probabilities with Wilson intervals, variance-based sensitivity (Sobol), rank
               correlations, GEV return levels, a reliability index with the most probable failure scenario,
               fragility curves and a two-dimensional critical-scenario matrix. Use it like a stress test: a
-              storm is a range, not one number — what if the forecast is off by this much, or the storm is
+              storm is a range, not one number: what if the forecast is off by this much, or the storm is
               built like this, or this lever moves furthest? Everything is simulation over the fitted
-              surrogate&apos;s design box — and the box is your assumption, shown in full below.
+              surrogate&apos;s design box, and the box is your assumption, shown in full below.
             </>
           }
         />
@@ -1034,7 +1034,7 @@ export default function StressBench({ lab, specs, features, active }) {
             {downloaded ? "CSV downloaded" : "Download statistics (CSV)"}
           </button>
         </div>
-        <p className="mt-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+        <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
           The CSV contains the derived statistical tables on this page (ensemble, exceedance, Sobol / PRCC, GEV,
           reliability, fragility, matrix). The browser holds no raw sample rows.
         </p>

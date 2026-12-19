@@ -15,7 +15,7 @@ export const VIEWS = [
   { id: "data", n: "06", label: "Sources & limits" },
 ];
 
-const BRAND_ARIA = "KangriNAV — Gulmarg winter emergency simulator. Back to Overview";
+const BRAND_ARIA = "KangriNAV: Gulmarg winter emergency simulator. Back to Overview";
 
 function Brand() {
   return (

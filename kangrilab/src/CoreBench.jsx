@@ -20,7 +20,7 @@ import { getJson, postJson } from "./api.js";
 const SETTLEMENTS = 52;
 
 const COMPARE_META = {
-  loading_snow_cm: { label: "Fresh snow — heaviest 24 h", unit: "cm", dec: 1 },
+  loading_snow_cm: { label: "Fresh snow: heaviest 24 h", unit: "cm", dec: 1 },
   valley_snow_cm: { label: "Snow at the valley floor", unit: "cm", dec: 1 },
   valley_rain_mm: { label: "Rain at the valley floor", unit: "mm", dec: 1 },
   median_effective_min: { label: "Median journey to care", unit: "min", dec: 1 },
@@ -65,7 +65,7 @@ function contractLine(c) {
   ].filter(Boolean);
   return (
     <p
-      className="mt-3 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute"
+      className="mt-3 text-[12px] leading-relaxed text-ink-mute"
       data-core-contract
       data-core-execution={ex.mode || ""}
       data-core-computed={ex.computed === true ? "true" : "false"}
@@ -80,13 +80,13 @@ function contractLine(c) {
 function persistenceLine(p) {
   if (!p) return null;
   if (p.retrieval === "recomputed_from_id") {
-    return "Rebuilt from the id — deterministic recomputation, not persistent storage; custom name and original time are not recoverable.";
+    return "Rebuilt from the id: deterministic recomputation, not persistent storage; custom name and original time are not recoverable.";
   }
   if (p.retrieval === "durable_store") return "Served from the durable key/value store (survives cold starts).";
   if (p.retrieval === "instance_memory") return "Served from this running instance's memory.";
   return p.durable
     ? "Stored in the configured durable key/value store (survives cold starts)."
-    : "Held in this running instance's memory only — not durable across cold starts; the id can rebuild it.";
+    : "Held in this running instance's memory only, not durable across cold starts; the id can rebuild it.";
 }
 
 function fmt(v, dec = 1, signed = false) {
@@ -169,7 +169,7 @@ function ImpactPlaces({ active, features }) {
 
       {state.error && !data && (
         <p className="mt-3 rounded-[8px] border border-signal/40 bg-signal/[0.06] px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
-          Kangri Core did not answer: {state.error}. No impact numbers are shown rather than guesses.
+          Kangri Core did not answer: {state.error}. No impact numbers are shown.
         </p>
       )}
 
@@ -213,7 +213,7 @@ function ImpactPlaces({ active, features }) {
               ))}
             </tbody>
           </table>
-          <p className="mt-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+          <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
             {data.note}
           </p>
           {contractLine(data.contract)}
@@ -327,7 +327,7 @@ function Scenarios({ active, features, defaults, presetName }) {
             A record stores the exact levers, design box, sample size and seed. Re-saving the same storm returns the same
             id and the same numbers, so anyone can reproduce a result from its id. The id itself encodes the canonical spec:
             a cold instance that never saw the record can rebuild it from the id alone (labelled{" "}
-            <span className="font-mono text-[10px] text-ink">recomputed_from_id</span> — recomputation, not storage).
+            <span className="font-mono text-[10px] text-ink">recomputed_from_id</span>: recomputation, not storage).
           </p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
@@ -354,7 +354,7 @@ function Scenarios({ active, features, defaults, presetName }) {
 
       {list.persistence && (
         <p
-          className="mt-3 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute"
+          className="mt-3 text-[12px] leading-relaxed text-ink-mute"
           data-core-persistence={list.persistence.backend}
         >
           <span className={durable ? "text-moss" : "text-[#fbbf24]"}>
@@ -396,10 +396,10 @@ function Scenarios({ active, features, defaults, presetName }) {
               {saved.outlook?.fallback?.label}
             </p>
           )}
-          <p className="mt-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute" data-core-saved-persistence={saved.persistence?.retrieval || ""}>
+          <p className="mt-2 text-[12px] leading-relaxed text-ink-mute" data-core-saved-persistence={saved.persistence?.retrieval || ""}>
             {persistenceLine(saved.persistence)}
           </p>
-          <p className="mt-1 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+          <p className="mt-1 text-[12px] leading-relaxed text-ink-mute">
             Reproduce: POST /v1/scenarios with the same storm_params, band, n, seed and model returns this id and identical outputs.
           </p>
           {contractLine(saved.contract)}
@@ -486,7 +486,7 @@ function Scenarios({ active, features, defaults, presetName }) {
               })}
             </tbody>
           </table>
-          <p className="mt-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+          <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
             {cmp.data.note}
           </p>
           {contractLine(cmp.data.contract)}
@@ -568,7 +568,7 @@ function ModelCard() {
 
       {state.error && (
         <p className="mt-3 rounded-[8px] border border-signal/40 bg-signal/[0.06] px-3 py-2 text-[11px] text-ink-soft">
-          Kangri Core did not answer: {state.error}. No scores are shown rather than cached guesses.
+          Kangri Core did not answer: {state.error}. No scores are shown, including cached ones.
         </p>
       )}
       {state.loading && !d && <div className="mt-3 h-[120px] animate-pulse rounded-md bg-white/[0.03]" aria-hidden="true" />}
@@ -603,7 +603,7 @@ function ModelCard() {
               </tbody>
             </table>
           </div>
-          <p className="mt-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+          <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
             {d.note} Artifact {d.artifact?.model_version}
             {d.artifact?.surrogate_sha256_12 ? ` · sha256 ${d.artifact.surrogate_sha256_12}` : ""}
             {d.artifact?.generated_at_utc ? ` · fitted ${d.artifact.generated_at_utc}` : ""}
@@ -657,7 +657,7 @@ function ValidationReport() {
           <p className="mt-2 text-[11.5px] leading-relaxed text-ink-soft">
             {v?.method?.scheme || "Cross-validation over the design runs"}. Constant, ridge, a neural network and the boosted
             trees are all scored against the full road-network model on held-out runs. These numbers measure emulator
-            fidelity inside the lever design box — not forecast skill and not validation against observations.
+            fidelity inside the lever design box, not forecast skill and not validation against observations.
           </p>
         </div>
         {v && (
@@ -673,7 +673,7 @@ function ValidationReport() {
 
       {state.error && (
         <p className="mt-3 rounded-[8px] border border-signal/40 bg-signal/[0.06] px-3 py-2 text-[11px] text-ink-soft">
-          Kangri Core did not answer: {state.error}. No validation numbers are shown rather than guesses.
+          Kangri Core did not answer: {state.error}. No validation numbers are shown.
         </p>
       )}
       {state.loading && !v && <div className="mt-3 h-[160px] animate-pulse rounded-md bg-white/[0.03]" aria-hidden="true" />}
@@ -736,7 +736,7 @@ function ValidationReport() {
                   );
                 })}
               </div>
-              <p className="mt-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">
+              <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
                 {v.uncertainty?.interval_note}
               </p>
             </div>
@@ -801,7 +801,7 @@ function ValidationReport() {
                   <ul className="mt-1 space-y-1 text-[10px] leading-relaxed text-ink-mute">
                     {obs.sources_considered.map((s, i) => (
                       <li key={i}>
-                        <span className="text-ink-soft">{s.name}</span> — {s.note}
+                        <span className="text-ink-soft">{s.name}</span>: {s.note}
                       </li>
                     ))}
                   </ul>
@@ -843,7 +843,7 @@ function ValidationReport() {
           </div>
 
           {v.method?.note && (
-            <p className="mt-3 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute">{v.method.note}</p>
+            <p className="mt-3 text-[12px] leading-relaxed text-ink-mute">{v.method.note}</p>
           )}
           {contractLine(v.contract)}
         </>

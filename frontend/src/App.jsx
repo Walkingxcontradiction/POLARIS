@@ -541,7 +541,7 @@ function LayersPanel({
           />
           <LayerToggle
             label="Reference places"
-            hint="The four reference places as pink dots — click a dot to pick it"
+            hint="The four reference places as pink dots: click a dot to pick it"
             color="#f472b6"
             on={layers.places}
             onToggle={() => onToggle("places")}
@@ -549,7 +549,7 @@ function LayersPanel({
           />
           <LayerToggle
             label="Health facilities"
-            hint="Hospitals and clinics from OpenStreetMap — community records, checked against OSM"
+            hint="Hospitals and clinics from OpenStreetMap: community records, checked against OSM"
             color="#f59e0b"
             on={layers.health}
             onToggle={() => onToggle("health")}
@@ -557,7 +557,7 @@ function LayersPanel({
           />
           <LayerToggle
             label="Emergency services"
-            hint="Police stations from OpenStreetMap — community records, checked against OSM"
+            hint="Police stations from OpenStreetMap: community records, checked against OSM"
             color="#38bdf8"
             on={layers.emergency}
             onToggle={() => onToggle("emergency")}
@@ -634,7 +634,7 @@ function MapLegend({ snowlineM, snowPossible, result }) {
     snowPossible === true && snowlineM != null
       ? `Snow cover only above the ${Math.round(snowlineM).toLocaleString("en-GB")} m forecast snowline`
       : snowPossible === false
-        ? "No snow forecast at any elevation right now — snow cover hidden"
+        ? "No snow forecast at any elevation right now: snow cover hidden"
         : "Forecast snowline loading…";
   const Row = ({ swatch, children }) => (
     <li className="flex items-start gap-2.5">
@@ -671,26 +671,26 @@ function MapLegend({ snowlineM, snowPossible, result }) {
             </span>
           }
         >
-          <span className="text-ink">Traffic delay on the route</span> — each road segment coloured by
+          <span className="text-ink">Traffic delay on the route</span>: each road segment coloured by
           its modelled snow delay (no delay → over 5×). Hover a stretch for clear → snow minutes.
         </Row>
         <Row swatch={<span className="block w-4 border-t-[3px] border-dotted" style={{ borderColor: WALKED_COLOR }} />}>
-          <span className="text-ink">Walked</span> — road class shut at this snow depth (magenta dotted)
+          <span className="text-ink">Walked</span>: road class shut at this snow depth (magenta dotted)
         </Row>
         <Row swatch={<span className="block w-3 border-t-2 border-dotted border-[#cbd5e1]" />}>
-          <span className="text-ink">Trail / approach</span> — thin dotted grey line walked at foot speed
+          <span className="text-ink">Trail / approach</span>: thin dotted grey line walked at foot speed
         </Row>
         <Row swatch={<span className="block h-2.5 w-3.5 rounded-[2px] bg-[#eef4fa] ring-1 ring-glacier/50" />}>
           {snowText}
         </Row>
         <Row swatch={<Dot color="#f472b6" />}>
-          Reference places — click a dot to pick it
+          Reference places: click a dot to pick it
         </Row>
         <Row swatch={<Dot color="#f59e0b" />}>
-          Health facilities (hospital, clinic) — OSM community records, checked against OSM
+          Health facilities (hospital, clinic): OSM community records, checked against OSM
         </Row>
         <Row swatch={<Dot color="#38bdf8" />}>
-          Emergency services (police) — OSM community records, checked against OSM
+          Emergency services (police): OSM community records, checked against OSM
         </Row>
         {result && (
           <Row swatch={<span className="block h-[9px] w-[9px] rotate-45 bg-[#f8fafc] ring-1 ring-[#070c18]" />}>
@@ -698,7 +698,7 @@ function MapLegend({ snowlineM, snowPossible, result }) {
           </Row>
         )}
       </ul>
-      <p className="mt-2.5 border-t border-white/10 pt-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.1em] text-[#71839c]">
+      <p className="mt-2.5 border-t border-white/10 pt-2 text-[12px] leading-relaxed text-[#71839c]">
         Simulation only · modelled delay, not live traffic · no live road closures (check trafficpolice.jk.gov.in/advisory.html) · free-flow assumptions
       </p>
       </div>
@@ -944,7 +944,7 @@ function Overview({
             </div>
             {result?.contract && (
               <p
-                className="relative mt-2 font-mono text-[8px] uppercase leading-relaxed tracking-[0.08em] text-ink-mute"
+                className="relative mt-2 text-[12px] leading-relaxed text-ink-mute"
                 data-core-provenance
               >
                 Kangri Core {result.contract.core_version} · {result.contract.source_label} · model{" "}
@@ -957,7 +957,7 @@ function Overview({
 
           <section className="sheet p-4">
             <div className="flex items-baseline justify-between gap-3">
-              <h2 className="kicker text-ink-soft">01 — Where</h2>
+              <h2 className="kicker text-ink-soft">01 · Where</h2>
               <span className="font-mono text-[10px] text-ink-mute">
                 {point.lat.toFixed(4)}, {point.lng.toFixed(4)}
               </span>
@@ -992,7 +992,7 @@ function Overview({
 
           <section className="sheet p-4">
             <div className="flex items-baseline justify-between gap-3">
-              <h2 className="kicker text-ink-soft">02 — How much snow</h2>
+              <h2 className="kicker text-ink-soft">02 · How much snow</h2>
               <span
                 className={`font-mono text-[9px] font-medium uppercase tracking-[0.16em] ${
                   extreme ? "text-signal" : "text-ink-mute"
@@ -1048,7 +1048,7 @@ function Overview({
                 </>
               ) : snowOrigin === "shared" ? (
                 <>
-                  This depth came in the link — a storm designed in KangriLAB or Snow Lab, the same
+                  This depth came in the link: a storm designed in KangriLAB or Snow Lab, the same
                   model. It is a what-if depth, not the forecast. Change it in Snow Lab (04), or
                   design a different storm in{" "}
                   <a
@@ -1064,7 +1064,7 @@ function Overview({
               ) : (
                 <>
                   {hasSnow
-                    ? `Current Open-Meteo forecast depth at Gulmarg town (2,650 m)${snowAt ? `, ${snowAt}` : ""} — a forecast (model output), not a gauge reading. `
+                    ? `Current Open-Meteo forecast depth at Gulmarg town (2,650 m)${snowAt ? `, ${snowAt}` : ""}: a forecast (model output), not a gauge reading. `
                     : "Waiting for the current forecast's snow depth. "}
                   Read-only here; change it in Snow Lab (04).
                 </>
@@ -1168,12 +1168,12 @@ function Overview({
 
           {/* ---------- where the AI is, and is not ---------- */}
           <section className="sheet pointer-events-auto p-3.5" data-ai-role>
-            <p className="kicker text-glacier-dark">Where the AI is — and isn&apos;t</p>
+            <p className="kicker text-glacier-dark">Where the AI is, and where it isn&apos;t</p>
             <h2 className="mt-1 font-display text-[17px] font-semibold leading-tight tracking-[-0.01em] text-white">
               The road graph routes you; the surrogate only compares
             </h2>
             <p className="mt-1.5 text-[11.5px] leading-snug text-ink-soft">
-              This map runs on the real forecast snow and the road graph — no AI. Snow Lab&apos;s
+              This map runs on the real forecast snow and the road graph, no AI. Snow Lab&apos;s
               valley outlook is the full road-network run too. Forecast (03) is the current Open-Meteo
               forecast (live fetch, or the labelled cached snapshot when the live fetch fails), shown
               as issued.
@@ -1188,7 +1188,7 @@ function Overview({
                   AI
                 </span>
                 <span className="text-[11.5px] leading-snug text-ink-soft">
-                  <strong className="font-semibold text-ink">Snow Lab (04)</strong> — five storm levers go
+                  <strong className="font-semibold text-ink">Snow Lab (04)</strong>: five storm levers go
                   in; the full road-network run gives fresh snow and the valley-wide outlook, and a
                   gradient-boosting surrogate emulator fitted to those runs is reported beside it as a
                   comparison (and as a labelled fallback if the network run is unavailable). The
@@ -1201,7 +1201,7 @@ function Overview({
                   No AI
                 </span>
                 <span className="text-[11.5px] leading-snug text-ink-soft">
-                  <strong className="font-semibold text-ink">This map (01)</strong> — the real forecast
+                  <strong className="font-semibold text-ink">This map (01)</strong>: the real forecast
                   snow sets the depth (change it only in Snow Lab); the road graph works out the
                   response time and route.
                 </span>
@@ -1211,7 +1211,7 @@ function Overview({
                   No AI
                 </span>
                 <span className="text-[11.5px] leading-snug text-ink-soft">
-                  <strong className="font-semibold text-ink">Forecast (03)</strong> — the current
+                  <strong className="font-semibold text-ink">Forecast (03)</strong>: the current
                   Open-Meteo forecast (live fetch, or labelled cached snapshot fallback), shown as issued.
                 </span>
               </li>
@@ -1577,7 +1577,7 @@ export default function App() {
   const copyShareLink = useCallback(async () => {
     const url = scenarioUrl({ lat: point.lat, lng: point.lng, cm: snowfall, hash: window.location.hash });
     const ok = await copyText(url);
-    pushToast(ok ? "Scenario link copied to clipboard" : "Could not copy — the scenario is already in the address bar");
+    pushToast(ok ? "Scenario link copied to clipboard" : "Could not copy: the scenario is already in the address bar");
   }, [point.lat, point.lng, snowfall, pushToast]);
 
   const pinScenario = useCallback(() => {
@@ -1623,7 +1623,7 @@ export default function App() {
           app: "KangriNAV",
           scope: "Gulmarg winter emergency simulator",
           generated_at: new Date().toISOString(),
-          note: "Simulation only — a free-flow estimate from mapped roads, not a live dispatch time or operational advice.",
+          note: "Simulation only: a free-flow estimate from mapped roads, not a live dispatch time or operational advice.",
           scenario: {
             point: { label: point.label, lat: point.lat, lng: point.lng },
             snowfall_cm: cmVal,
@@ -1664,7 +1664,7 @@ export default function App() {
             pinned ? `${pinned.point?.label || "point"} at ${pinned.snowfall_cm} cm, ${pinned.eta_min} min` : "",
             "",
           ],
-          ["note", "Simulation only — free-flow estimate from mapped roads; not a live dispatch time.", ""],
+          ["note", "Simulation only: free-flow estimate from mapped roads; not a live dispatch time.", ""],
         ];
         downloadFile(`${base}.csv`, toCsv(rows), "text/csv");
         pushToast("Scenario exported as CSV");
