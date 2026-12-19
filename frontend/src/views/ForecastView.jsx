@@ -33,19 +33,19 @@ const num = (v, digits = 1) => {
 function Fact({ label, value, unit, sub }) {
   return (
     <div className="min-w-0">
-      <p className="kicker text-[8.5px]">{label}</p>
+      <p className="kicker text-[11px]">{label}</p>
       <p className="mt-1 font-display text-[22px] font-semibold leading-none tracking-[-0.01em] text-ink">
         {value}
-        {unit && <span className="ml-1 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-mute">{unit}</span>}
+        {unit && <span className="ml-1 text-[11.5px] font-medium text-ink-mute">{unit}</span>}
       </p>
-      {sub && <p className="mt-1 font-mono text-[9px] leading-snug text-ink-mute">{sub}</p>}
+      {sub && <p className="mt-1 text-[11px] leading-snug text-ink-mute">{sub}</p>}
     </div>
   );
 }
 
 function Frame({ children }) {
   return (
-    <div className="thin-scroll h-full overflow-y-auto bg-[#070c18]">
+    <div className="thin-scroll contours h-full overflow-y-auto">
       <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-3 px-3 py-4 sm:gap-4 sm:px-5 sm:py-6">
         {children}
       </div>
@@ -58,12 +58,12 @@ export default function ForecastView({ forecast, error, onRetry }) {
     return (
       <Frame>
         <section className="sheet p-5">
-          <p className="kicker text-signal">Forecast unavailable</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">{error}</p>
+          <p className="kicker">Forecast unavailable</p>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-ink-soft">{error}</p>
           <button
             type="button"
             onClick={onRetry}
-            className="mt-3 border border-ink bg-ink px-3 py-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
+            className="mt-3 border border-ink bg-ink px-3 py-1.5 text-[11.5px] font-semibold text-paper transition hover:border-signal hover:bg-signal"
           >
             Retry
           </button>
@@ -76,7 +76,7 @@ export default function ForecastView({ forecast, error, onRetry }) {
       <Frame>
         <section className="sheet p-5">
           <p className="kicker">Loading</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">Fetching the current forecast from Open-Meteo…</p>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-ink-soft">Fetching the current forecast from Open-Meteo…</p>
           <div className="mt-3 h-[2px] w-full overflow-hidden bg-ink/10" aria-hidden="true">
             <div className="load-bar" />
           </div>
@@ -89,7 +89,7 @@ export default function ForecastView({ forecast, error, onRetry }) {
       <Frame>
         <section className="sheet p-5">
           <p className="kicker">Forecast</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
+          <p className="mt-2 text-[13.5px] leading-relaxed text-ink-soft">
             No forecast snapshot is bundled with this build of the backend.
           </p>
         </section>
@@ -124,22 +124,21 @@ export default function ForecastView({ forecast, error, onRetry }) {
   return (
     <Frame>
       {/* ---------------- header ---------------- */}
-      <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
+      <section className="pb-3 pt-4 sm:pt-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="kicker text-signal">03 · Forecast weather</p>
-            <h2 className="mt-2 font-display text-[32px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[42px]">
-              What the forecast says, as issued
+                        <h2 className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-white sm:text-[34px]">
+              Weather and snow forecast
             </h2>
           </div>
           <span
-            className={`mt-1 border px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] ${isLive ? "border-glacier bg-glacier-soft/60 text-glacier-dark" : "border-ochre/60 bg-ochre/10 text-signal-dark"}`}
+            className={`mt-1 border px-2 py-1 text-[11px] font-semibold ${isLive ? "border-glacier bg-glacier-soft/60 text-glacier-dark" : "border-ochre/60 bg-ochre/10 text-signal-dark"}`}
             data-forecast-source={f.source || "snapshot"}
           >
-            {f.label || (isLive ? "Live Open-Meteo forecast" : "External forecast product (cached)")}
+            {(!isLive && f.label) || (isLive ? "Live Open-Meteo forecast" : "External forecast product (cached)")}
           </span>
         </div>
-        <p className="mt-3 max-w-[72ch] text-[13px] leading-relaxed text-ink-soft">
+        <p className="mt-3 max-w-[72ch] text-[13.5px] leading-relaxed text-ink-soft">
           {f.provider}.{" "}
           {isLive ? (
             <>
@@ -156,10 +155,10 @@ export default function ForecastView({ forecast, error, onRetry }) {
           )}{" "}
           <strong className="font-semibold text-ink">No AI is used on this tab:</strong> the numbers
           below are the external forecast as issued. It is the product the road model reacts to in
-          Snow Lab (where the five levers modify it) and runs unmodified in Real situation. Its
+          Snow Lab (where the five levers modify it) and runs unmodified in Accessibility. Its
           freezing level sets the snowline for the map&apos;s snow layer.
         </p>
-        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 border-t border-ink/15 pt-3 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ink-mute">
+        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 border-t border-ink/15 pt-3 text-[11.5px] text-ink-mute">
           <span>
             Retrieved <span className="text-ink-soft">{stampLabel(f.retrieved_at_utc)}</span>
           </span>
@@ -196,9 +195,9 @@ export default function ForecastView({ forecast, error, onRetry }) {
               <span className="font-display text-[78px] font-semibold leading-[0.8] tracking-[-0.04em] text-ink sm:text-[92px]">
                 {num(cur.temperature_c, 1)}
               </span>
-              <span className="mb-2 font-mono text-[13px] font-medium uppercase tracking-[0.2em] text-ink-mute">°C</span>
+              <span className="mb-2 text-[13.5px] font-medium text-ink-mute">°C</span>
             </div>
-            <p className="mt-3 font-mono text-[10px] leading-relaxed text-ink-mute">
+            <p className="mt-3 text-[11.5px] leading-relaxed text-ink-mute">
               Air temperature at {Math.round(Number(f.reference_elevation_m) || 2650)} m in the
               forecast &middot; WMO code {cur.weather_code ?? "—"}
             </p>
@@ -220,19 +219,19 @@ export default function ForecastView({ forecast, error, onRetry }) {
           className="mt-5 border-l-2 border-ochre bg-paper-dark/50 px-3 py-2.5"
           data-observation-check
         >
-          <p className="kicker text-[8.5px]">Real observation cross-check · regional, not Gulmarg</p>
+          <p className="kicker text-[11px]">Real observation cross-check · regional, not Gulmarg</p>
           {obs ? (
-            <p className="mt-1 text-[11.5px] leading-relaxed text-ink-soft">
+            <p className="mt-1 text-[12.5px] leading-relaxed text-ink-soft">
               {obs.station || "Srinagar airport"} METAR ({(obs.source || "aviationweather.gov").toString()}):{" "}
               {obs.temperature_c ?? "—"}°C{obs.weather ? `, ${obs.weather}` : ""}, observed{" "}
               {stampLabel(obs.observed_at_utc)} at {obs.elevation_m ?? 1655} m
               {obs.distance_km != null ? `, about ${obs.distance_km} km from Gulmarg` : ""}. This is a
               real station observation, but it is in the valley at Srinagar airport, not at Gulmarg,
               and it is not used for the snow depth or snowline.
-              {obs.raw_report ? <span className="mt-1 block font-mono text-[9px] text-ink-mute">{obs.raw_report}</span> : null}
+              {obs.raw_report ? <span className="mt-1 block text-[11px] text-ink-mute">{obs.raw_report}</span> : null}
             </p>
           ) : (
-            <p className="mt-1 text-[11.5px] leading-relaxed text-ink-soft">
+            <p className="mt-1 text-[12.5px] leading-relaxed text-ink-soft">
               The Srinagar airport METAR observation is unavailable right now
               {f.observation_error ? ` (${f.observation_error})` : ""}. No observation is shown rather
               than a stale or invented one.
@@ -242,11 +241,11 @@ export default function ForecastView({ forecast, error, onRetry }) {
 
         <div className="mt-6 grid gap-4 border-t border-ink/15 pt-4 sm:grid-cols-3">
           <div className="border-l-2 border-glacier bg-glacier-soft/50 px-3 py-2.5">
-            <p className="kicker text-[8.5px]">Forecast snowline</p>
+            <p className="kicker text-[11px]">Forecast snowline</p>
             <p className="mt-1 font-display text-[30px] font-semibold leading-none tracking-[-0.02em] text-glacier-dark">
               {f.snowline_m != null ? `${num(f.snowline_m, 0)} m` : "—"}
             </p>
-            <p className="mt-1.5 text-[11px] leading-snug text-ink-soft">
+            <p className="mt-1.5 text-[12px] leading-snug text-ink-soft">
               Snow falls on ground at or above this height. {f.snowline_basis || ""}.
             </p>
           </div>
@@ -263,18 +262,18 @@ export default function ForecastView({ forecast, error, onRetry }) {
             sub="sum of hourly snowfall at Gulmarg town"
           />
         </div>
-        <p className="mt-4 border-t border-ink/15 pt-3 text-[11.5px] leading-relaxed text-ink-soft">
+        <p className="mt-4 border-t border-ink/15 pt-3 text-[12.5px] leading-relaxed text-ink-soft">
           {f.snow_possible ? (
             <>
               With the snowline at {num(f.snowline_m, 0)} m and terrain in the study area ranging{" "}
               {num(f.min_elevation_m, 0)}–{num(f.max_elevation_m, 0)} m, snow is possible on the
-              high ground right now. The Overview map only draws falling flakes and accumulation on
+              high ground right now. The Operations map only draws falling flakes and accumulation on
               ground at or above this line.
             </>
           ) : (
             <>
               The snowline is above the highest ground in the study area ({num(f.max_elevation_m, 0)} m),
-              so snow is not forecast anywhere in the study area right now: the Overview map hides
+              so snow is not forecast anywhere in the study area right now: the Operations map hides
               its snow layer, and a 100 cm scenario is labelled as a what-if only.
             </>
           )}
@@ -291,7 +290,7 @@ export default function ForecastView({ forecast, error, onRetry }) {
                 Hourly forecast snowfall
               </h3>
             </div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-mute">
+            <p className="text-[11.5px] text-ink-mute">
               48 h total <span className="text-ink">{windTotal.toFixed(2)} cm</span> &middot; peak hour{" "}
               <span className="text-ink">{maxHourSnow.toFixed(2)} cm</span>
             </p>
@@ -314,7 +313,7 @@ export default function ForecastView({ forecast, error, onRetry }) {
               );
             })}
           </div>
-          <div className="relative mt-1 h-[12px] font-mono text-[8.5px] uppercase tracking-[0.08em] text-ink-mute" aria-hidden="true">
+          <div className="relative mt-1 h-[12px] text-[11px] text-ink-mute" aria-hidden="true">
             {wind
               .map((h, i) => ({ h, i }))
               .filter(({ h }) => String(h.time || "").slice(11, 16) === "00:00")
@@ -337,7 +336,7 @@ export default function ForecastView({ forecast, error, onRetry }) {
                 );
               })}
           </div>
-          <p className="mt-2 text-[10.5px] leading-relaxed text-ink-mute">
+          <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
             Bars show forecast snowfall per hour at Gulmarg town (2,650 m) from the current forecast (live Open-Meteo when reachable, else the labelled cached snapshot).
             Hover a bar for the hour and temperature. Snowfall at higher ground is not resolved by
             this point forecast.
@@ -359,7 +358,7 @@ export default function ForecastView({ forecast, error, onRetry }) {
                   <th
                     key={h}
                     scope="col"
-                    className="py-1.5 pr-4 font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-ink-mute last:pr-0"
+                    className="py-1.5 pr-4 text-[11px] font-medium text-ink-mute last:pr-0"
                   >
                     {h}
                   </th>
@@ -377,18 +376,18 @@ export default function ForecastView({ forecast, error, onRetry }) {
                       isToday ? "bg-glacier-soft/45" : ""
                     }`}
                   >
-                    <th scope="row" className="whitespace-nowrap py-2.5 pr-4 font-mono text-[11px] font-medium text-ink">
+                    <th scope="row" className="whitespace-nowrap py-2.5 pr-4 text-[12px] font-medium text-ink">
                       {dayLabel(d.date)}
                       {isToday && (
-                        <span className="ml-1.5 bg-ink px-1 py-0.5 font-mono text-[7.5px] font-semibold uppercase tracking-[0.14em] text-paper">
+                        <span className="ml-1.5 bg-ink px-1 py-0.5 text-[11px] font-semibold text-paper">
                           Today
                         </span>
                       )}
                     </th>
-                    <td className="py-2.5 pr-4 text-[12px] text-ink-soft">{d.weather || "—"}</td>
+                    <td className="py-2.5 pr-4 text-[13px] text-ink-soft">{d.weather || "—"}</td>
                     <td className="whitespace-nowrap py-2.5 pr-4">
                       <div className="flex items-center gap-2">
-                        <span className={`w-[62px] shrink-0 whitespace-nowrap text-right font-mono text-[11.5px] ${snow > 0 ? "text-ink" : "text-ink-mute"}`}>
+                        <span className={`w-[62px] shrink-0 whitespace-nowrap text-right text-[12.5px] ${snow > 0 ? "text-ink" : "text-ink-mute"}`}>
                           {snow.toFixed(2)} cm
                         </span>
                         <span className="block h-[6px] w-[88px] shrink-0 bg-ink/10" aria-hidden="true">
@@ -399,13 +398,13 @@ export default function ForecastView({ forecast, error, onRetry }) {
                         </span>
                       </div>
                     </td>
-                    <td className="whitespace-nowrap py-2.5 pr-4 font-mono text-[11.5px] text-ink-soft">
+                    <td className="whitespace-nowrap py-2.5 pr-4 text-[12.5px] text-ink-soft">
                       {num(d.precip_mm, 1)} mm
                     </td>
-                    <td className="whitespace-nowrap py-2.5 pr-4 font-mono text-[11.5px] text-ink-soft">
+                    <td className="whitespace-nowrap py-2.5 pr-4 text-[12.5px] text-ink-soft">
                       {num(d.tmin_c, 1)} / {num(d.tmax_c, 1)} °C
                     </td>
-                    <td className="whitespace-nowrap py-2.5 font-mono text-[11.5px] text-ink-soft">
+                    <td className="whitespace-nowrap py-2.5 text-[12.5px] text-ink-soft">
                       {d.freezing_level_max_m != null ? `${num(d.freezing_level_max_m, 0)} m` : "—"}
                     </td>
                   </tr>
@@ -414,12 +413,12 @@ export default function ForecastView({ forecast, error, onRetry }) {
             </tbody>
           </table>
         </div>
-        <p className="mt-4 border-t border-ink/15 pt-3 text-[11px] leading-relaxed text-ink-mute">
+        <p className="mt-4 border-t border-ink/15 pt-3 text-[12px] leading-relaxed text-ink-mute">
           {f.note} Freezing level is the height where the forecast air temperature crosses 0 °C; it is
           used as the snowline. Snowfall is liquid-equivalent converted by the forecast model, not a
           measured snow depth.
         </p>
-        <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-mute/80">
+        <p className="mt-2 text-[11px] text-ink-mute/80">
           Forecast data: Open-Meteo (national NWP models) · snapshot fingerprint {f.fingerprint || "—"}
         </p>
       </section>

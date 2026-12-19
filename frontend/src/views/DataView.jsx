@@ -30,7 +30,7 @@ const CLOSURE = [
 const CHAIN = [
   ["A", "Forecast snowline", "The Open-Meteo forecast's freezing level becomes the snowline. The forecast is fetched live when reachable (the bundled snapshot is the labelled fallback). Ground above the snowline is where snow can fall."],
   ["B", "Terrain mask", "The 30 m Copernicus elevation grid is cut at the snowline, so flakes and accumulation only cover high ground."],
-  ["C", "Surrogate emulator (Snow Lab)", "The only AI in KangriNAV. Five levers on the forecast feed a fitted gradient-boosting surrogate - boosted trees, with a lower-scoring neural network (MLP) kept as a comparison candidate in the panel - which emulates the road-network runs in milliseconds. It is reported beside the full road-network valley outlook as a comparison, drives the live model panel and the KangriLAB stress bench, and is shown as a labelled fallback if that run is unavailable. It is not used on the Overview or Real situation maps."],
+  ["C", "Surrogate emulator (Snow Lab)", "The only AI in KangriNAV. Five levers on the forecast feed a fitted gradient-boosting surrogate (boosted trees, with a lower-scoring neural network kept for comparison) that emulates the road-network runs in milliseconds. It is reported beside the full road-network valley outlook as a comparison, drives the live model panel and the KangriLAB stress bench, and is shown as a labelled fallback if that run is unavailable. It is not used on the Operations or Accessibility maps."],
   ["D", "Road graph", "The lying snow (the real forecast snow by default, or the fresh-snow depth of a storm you send from Snow Lab, taken from the full road-network outlook or the labelled surrogate fallback) sets which road classes close. Dijkstra over the OSM graph returns the route, split into driven, walked and approach legs."],
 ];
 
@@ -50,16 +50,16 @@ function KeyStat({ value, unit, label }) {
     <div className="border-t border-ink/15 pt-2.5">
       <p className="font-display text-[26px] font-semibold leading-none tracking-[-0.02em] text-ink">
         {value}
-        {unit && <span className="ml-1 font-mono text-[9.5px] font-medium uppercase tracking-[0.12em] text-ink-mute">{unit}</span>}
+        {unit && <span className="ml-1 text-[11.5px] font-medium text-ink-mute">{unit}</span>}
       </p>
-      <p className="mt-1.5 font-mono text-[8.5px] uppercase leading-snug tracking-[0.13em] text-ink-mute">{label}</p>
+      <p className="mt-1.5 text-[11px] leading-snug text-ink-mute">{label}</p>
     </div>
   );
 }
 
 function Frame({ children }) {
   return (
-    <div className="thin-scroll h-full overflow-y-auto bg-[#070c18]">
+    <div className="thin-scroll contours h-full overflow-y-auto">
       <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-3 px-3 py-4 sm:gap-4 sm:px-5 sm:py-6">
         {children}
       </div>
@@ -72,12 +72,12 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
     return (
       <Frame>
         <section className="sheet p-5">
-          <p className="kicker text-signal">Sources unavailable</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">{metaError}</p>
+          <p className="kicker">Sources unavailable</p>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-ink-soft">{metaError}</p>
           <button
             type="button"
             onClick={onRetryMeta}
-            className="mt-3 border border-ink bg-ink px-3 py-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
+            className="mt-3 border border-ink bg-ink px-3 py-1.5 text-[11.5px] font-semibold text-paper transition hover:border-signal hover:bg-signal"
           >
             Retry
           </button>
@@ -90,7 +90,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
       <Frame>
         <section className="sheet p-5">
           <p className="kicker">Sources &amp; limits</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">Loading the dataset metadata…</p>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-ink-soft">Loading the dataset metadata…</p>
           <div className="mt-3 h-[2px] w-full overflow-hidden bg-ink/10" aria-hidden="true">
             <div className="load-bar" />
           </div>
@@ -122,12 +122,11 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
   return (
     <Frame>
       {/* ---------------- header ---------------- */}
-      <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
-        <p className="kicker text-signal">06 · Sources &amp; limits</p>
-        <h2 className="mt-2 font-display text-[32px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[42px]">
-          What this is built on
+      <section className="pb-3 pt-4 sm:pt-6">
+        <h2 className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-white sm:text-[34px]">
+          Sources, model and limits
         </h2>
-        <p className="mt-3 max-w-[74ch] text-[13px] leading-relaxed text-ink-soft">
+        <p className="mt-3 max-w-[74ch] text-[13.5px] leading-relaxed text-ink-soft">
           Open map data, a satellite base map, a public elevation model, Open-Meteo weather (fetched
           live when reachable, else the labelled cached snapshot) with a real METAR observation
           cross-check, and one AI: a surrogate fitted to the KangriNAV road-network runs, used in
@@ -146,13 +145,13 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
         <div className="mt-4 grid gap-2.5 border-t border-ink/15 pt-4 sm:grid-cols-2 lg:grid-cols-4">
           {CHAIN.map(([letter, title, text]) => (
             <div key={letter} className="flex flex-col border border-ink/15 bg-paper-light/70 px-3 py-3">
-              <span className="grid h-6 w-6 place-items-center border border-ink bg-ink font-mono text-[10px] font-semibold text-paper">
+              <span className="grid h-6 w-6 place-items-center border border-ink bg-ink text-[11.5px] font-semibold text-paper">
                 {letter}
               </span>
               <h4 className="mt-2.5 font-display text-[17px] font-semibold leading-tight tracking-[-0.01em] text-ink">
                 {title}
               </h4>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-ink-soft">{text}</p>
+              <p className="mt-1.5 text-[12px] leading-relaxed text-ink-soft">{text}</p>
             </div>
           ))}
         </div>
@@ -169,41 +168,41 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
             <thead>
               <tr className="border-b border-ink/20">
                 {["Source", "What it gives the simulator", "Detail"].map((h) => (
-                  <th key={h} scope="col" className="py-1.5 pr-5 font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-ink-mute">
+                  <th key={h} scope="col" className="py-1.5 pr-5 text-[11px] font-medium text-ink-mute">
                     {h}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="text-[11.5px] leading-relaxed text-ink-soft">
+            <tbody className="text-[12.5px] leading-relaxed text-ink-soft">
               <tr className="border-b border-ink/10">
-                <th scope="row" className="w-[200px] py-3 pr-5 align-top text-[12px] font-semibold text-ink">
+                <th scope="row" className="w-[200px] py-3 pr-5 align-top text-[13px] font-semibold text-ink">
                   OpenStreetMap road network
                 </th>
                 <td className="py-3 pr-5 align-top">Roads, tracks and paths used for routing and road-class closure thresholds.</td>
-                <td className="py-3 align-top font-mono text-[10.5px]">
+                <td className="py-3 align-top text-[12px]">
                   {Number(graph.nodes).toLocaleString("en-GB")} nodes · {Number(graph.edges).toLocaleString("en-GB")} edges ·{" "}
                   {fmt(graph.total_length_km, 1)} km of way
                 </td>
               </tr>
               <tr className="border-b border-ink/10">
-                <th scope="row" className="py-3 pr-5 align-top text-[12px] font-semibold text-ink">
+                <th scope="row" className="py-3 pr-5 align-top text-[13px] font-semibold text-ink">
                   Copernicus DEM GLO-30
                 </th>
                 <td className="py-3 pr-5 align-top">Elevation and slope at every map point; the grid behind the snowline mask. Distributed through Microsoft Planetary Computer.</td>
-                <td className="py-3 align-top font-mono text-[10.5px]">
+                <td className="py-3 align-top text-[12px]">
                   30 m posts · {Array.isArray(terrain.shape) ? terrain.shape.join(" × ") : "—"} source grid ·{" "}
                   {fmt(tstats.min_m, 0)}–{fmt(tstats.max_m, 0)} m
                 </td>
               </tr>
               <tr className="border-b border-ink/10">
-                <th scope="row" className="py-3 pr-5 align-top text-[12px] font-semibold text-ink">
+                <th scope="row" className="py-3 pr-5 align-top text-[13px] font-semibold text-ink">
                   Open-Meteo forecast
                 </th>
                 <td className="py-3 pr-5 align-top">
                   Hourly forecast at Gulmarg town (2,650 m): temperature, snowfall, precipitation, snow depth, freezing level, wind, cloud. Fetched live from Open-Meteo when reachable, else the bundled cached snapshot (labelled). A forecast (model output), not observed; snow depth is modelled, not measured.{fcObs ? ` Real observation cross-check: ${fcObs.icao || "VISR"} METAR from ${fcObs.station || "Srinagar airport"} (${fcObs.elevation_m ?? 1655} m, regional only, not Gulmarg).` : ""}
                 </td>
-                <td className="py-3 align-top font-mono text-[10.5px]">
+                <td className="py-3 align-top text-[12px]">
                   {fl.period ? String(fl.period).replace(" to ", " → ") : "—"}
                   <br />
                   {fcLive === true ? "live fetch " : fcLive === false ? "cached fallback " : "retrieved "}
@@ -212,27 +211,27 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
                 </td>
               </tr>
               <tr className="border-b border-ink/10">
-                <th scope="row" className="py-3 pr-5 align-top text-[12px] font-semibold text-ink">
+                <th scope="row" className="py-3 pr-5 align-top text-[13px] font-semibold text-ink">
                   Esri World Imagery
                 </th>
                 <td className="py-3 pr-5 align-top">Satellite base map; Esri World Transportation adds the road names overlay.</td>
-                <td className="py-3 align-top font-mono text-[10.5px]">
+                <td className="py-3 align-top text-[12px]">
                   Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community · Roads © Esri, HERE, Garmin, OSM contributors
                 </td>
               </tr>
               <tr className="border-b border-ink/10">
-                <th scope="row" className="py-3 pr-5 align-top text-[12px] font-semibold text-ink">
+                <th scope="row" className="py-3 pr-5 align-top text-[13px] font-semibold text-ink">
                   OpenStreetMap facilities
                 </th>
                 <td className="py-3 pr-5 align-top">
                   Mapped hospitals, clinics and police posts that can be assigned as responders. OpenStreetMap community records, checked against live OSM{osmVer?.checked_at_utc ? ` on ${stampLabel(osmVer.checked_at_utc)} (${osmVer.hubs_checked?.present_in_osm} of ${osmVer.hubs_checked?.count} found)` : ""}: a present record means OSM has the feature, not that it is open, staffed or equipped.{responders.length ? ` Also ${responders.length} mapped Ski Patrol / fire-station records (OSM), informational only and not in the routing model.` : ""}
                 </td>
-                <td className="py-3 align-top font-mono text-[10.5px]">
+                <td className="py-3 align-top text-[12px]">
                   {hubs.length} records{hubSummary ? ` · ${hubSummary}` : ""}
                 </td>
               </tr>
               <tr>
-                <th scope="row" className="py-3 pr-5 align-top text-[12px] font-semibold text-ink">
+                <th scope="row" className="py-3 pr-5 align-top text-[13px] font-semibold text-ink">
                   Surrogate emulator (AI, Snow Lab)
                 </th>
                 <td className="py-3 pr-5 align-top">
@@ -241,7 +240,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
                   bench; it is shown as a labelled fallback if the road-network run is unavailable.
                   Never used for the map&apos;s point response times.
                 </td>
-                <td className="py-3 align-top font-mono text-[10.5px]">
+                <td className="py-3 align-top text-[12px]">
                   {surro ? `${surro.family} · ${surro.n_samples} full KangriNAV runs · mean held-out R² ${fmt(surro.mean_heldout_r2, 3)}` : "not loaded"}
                 </td>
               </tr>
@@ -257,7 +256,7 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
           A pin beside a road is never &ldquo;off-road&rdquo;
         </h3>
         <div className="mt-4 grid gap-6 border-t border-ink/15 pt-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-          <div className="flex flex-col gap-3 text-[12px] leading-relaxed text-ink-soft">
+          <div className="flex flex-col gap-3 text-[13px] leading-relaxed text-ink-soft">
             <p>
               The drivable network is {Number(graph.drivable_nodes).toLocaleString("en-GB")} nodes and{" "}
               {Number(graph.drivable_edges).toLocaleString("en-GB")} edges of the {Number(graph.nodes).toLocaleString("en-GB")}-node
@@ -304,10 +303,10 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
         </div>
         {warnings.length > 0 && (
           <div className="mt-4 border-t border-ink/15 pt-3">
-            <p className="kicker text-[8.5px]">Graph caveats reported by the builder</p>
+            <p className="kicker text-[11px]">Graph caveats reported by the builder</p>
             <ul className="mt-1.5 space-y-1.5">
               {warnings.map((w, i) => (
-                <li key={i} className="flex gap-2 text-[11px] leading-snug text-ink-soft">
+                <li key={i} className="flex gap-2 text-[12px] leading-snug text-ink-soft">
                   <span className="mt-[6px] h-[5px] w-[5px] shrink-0 bg-ochre" aria-hidden="true" />
                   <span>{w}</span>
                 </li>
@@ -325,26 +324,26 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
         </h3>
         <div className="mt-4 grid gap-6 border-t border-ink/15 pt-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <div>
-            <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">
+            <p className="text-[11px] font-semibold text-ink">
               Road class closes at lying snow of
             </p>
             <table className="mt-2 w-full border-collapse text-left">
               <tbody>
                 {CLOSURE.map(([label, cm]) => (
                   <tr key={label} className="border-b border-ink/10 last:border-b-0">
-                    <th scope="row" className="py-1.5 text-[11.5px] font-normal text-ink-soft">{label}</th>
-                    <td className="py-1.5 text-right font-mono text-[11px] text-ink">{cm} cm</td>
+                    <th scope="row" className="py-1.5 text-[12.5px] font-normal text-ink-soft">{label}</th>
+                    <td className="py-1.5 text-right text-[12px] text-ink">{cm} cm</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-[10.5px] leading-relaxed text-ink-mute">
+            <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
               Higher classes are assumed cleared first, so they tolerate more snow. A road shut at the
               chosen depth is not removed from the route: it is walked at {FOOT_KPH} km/h (KangriNAV&apos;s
               over-snow speed).
             </p>
           </div>
-          <div className="flex flex-col gap-3 text-[12px] leading-relaxed text-ink-soft">
+          <div className="flex flex-col gap-3 text-[13px] leading-relaxed text-ink-soft">
             <p>
               <strong className="font-semibold text-ink">Speeds.</strong> Free-flow mountain-road speeds by
               class (tertiary 28, secondary 35, primary 40, trunk 50, unclassified 20, residential 18,
@@ -381,20 +380,20 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
           <h3 className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink">
             Held-out scores for every target
           </h3>
-          <p className="mt-2 max-w-[72ch] text-[12px] leading-relaxed text-ink-soft">
+          <p className="mt-2 max-w-[72ch] text-[13px] leading-relaxed text-ink-soft">
             {surro.family} surrogate emulator, {surro.n_samples} runs, mean held-out R²{" "}
             {fmt(surro.mean_heldout_r2, 3)}. These scores compare the emulator with the full road-network
             run on runs it did not train on (the valley outlook itself is the road-network run, not
             this emulator); MAE is in the target&apos;s own units. The full comparison against
             constant, ridge and neural-network baselines, with error intervals, is served by{" "}
-            <code className="font-mono text-[10.5px]">/v1/validation</code> and shown in KangriLAB.
+            <code className="text-[12px]">/v1/validation</code> and shown in KangriLAB.
           </p>
           <div className="thin-scroll mt-4 overflow-x-auto">
             <table className="w-full min-w-[520px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-ink/20">
                   {["Target", "Held-out R²", "MAE", "Note"].map((h) => (
-                    <th key={h} scope="col" className="py-1.5 pr-5 font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-ink-mute">
+                    <th key={h} scope="col" className="py-1.5 pr-5 text-[11px] font-medium text-ink-mute">
                       {h}
                     </th>
                   ))}
@@ -405,10 +404,10 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
                   const m = metrics[k];
                   return (
                     <tr key={k} className="border-b border-ink/10 last:border-b-0">
-                      <th scope="row" className="py-2 pr-5 text-[11.5px] font-normal text-ink">{TARGET_LABELS[k]}</th>
-                      <td className="py-2 pr-5 font-mono text-[11px] text-ink-soft">{m ? fmt(m.r2, 3) : "—"}</td>
-                      <td className="py-2 pr-5 font-mono text-[11px] text-ink-soft">{m ? fmt(m.mae, 2) : "—"}</td>
-                      <td className="py-2 text-[11px] text-ink-mute">
+                      <th scope="row" className="py-2 pr-5 text-[12.5px] font-normal text-ink">{TARGET_LABELS[k]}</th>
+                      <td className="py-2 pr-5 text-[12px] text-ink-soft">{m ? fmt(m.r2, 3) : "—"}</td>
+                      <td className="py-2 pr-5 text-[12px] text-ink-soft">{m ? fmt(m.mae, 2) : "—"}</td>
+                      <td className="py-2 text-[12px] text-ink-mute">
                         {k.startsWith("n_") ? "Count of 52 mapped settlements: clipped to observed range" : "Clipped to observed range"}
                       </td>
                     </tr>
@@ -437,16 +436,16 @@ export default function DataView({ meta, metaError, onRetryMeta, forecast }) {
             "Avalanche hazard, slope stability, bridge condition and building safety are not assessed.",
             "The valley outlook is the full road-network model. The AI surrogate is a regression fit to those runs on the bundled forecast baseline (the snapshot the surrogate was fitted to, not the live weather): it is shown beside the outlook as a comparison, drives the model panel and stress bench, and is labelled as a fallback if the road-network run is unavailable. A neural network was trained on the same runs, scored lower, and is kept as a comparison candidate. Neither layer forecasts weather; both reproduce model runs.",
           ].map((t, i) => (
-            <li key={i} className="flex gap-2 text-[11.5px] leading-relaxed text-ink-soft">
+            <li key={i} className="flex gap-2 text-[12.5px] leading-relaxed text-ink-soft">
               <span className="mt-[6px] h-[5px] w-[5px] shrink-0 bg-signal" aria-hidden="true" />
               <span>{t}</span>
             </li>
           ))}
         </ul>
-        <p className="mt-4 border-t border-ink/15 pt-3 text-[11.5px] leading-relaxed text-ink-soft">
+        <p className="mt-4 border-t border-ink/15 pt-3 text-[12.5px] leading-relaxed text-ink-soft">
           {meta.disclaimer}
         </p>
-        <div className="mt-3 flex flex-col gap-1 text-[12px] leading-relaxed text-ink-mute/85">
+        <div className="mt-3 flex flex-col gap-1 text-[13px] leading-relaxed text-ink-mute/85">
           <span>Map imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community</span>
           <span>Road overlay © Esri, HERE, Garmin, © OpenStreetMap contributors</span>
           <span>Map data © OpenStreetMap contributors · Open Database License (ODbL)</span>

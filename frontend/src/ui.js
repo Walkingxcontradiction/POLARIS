@@ -9,13 +9,13 @@ export const hubColor = (type) => HUB_COLORS[type] || "#b7a8d6";
  * segment); closed road classes (walked) get their own magenta.
  */
 export const DELAY_STOPS = [
-  { id: "clear", max: 1.05, color: "#34d399", label: "No delay" },
-  { id: "light", max: 1.6, color: "#fde047", label: "up to 1.6×" },
-  { id: "heavy", max: 2.5, color: "#fb923c", label: "1.6–2.5×" },
-  { id: "severe", max: 5.0, color: "#f43f5e", label: "2.5–5×" },
-  { id: "extreme", max: Infinity, color: "#d946ef", label: "over 5×" },
+  { id: "clear", max: 1.05, color: "#6bbf9f", label: "No delay" },
+  { id: "light", max: 1.6, color: "#ecd98a", label: "up to 1.6×" },
+  { id: "heavy", max: 2.5, color: "#e28a3c", label: "1.6–2.5×" },
+  { id: "severe", max: 5.0, color: "#e5534b", label: "2.5–5×" },
+  { id: "extreme", max: Infinity, color: "#cf7be0", label: "over 5×" },
 ];
-export const WALKED_COLOR = "#d946ef";
+export const WALKED_COLOR = "#cf7be0";
 
 /** Colour for one route delay segment (or by-class row). */
 export function delayColor(seg) {

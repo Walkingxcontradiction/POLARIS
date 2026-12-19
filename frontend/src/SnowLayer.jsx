@@ -183,13 +183,13 @@ export default function SnowLayer({ snowfall, snowlineM, grid, snowPossible, map
       {extreme && (
         <div className="absolute inset-x-0 top-3 z-[30] flex justify-center px-3 sm:top-6">
           <div className="snow-stamp">
-            <span className="font-mono text-[9px] font-medium uppercase leading-none tracking-[0.32em] sm:text-[10px]">
+            <span className="text-[11px] font-medium leading-none sm:text-[11.5px]">
               {mask ? "Extreme snowfall" : "What-if scenario"}
             </span>
             <span className="mt-1.5 font-display text-[30px] font-semibold leading-none tracking-[-0.02em] sm:text-[40px]">
               100 cm
             </span>
-            <span className="mt-1.5 font-mono text-[8px] font-medium uppercase leading-none tracking-[0.24em] sm:text-[9px]">
+            <span className="mt-1.5 text-[11px] font-medium leading-none sm:text-[11px]">
               {mask ? "Roads overwhelmed" : "No snow forecast here now"}
             </span>
           </div>

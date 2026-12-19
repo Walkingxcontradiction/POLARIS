@@ -52,30 +52,18 @@ export default function NavHero({
         : "best mapped place for care";
   const replyTone =
     reply?.kind === "sos"
-      ? "border-[#fb7185]/55 bg-[#fb7185]/[0.09] text-[#ffd7d7]"
+      ? "border-[#ee7d76]/55 bg-[#ee7d76]/[0.09] text-[#ffd7d7]"
       : reply?.kind === "error"
-        ? "border-[#fbbf24]/50 bg-[#fbbf24]/[0.07] text-[#fde9b8]"
+        ? "border-[#e9ae45]/50 bg-[#e9ae45]/[0.07] text-[#fde9b8]"
         : "border-glacier/40 bg-glacier/[0.08] text-ink-soft";
 
   return (
-    <section className="sheet relative overflow-hidden px-4 pb-4 pt-4" data-nav-card>
-      <span
-        className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#7dd3fc] via-glacier to-violet"
-        aria-hidden="true"
-      />
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="kicker text-[#8fd8ff]">Step 1 · Where you are, and the way to help</p>
-          <h2 className="mt-1 font-display text-[19px] font-semibold leading-tight tracking-[-0.01em] text-white">
-            Tap the map where you are
-          </h2>
-        </div>
-        <span className="chip mt-1 shrink-0 border-white/15 text-ink-soft">Simulation only</span>
-      </div>
+    <section className="px-4 pb-1" data-nav-card>
+      <h1 className="sr-only">Tap the map where you are to route to care</h1>
 
       {/* ------------------------------- the map ------------------------------ */}
       <div
-        className="relative mt-3 h-[322px] w-full overflow-hidden rounded-[12px] border border-white/12 bg-[#070c18]"
+        className="relative -mx-4 h-[50svh] min-h-[320px] overflow-hidden border-b border-ink-line bg-[#07111f]"
         data-nav-map
       >
         <NavMap
@@ -95,15 +83,15 @@ export default function NavHero({
           onClick={onGps}
           disabled={locating}
           data-nav-gps
-          className="absolute left-2 top-2 z-[600] inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-white/25 bg-[#0a1426]/90 px-3 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-white shadow-[0_10px_24px_-12px_rgba(0,0,0,0.9)] backdrop-blur-sm transition hover:border-glacier disabled:opacity-70"
+          className="absolute left-3 top-3 z-[600] inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-ink-line bg-[#0a1626] px-3.5 text-[13.5px] font-semibold text-white transition-colors hover:border-glacier disabled:opacity-70"
         >
           <Crosshair />
           {locating ? "Locating…" : "Use my GPS"}
         </button>
 
         {/* hint */}
-        <span className="pointer-events-none absolute bottom-2 left-2 z-[600] max-w-[44%] rounded-md bg-[#0a1426]/80 px-2 py-1 font-mono text-[8px] uppercase leading-snug tracking-[0.08em] text-white/80">
-          Tap the map = you are here
+        <span className="pointer-events-none absolute right-3 top-3 z-[600] max-w-[46%] rounded-md bg-[#0a1626]/90 px-2.5 py-1.5 text-[12.5px] leading-snug text-ink">
+          Tap the map to set where you are
         </span>
 
         {/* SOS: route to the nearest hospital only */}
@@ -113,81 +101,39 @@ export default function NavHero({
           disabled={locating}
           data-sos-button
           aria-label="SOS: route to the nearest mapped hospital from your GPS position, or from the point you tapped"
-          className="absolute bottom-2 right-2 z-[600] inline-flex min-h-[54px] items-center gap-2 rounded-[12px] border-2 border-white/75 bg-[#e11d48] px-3.5 text-white shadow-[0_14px_30px_-10px_rgba(225,29,72,0.9)] transition hover:bg-[#f43f5e] disabled:opacity-70"
+          className="absolute bottom-3 right-3 z-[600] inline-flex min-h-[56px] items-center gap-2.5 rounded-lg bg-[#d63f37] px-4 text-white transition-colors hover:bg-[#e5534b] disabled:opacity-70"
         >
           <span className="font-display text-[22px] font-bold leading-none tracking-[0.04em]">SOS</span>
-          <span className="text-left font-mono text-[7.5px] font-semibold uppercase leading-[1.35] tracking-[0.1em]">
+          <span className="text-left text-[13px] font-semibold leading-tight">
             Route to nearest
             <br />
-            hospital →
+            hospital
           </span>
         </button>
       </div>
 
       {/* real emergency: opens the phone's dialler; KangriNAV makes no call itself */}
-      <div className="mt-2 rounded-[10px] border border-[#fbbf24]/45 bg-[#fbbf24]/[0.07] px-3 py-2.5" data-real-emergency>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[11.5px] font-medium leading-snug text-[#fde9b8]">
-            Real emergency? KangriNAV only routes. Call the local emergency service yourself.
-          </p>
-          <div className="flex items-center gap-1.5">
-            <a
-              href="tel:112"
-              data-call-emergency="112"
-              className="inline-flex min-h-[38px] items-center justify-center rounded-[10px] border border-[#fbbf24] bg-[#fbbf24] px-3 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-[#1a1303] transition hover:bg-white"
-            >
-              Call 112
-            </a>
-            <a
-              href="tel:108"
-              data-call-emergency="108"
-              className="inline-flex min-h-[38px] items-center justify-center rounded-[10px] border border-white/25 bg-white/[0.06] px-3 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-ink transition hover:border-[#fbbf24]"
-            >
-              Ambulance 108
-            </a>
-          </div>
+      <div className="mt-3" data-real-emergency>
+        <div className="grid grid-cols-2 gap-2">
+          <a href="tel:112" data-call-emergency="112" className="btn border-[#e9ae45] bg-[#e9ae45] text-[#1a1303] hover:bg-white">
+            Call 112
+          </a>
+          <a href="tel:108" data-call-emergency="108" className="btn border-[#e9ae45]/60 text-[#f3cd8b] hover:border-[#e9ae45]">
+            Ambulance 108
+          </a>
         </div>
-        <p className="mt-1.5 text-[11px] leading-relaxed text-ink-mute">
-          These buttons open your phone&apos;s dialler. KangriNAV does not place the call, alert or dispatch
-          anyone. 112 is India&apos;s ERSS emergency number (J&amp;K); ambulance 108, fire 101, police 100.
+        <p className="mt-2 text-[12.5px] leading-snug text-ink-soft">
+          Real emergency? Call yourself. These open your phone&apos;s dialler, and this app alerts no one. Fire 101, police 100.
         </p>
       </div>
 
-      {/* map legend */}
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[8px] uppercase tracking-[0.07em] text-ink-mute">
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-white bg-glacier" aria-hidden="true" />
-          You
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-[3px] w-4 rounded bg-glacier" aria-hidden="true" />
-          Driven
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-[3px] w-4 rounded bg-[#e879f9]" aria-hidden="true" />
-          Walked
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-[3px] w-4 rounded bg-moss" aria-hidden="true" />
-          Foot approach
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-full bg-[#7dd3fc]" aria-hidden="true" />
-          Hospital / clinic
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-4 rounded-[2px] border border-dashed border-[#7dd3fc]" aria-hidden="true" />
-          Mapped area
-        </span>
-      </div>
-
       {/* current point / active route */}
-      <p className="mt-2.5 text-[12px] leading-snug text-ink-soft" data-nav-status>
-        <span className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute">You · </span>
+      <p className="mt-2.5 text-[13px] leading-snug text-ink-soft" data-nav-status>
+        <span className="text-[11px] text-ink-mute">You · </span>
         <strong className="font-semibold text-ink">{place.name}</strong>
         {place.note ? <span className="text-ink-mute">: {place.note}</span> : null}
         <br />
-        <span className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute">{routeLabel}</span>
+        <span className="text-[11px] text-ink-mute">{routeLabel}</span>
         {navDest === "care" && careHub ? (
           <>
             <strong className="font-semibold text-ink">{careHub.name}</strong>
@@ -226,11 +172,11 @@ export default function NavHero({
           value={ask}
           onChange={(e) => setAsk(e.target.value)}
           placeholder='Ask: "nearest hospital", "I am at Gondola Phase 1"'
-          className="min-h-[44px] min-w-0 flex-1 rounded-[10px] border border-white/15 bg-white/[0.05] px-3 text-[13px] text-ink placeholder:text-[#7d8ea8] focus:border-glacier focus:outline-none"
+          className="min-h-[44px] min-w-0 flex-1 rounded-md border border-white/15 bg-white/[0.05] px-3 text-[13.5px] text-ink placeholder:text-[#7d8ea8] focus:border-glacier focus:outline-none"
         />
         <button
           type="submit"
-          className="btn min-h-[44px] shrink-0 border-glacier bg-glacier px-4 text-[#04121e] hover:bg-white"
+          className="btn min-h-[44px] shrink-0 border-glacier bg-glacier px-4 text-[#07111f] hover:bg-white"
         >
           Go
         </button>
@@ -241,7 +187,7 @@ export default function NavHero({
             key={c}
             type="button"
             onClick={() => onAsk(c)}
-            className="inline-flex min-h-[34px] items-center rounded-full border border-white/12 bg-white/[0.03] px-3 py-1 font-mono text-[8.5px] font-medium uppercase tracking-[0.08em] text-ink-soft transition hover:border-glacier/60 hover:text-white"
+            className="inline-flex min-h-[34px] items-center rounded-md border border-ink-line bg-white/[0.03] px-3 py-1 text-[11px] font-medium text-ink-soft transition hover:border-glacier/60 hover:text-white"
           >
             {c}
           </button>
@@ -250,13 +196,13 @@ export default function NavHero({
 
       {reply && (
         <div
-          className={`mt-2.5 rounded-[10px] border px-3 py-2.5 ${replyTone}`}
+          className={`mt-2.5 rounded-md border px-3 py-2.5 ${replyTone}`}
           role="status"
           aria-live="polite"
           data-nav-reply
           data-kind={reply.kind || "info"}
         >
-          <p className="text-[12px] leading-relaxed">{reply.text}</p>
+          <p className="text-[13px] leading-relaxed">{reply.text}</p>
           {Array.isArray(reply.suggestions) && reply.suggestions.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {reply.suggestions.map((s) => (
@@ -264,7 +210,7 @@ export default function NavHero({
                   key={s}
                   type="button"
                   onClick={() => onAsk(s)}
-                  className="inline-flex min-h-[32px] items-center rounded-full border border-current/30 bg-white/[0.04] px-2.5 font-mono text-[8.5px] uppercase tracking-[0.06em] transition hover:bg-white/10"
+                  className="inline-flex min-h-[32px] items-center rounded-md border border-current/30 bg-white/[0.04] px-2.5 text-[11px] transition hover:bg-white/10"
                 >
                   {s}
                 </button>
@@ -274,17 +220,40 @@ export default function NavHero({
         </div>
       )}
 
-      <p className="mt-2.5 text-[11px] leading-relaxed text-ink-mute">
-        The bar reads place and facility names plus a few commands (nearest hospital, where am I, snow
-        depth, reset) with a small rule-based parser on this device, not an AI model. Tap a facility dot
-        to route to it. <strong className="text-ink-soft">SOS routes from a point you tapped on the map;
-        with no tapped point it reads your device&apos;s real GPS</strong> and warns if you are outside the
-        mapped area (for example not in India, or not in Jammu &amp; Kashmir). It draws a route only:
-        KangriNAV does not call, alert or dispatch anyone: use the Call 112 button above to open your
-        phone&apos;s dialler in a real emergency. Facility positions are OpenStreetMap community records
-        checked against OSM (a record there does not confirm the facility is open or staffed); the line
-        is the modelled route at this depth, not live road status.
-      </p>
+      <details className="mt-3 text-[13px] leading-relaxed text-ink-soft">
+        <summary className="cursor-pointer font-medium text-ink">Map key and how SOS works</summary>
+      {/* map legend */}
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-ink-mute">
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-white bg-glacier" aria-hidden="true" />
+          You
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-[3px] w-4 rounded bg-glacier" aria-hidden="true" />
+          Driven
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-[3px] w-4 rounded bg-[#cf7be0]" aria-hidden="true" />
+          Walked
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-[3px] w-4 rounded bg-moss" aria-hidden="true" />
+          Foot approach
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block h-2 w-2 rounded-full bg-[#9bdcea]" aria-hidden="true" />
+          Hospital / clinic
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block h-2.5 w-4 rounded-[2px] border border-dashed border-[#9bdcea]" aria-hidden="true" />
+          Mapped area
+        </span>
+      </div>
+        <p className="mt-2">
+          SOS routes from the point you tapped. With no tapped point it reads your device&apos;s GPS, and it warns you if
+          you are outside the mapped area. Tap a facility dot to route to that facility instead.
+        </p>
+      </details>
     </section>
   );
 }

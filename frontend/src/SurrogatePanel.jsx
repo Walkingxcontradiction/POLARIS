@@ -344,7 +344,7 @@ function ModelGraph({ inputs, heads, trace, focusKey, onFocus, selOutput, onSele
               strokeWidth="1"
             />
             {strip.pos && <path d={strip.pos} fill="none" stroke="#16191c" strokeWidth="0.62" opacity="0.86" />}
-            {strip.neg && <path d={strip.neg} fill="none" stroke="#cf432b" strokeWidth="0.62" opacity="0.82" />}
+            {strip.neg && <path d={strip.neg} fill="none" stroke="#e5534b" strokeWidth="0.62" opacity="0.82" />}
 
             <text
               x={HEAD_X + HEAD_W - 14}
@@ -401,12 +401,12 @@ function CompactModel({ inputs, heads, trace, focusKey, onFocus, selOutput, onSe
                 on ? "border-glacier bg-paper-light" : "border-ink/20 bg-paper-light/70 hover:border-ink/50"
               }`}
             >
-              <span className="font-mono text-[8px] uppercase leading-snug tracking-[0.12em] text-ink-mute">
+              <span className="text-[11px] leading-snug text-ink-mute">
                 {inp.label}
                 {moved ? " · moved" : ""}
               </span>
-              <span className="mt-0.5 font-mono text-[13px] font-semibold text-ink">{fmtLever(inp.key, v)}</span>
-              <span className="mt-0.5 font-mono text-[8px] text-ink-soft">
+              <span className="mt-0.5 text-[13.5px] font-semibold text-ink">{fmtLever(inp.key, v)}</span>
+              <span className="mt-0.5 text-[11px] text-ink-soft">
                 {zv == null ? "…" : `z ${zv >= 0 ? "+" : "−"}${Math.abs(zv).toFixed(2)}`} → all heads
               </span>
             </button>
@@ -431,10 +431,10 @@ function CompactModel({ inputs, heads, trace, focusKey, onFocus, selOutput, onSe
               }`}
             >
               <span className="flex items-baseline justify-between gap-2">
-                <span className="text-[11.5px] font-semibold leading-tight text-ink">{meta.label}</span>
-                <span className="shrink-0 whitespace-nowrap font-mono text-[13px] font-semibold text-ink">
+                <span className="text-[12.5px] font-semibold leading-tight text-ink">{meta.label}</span>
+                <span className="shrink-0 whitespace-nowrap text-[13.5px] font-semibold text-ink">
                   {fmtHead(h.key, prediction[h.key])}{" "}
-                  <span className="text-[7.5px] font-normal uppercase tracking-[0.08em] text-ink-mute">
+                  <span className="text-[11px] font-normal text-ink-mute">
                     {meta.unit}
                   </span>
                 </span>
@@ -469,14 +469,14 @@ function CompactModel({ inputs, heads, trace, focusKey, onFocus, selOutput, onSe
                   <path
                     d={strip.neg}
                     fill="none"
-                    stroke="#cf432b"
+                    stroke="#e5534b"
                     strokeWidth="0.8"
                     strokeOpacity="0.82"
                     vectorEffect="non-scaling-stroke"
                   />
                 )}
               </svg>
-              <span className="mt-1 block font-mono text-[8px] uppercase leading-snug tracking-[0.06em] text-ink-mute">
+              <span className="mt-1 block text-[11px] leading-snug text-ink-mute">
                 {headSubline(h, focusKey)}
               </span>
             </button>
@@ -634,7 +634,7 @@ function NeuralGraph({ inputs, structure, trace }) {
             y1={e.y1}
             x2={e.x2}
             y2={e.y2}
-            stroke={e.neg ? "#cf432b" : "#1f6a85"}
+            stroke={e.neg ? "#e5534b" : "#1f6a85"}
             strokeOpacity={0.04 + 0.34 * e.s}
             strokeWidth={0.4 + 1.1 * e.s}
           />
@@ -646,7 +646,7 @@ function NeuralGraph({ inputs, structure, trace }) {
             y1={e.y1}
             x2={e.x2}
             y2={e.y2}
-            stroke={e.neg ? "#cf432b" : "#1f6a85"}
+            stroke={e.neg ? "#e5534b" : "#1f6a85"}
             strokeOpacity={0.1 + 0.75 * e.s}
             strokeWidth={0.45 + 1.7 * e.s}
           />
@@ -658,7 +658,7 @@ function NeuralGraph({ inputs, structure, trace }) {
             y1={e.y1}
             x2={e.x2}
             y2={e.y2}
-            stroke={e.neg ? "#cf432b" : "#1f6a85"}
+            stroke={e.neg ? "#e5534b" : "#1f6a85"}
             strokeOpacity={0.1 + 0.7 * e.s}
             strokeWidth={0.45 + 1.5 * e.s}
           />
@@ -798,12 +798,12 @@ function MlpCompact({ inputs, structure, trace, heads, selOutput, onSelectOutput
           const zv = z[inp.key];
           return (
             <div key={inp.key} className="border border-ink/20 bg-paper-light/70 px-2.5 py-2">
-              <span className="block font-mono text-[8px] uppercase leading-snug tracking-[0.12em] text-ink-mute">
+              <span className="block text-[11px] leading-snug text-ink-mute">
                 {inp.label}
                 {moved ? " · moved" : ""}
               </span>
-              <span className="mt-0.5 block font-mono text-[13px] font-semibold text-ink">{fmtLever(inp.key, v)}</span>
-              <span className="mt-0.5 block font-mono text-[8px] text-ink-soft">
+              <span className="mt-0.5 block text-[13.5px] font-semibold text-ink">{fmtLever(inp.key, v)}</span>
+              <span className="mt-0.5 block text-[11px] text-ink-soft">
                 {zv == null ? "…" : `z ${zv >= 0 ? "+" : "−"}${Math.abs(zv).toFixed(2)}`}
               </span>
             </div>
@@ -816,7 +816,7 @@ function MlpCompact({ inputs, structure, trace, heads, selOutput, onSelectOutput
         const max = Math.max(1e-9, ...a.map((x) => Math.max(0, x)));
         return (
           <div key={li} className="mt-3">
-            <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-ink-mute">
+            <p className="text-[11px] text-ink-mute">
               Hidden {li + 1} · {layer.size} {String(layer.activation || "").toUpperCase()} neurons · square opacity = activation now
             </p>
             <div className="mt-1 flex flex-wrap gap-[2px]" aria-hidden="true">
@@ -851,15 +851,15 @@ function MlpCompact({ inputs, structure, trace, heads, selOutput, onSelectOutput
               }`}
             >
               <span className="flex items-baseline justify-between gap-2">
-                <span className="text-[11.5px] font-semibold leading-tight text-ink">{meta.label}</span>
-                <span className="shrink-0 whitespace-nowrap font-mono text-[13px] font-semibold text-ink">
+                <span className="text-[12.5px] font-semibold leading-tight text-ink">{meta.label}</span>
+                <span className="shrink-0 whitespace-nowrap text-[13.5px] font-semibold text-ink">
                   {fmtHead(h.key, trace.prediction?.[h.key])}{" "}
-                  <span className="text-[7.5px] font-normal uppercase tracking-[0.08em] text-ink-mute">
+                  <span className="text-[11px] font-normal text-ink-mute">
                     {meta.unit}
                   </span>
                 </span>
               </span>
-              <span className="mt-1 block font-mono text-[8px] uppercase leading-snug tracking-[0.06em] text-ink-mute">
+              <span className="mt-1 block text-[11px] leading-snug text-ink-mute">
                 {h.r2 != null ? `held-out R² ${Number(h.r2).toFixed(2)} · MAE ${Number(h.mae).toFixed(1)}` : "held-out score not available"}
                 {other && other[h.key] != null ? ` · ${otherShort} ${fmtHead(h.key, other[h.key])}` : ""}
               </span>
@@ -883,7 +883,7 @@ function CandidateTable({ trace, heads }) {
     <div className="mt-4 overflow-x-auto border border-ink/15">
       <table className="w-full min-w-[520px] border-collapse text-left">
         <thead>
-          <tr className="bg-paper-light/80 font-mono text-[8px] uppercase tracking-[0.1em] text-ink-mute">
+          <tr className="bg-paper-light/80 text-[11px] text-ink-mute">
             <th className="border-b border-ink/15 px-3 py-2 font-medium">Target (same levers)</th>
             <th className="border-b border-ink/15 px-3 py-2 font-medium">{boosted.name} · selected</th>
             <th className="border-b border-ink/15 px-3 py-2 font-medium">{mlp.name} · not selected</th>
@@ -895,14 +895,14 @@ function CandidateTable({ trace, heads }) {
             const meta = HEAD_META[h.key] || { label: h.key, unit: "", digits: 1 };
             return (
               <tr key={h.key} className="align-baseline">
-                <td className="border-b border-ink/10 px-3 py-1.5 text-[11.5px] leading-snug text-ink-soft">{meta.label}</td>
-                <td className="border-b border-ink/10 px-3 py-1.5 font-mono text-[11.5px] font-semibold text-ink">
+                <td className="border-b border-ink/10 px-3 py-1.5 text-[12.5px] leading-snug text-ink-soft">{meta.label}</td>
+                <td className="border-b border-ink/10 px-3 py-1.5 text-[12.5px] font-semibold text-ink">
                   {fmtHead(h.key, preds[boosted.name]?.[h.key])}
                 </td>
-                <td className="border-b border-ink/10 px-3 py-1.5 font-mono text-[11.5px] font-semibold text-ink">
+                <td className="border-b border-ink/10 px-3 py-1.5 text-[12.5px] font-semibold text-ink">
                   {fmtHead(h.key, preds[mlp.name]?.[h.key])}
                 </td>
-                <td className="border-b border-ink/10 px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.06em] text-ink-mute">
+                <td className="border-b border-ink/10 px-3 py-1.5 text-[11px] text-ink-mute">
                   {Number(boosted.metrics?.[h.key]?.r2 ?? 0).toFixed(2)} vs {Number(mlp.metrics?.[h.key]?.r2 ?? 0).toFixed(2)}
                 </td>
               </tr>
@@ -965,7 +965,7 @@ function SweepChart({ input, curve, targetKey, current, focused }) {
           strokeWidth="1"
           strokeDasharray="2 2"
         />
-        <circle cx={sx(cx)} cy={sy(cv)} r="3.2" fill="#cf432b" stroke="#fbf9f3" strokeWidth="1.2" />
+        <circle cx={sx(cx)} cy={sy(cv)} r="3.2" fill="#e5534b" stroke="#fbf9f3" strokeWidth="1.2" />
       </>
     );
   }
@@ -978,8 +978,8 @@ function SweepChart({ input, curve, targetKey, current, focused }) {
       }`}
     >
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[11px] font-semibold leading-tight text-ink">{input.label}</span>
-        <span className="shrink-0 font-mono text-[9.5px] text-ink-soft">
+        <span className="text-[12px] font-semibold leading-tight text-ink">{input.label}</span>
+        <span className="shrink-0 text-[11.5px] text-ink-soft">
           {fmtLever(input.key, current)}
         </span>
       </div>
@@ -992,11 +992,11 @@ function SweepChart({ input, curve, targetKey, current, focused }) {
           <div className="h-[40px] border border-dashed border-ink/15" aria-hidden="true" />
         )}
       </div>
-      <div className="mt-1 flex justify-between font-mono text-[7.5px] leading-none text-ink-mute">
+      <div className="mt-1 flex justify-between text-[11px] leading-none text-ink-mute">
         <span>{fmtLever(input.key, input.min)}</span>
         <span>{fmtLever(input.key, input.max)}</span>
       </div>
-      <p className="mt-1.5 text-[12px] leading-relaxed text-ink-soft">
+      <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
         {isFlat ? "flat across the range here" : `full-range swing ${signedStr(delta, 1)} ${unit}`}
       </p>
     </div>
@@ -1006,7 +1006,7 @@ function SweepChart({ input, curve, targetKey, current, focused }) {
 /* ---------- panel ---------- */
 
 const chipClass = (on) =>
-  `shrink-0 border px-2 py-1.5 font-mono text-[9px] font-medium uppercase tracking-[0.12em] transition ${
+  `shrink-0 border px-2 py-1.5 text-[11px] font-medium transition ${
     on ? "border-ink bg-ink text-paper" : "border-ink/25 text-ink-soft hover:border-ink hover:text-ink"
   }`;
 
@@ -1015,7 +1015,7 @@ function PanelShell({ title, children, controls }) {
     <section className="sheet px-4 py-5 sm:px-7 sm:py-6" aria-labelledby="model-view-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="kicker text-signal">Inside the surrogate · live view of the fitted emulator</p>
+          <p className="kicker">Inside the surrogate · live view of the fitted emulator</p>
           <h3
             id="model-view-title"
             className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink"
@@ -1159,12 +1159,12 @@ export default function SurrogatePanel({ active, paramKey }) {
   if (structureError) {
     return (
       <PanelShell title="The model, node by node" controls={switchRow}>
-        <div className="mt-3 border-l-2 border-signal bg-signal-soft/60 px-3 py-2 text-[11.5px] leading-snug text-signal-dark">
+        <div className="mt-3 border-l-2 border-signal bg-signal-soft/60 px-3 py-2 text-[12.5px] leading-snug text-signal-dark">
           <p>Could not read the fitted model: {structureError}</p>
           <button
             type="button"
             onClick={() => setStructureSeq((s) => s + 1)}
-            className="mt-2 border border-ink bg-ink px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
+            className="mt-2 border border-ink bg-ink px-2.5 py-1 text-[11px] font-semibold text-paper transition hover:border-signal hover:bg-signal"
           >
             Retry
           </button>
@@ -1176,7 +1176,7 @@ export default function SurrogatePanel({ active, paramKey }) {
   if (!structure) {
     return (
       <PanelShell title="The model, node by node" controls={switchRow}>
-        <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
+        <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
           Reading the fitted model from the backend…
         </p>
         <div className="mt-3 h-[2px] w-full overflow-hidden bg-ink/10" aria-hidden="true">
@@ -1207,7 +1207,7 @@ export default function SurrogatePanel({ active, paramKey }) {
       controls={switchRow}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <p className="mt-2.5 max-w-[86ch] text-[12.5px] leading-relaxed text-ink-soft">
+        <p className="mt-2.5 max-w-[86ch] text-[13px] leading-relaxed text-ink-soft">
           {isMlp ? (
             <>
               Drawn from the trained model file the backend loaded. This is the
@@ -1255,12 +1255,12 @@ export default function SurrogatePanel({ active, paramKey }) {
           )}
         </p>
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <span className="border border-ink/25 px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-ink-soft">
+          <span className="border border-ink/25 px-2 py-1 text-[11px] font-semibold text-ink-soft">
             {isMlp
               ? `${Number(structure.n_weights || totals.weights || 0).toLocaleString("en-GB")} weights · ${mlpHidden} hidden`
               : `${Number(totals.trees || 0).toLocaleString("en-GB")} trees · ${heads.length} heads shown`}
           </span>
-          <span className="flex items-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.12em] text-ink-mute">
+          <span className="flex items-center gap-1.5 text-[11px] text-ink-mute">
             <span
               className={`inline-block h-1.5 w-1.5 rounded-full ${loading ? "animate-pulse bg-ochre" : "bg-moss"}`}
               aria-hidden="true"
@@ -1271,7 +1271,7 @@ export default function SurrogatePanel({ active, paramKey }) {
       </div>
 
       {focusInput && !isMlp && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-l-2 border-glacier bg-glacier-soft/40 px-3 py-2 text-[11.5px] leading-snug text-ink-soft">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-l-2 border-glacier bg-glacier-soft/40 px-3 py-2 text-[12.5px] leading-snug text-ink-soft">
           <span>
             Tracing <strong className="font-semibold text-ink">{focusInput.label}</strong> (
             {fmtLever(focusInput.key, params[focusInput.key])}): line thickness is the share of each head&apos;s
@@ -1280,7 +1280,7 @@ export default function SurrogatePanel({ active, paramKey }) {
           <button
             type="button"
             onClick={() => setFocusKey(null)}
-            className="ml-auto shrink-0 border border-ink/30 px-2 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
+            className="ml-auto shrink-0 border border-ink/30 px-2 py-0.5 text-[11px] font-semibold text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
           >
             Show all levers
           </button>
@@ -1288,12 +1288,12 @@ export default function SurrogatePanel({ active, paramKey }) {
       )}
 
       {traceError && !trace && (
-        <div className="mt-4 border-l-2 border-signal bg-signal-soft/60 px-3 py-2 text-[11.5px] leading-snug text-signal-dark">
+        <div className="mt-4 border-l-2 border-signal bg-signal-soft/60 px-3 py-2 text-[12.5px] leading-snug text-signal-dark">
           <p>Could not read the model&apos;s live state: {traceError}</p>
           <button
             type="button"
             onClick={() => setTraceSeq((s) => s + 1)}
-            className="mt-2 border border-ink bg-ink px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
+            className="mt-2 border border-ink bg-ink px-2.5 py-1 text-[11px] font-semibold text-paper transition hover:border-signal hover:bg-signal"
           >
             Retry
           </button>
@@ -1302,7 +1302,7 @@ export default function SurrogatePanel({ active, paramKey }) {
 
       {!trace && !traceError && (
         <div className="mt-4">
-          <p className="text-[12.5px] leading-relaxed text-ink-soft">
+          <p className="text-[13px] leading-relaxed text-ink-soft">
             Evaluating the fitted model at the current levers…
           </p>
           <div className="mt-3 h-[2px] w-full overflow-hidden bg-ink/10" aria-hidden="true">
@@ -1314,12 +1314,12 @@ export default function SurrogatePanel({ active, paramKey }) {
       {trace && (
         <>
           {traceError && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 border-l-2 border-signal bg-signal-soft/60 px-3 py-2 text-[11.5px] leading-snug text-signal-dark">
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-l-2 border-signal bg-signal-soft/60 px-3 py-2 text-[12.5px] leading-snug text-signal-dark">
               <span>Could not refresh the live state ({traceError}); showing the last reading.</span>
               <button
                 type="button"
                 onClick={() => setTraceSeq((s) => s + 1)}
-                className="border border-ink bg-ink px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
+                className="border border-ink bg-ink px-2.5 py-1 text-[11px] font-semibold text-paper transition hover:border-signal hover:bg-signal"
               >
                 Retry
               </button>
@@ -1342,7 +1342,7 @@ export default function SurrogatePanel({ active, paramKey }) {
                     onSelectOutput={setSelOutput}
                   />
                 </div>
-                <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-1.5 border-t border-ink/12 pt-2.5 font-mono text-[8px] uppercase tracking-[0.08em] text-ink-mute">
+                <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-1.5 border-t border-ink-line pt-2.5 text-[11px] text-ink-mute">
                   <span className="flex items-center gap-1.5">
                     <span className="inline-block h-3 w-[2px] bg-glacier" aria-hidden="true" />
                     Positive weight (adds)
@@ -1355,7 +1355,7 @@ export default function SurrogatePanel({ active, paramKey }) {
                     Thickness = |weight × activation| · circle opacity = ReLU activation now
                   </span>
                 </div>
-                <p className="mt-2 max-w-[98ch] text-[10.5px] leading-relaxed text-ink-mute">
+                <p className="mt-2 max-w-[98ch] text-[12px] leading-relaxed text-ink-mute">
                   Inputs are standardised (z) and passed through {arch.activation || "relu"} hidden layers
                   of {mlpHidden} neurons to {arch.n_outputs ?? 8} linear outputs; the hidden eighth output
                   predicts a count that is zero in every training run and is not drawn. Every weight is the
@@ -1395,7 +1395,7 @@ export default function SurrogatePanel({ active, paramKey }) {
                   />
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-1.5 border-t border-ink/12 pt-2.5 font-mono text-[8px] uppercase tracking-[0.08em] text-ink-mute">
+                <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-1.5 border-t border-ink-line pt-2.5 text-[11px] text-ink-mute">
                   <span className="flex items-center gap-1.5">
                     <span className="inline-block h-3 w-[2px] bg-ink" aria-hidden="true" />
                     Leaf above the line (adds)
@@ -1406,7 +1406,7 @@ export default function SurrogatePanel({ active, paramKey }) {
                   </span>
                   <span className="normal-case tracking-[0.02em]">1 tick = 1 boosted tree, leaf value at this setting</span>
                 </div>
-                <p className="mt-2 max-w-[98ch] text-[10.5px] leading-relaxed text-ink-mute">
+                <p className="mt-2 max-w-[98ch] text-[12px] leading-relaxed text-ink-mute">
                   Each head is scaled to its own largest leaf at this setting. Baseline plus all leaf values is
                   the raw prediction; the number shown is that sum clipped to the range seen in training. The
                   model was fitted on {structure.n_samples} full KangriNAV runs
@@ -1451,7 +1451,7 @@ export default function SurrogatePanel({ active, paramKey }) {
                 })}
               </div>
             </div>
-            <p className="mt-2 max-w-[86ch] text-[11.5px] leading-relaxed text-ink-soft">
+            <p className="mt-2 max-w-[86ch] text-[12.5px] leading-relaxed text-ink-soft">
               <span className="font-semibold text-ink">{selMeta.label}</span>: each curve sweeps one lever
               from its minimum to its maximum with the other four held where you have them now, joining the{" "}
               {nPoints} points the surrogate returns. The red dot is the lever&apos;s current position; the
@@ -1469,7 +1469,7 @@ export default function SurrogatePanel({ active, paramKey }) {
                 />
               ))}
             </div>
-            <p className="mt-2.5 max-w-[98ch] text-[10.5px] leading-relaxed text-ink-mute">
+            <p className="mt-2.5 max-w-[98ch] text-[12px] leading-relaxed text-ink-mute">
               Every point here is the fitted {isMlp ? "neural network" : "boosted-tree model"}&apos;s own
               output for your settings, computed when the panel last refreshed, not a stored or
               hand-drawn line. It shows how this {isMlp ? "fitted candidate" : "surrogate"} behaves around

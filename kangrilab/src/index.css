@@ -7,8 +7,8 @@ body,
 #root {
   min-height: 100%;
   margin: 0;
-  background: #070c18;
-  color: #e8eef7;
+  background: #07111f;
+  color: #f1f6fa;
   color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -19,58 +19,76 @@ body,
 }
 
 @layer components {
+  /* Flat panel: one surface colour, one hairline. No gradients or glows. */
   .sheet {
-    @apply rounded-[12px] border border-white/10 text-ink;
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0) 38%),
-      linear-gradient(160deg, rgba(22, 35, 58, 0.92) 0%, rgba(15, 24, 41, 0.9) 55%, rgba(11, 19, 34, 0.92) 100%);
-    box-shadow: 0 28px 60px -30px rgba(0, 0, 0, 0.92);
+    @apply rounded-lg border border-ink-line bg-paper text-ink;
   }
   .kicker {
-    @apply font-mono text-[9.5px] font-medium uppercase tracking-[0.22em] text-ink-mute;
+    @apply text-[12px] font-medium text-ink-mute;
   }
   .btn {
-    @apply rounded-md border px-3 py-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.13em] transition;
+    @apply inline-flex items-center justify-center rounded-md border px-3 py-1.5 text-[13px] font-semibold transition-colors;
   }
 }
 
-.lab-bg {
-  background:
-    radial-gradient(70% 50% at 15% 0%, rgba(56, 189, 248, 0.16) 0%, rgba(56, 189, 248, 0) 60%),
-    radial-gradient(60% 45% at 95% 10%, rgba(167, 139, 250, 0.14) 0%, rgba(167, 139, 250, 0) 60%),
-    radial-gradient(50% 40% at 50% 100%, rgba(240, 86, 58, 0.1) 0%, rgba(240, 86, 58, 0) 70%),
-    #070c18;
-}
-.lab-grid {
-  background-image:
-    linear-gradient(rgba(125, 211, 252, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(125, 211, 252, 0.05) 1px, transparent 1px);
-  background-size: 44px 44px;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0) 70%);
-  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0) 70%);
-}
-.hero-num {
-  background: linear-gradient(180deg, #ffffff 0%, #cfe6ff 55%, #7dd3fc 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 6px 26px rgba(56, 189, 248, 0.28));
+/* Large readings: plain snow-white, tabular figures. Red is for critical only. */
+.hero-num,
+.hero-num-signal {
+  font-variant-numeric: tabular-nums;
+  color: #f1f6fa;
 }
 .hero-num-signal {
-  background: linear-gradient(180deg, #ffd9cf 0%, #ff8b72 55%, #f0563a 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 6px 26px rgba(240, 86, 58, 0.35));
+  color: #ee7d76;
 }
-.brand-mark {
-  background: linear-gradient(150deg, #38bdf8 0%, #2563eb 55%, #0e2c44 100%);
-  box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.45), 0 8px 22px -8px rgba(56, 189, 248, 0.8);
+.font-display,
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }
-.violet-mark {
-  background: linear-gradient(150deg, #c4b5fd 0%, #7c3aed 55%, #2e1065 100%);
-  box-shadow: 0 0 0 1px rgba(196, 181, 253, 0.45), 0 8px 22px -8px rgba(124, 58, 237, 0.8);
+
+/* Real contour lines of the Gulmarg basin (backend/build_contours.py). */
+.contours {
+  background-color: #07111f;
+  background-image: linear-gradient(180deg, rgba(7, 17, 31, 0) 0, #07111f 620px), url("/contours.svg");
+  background-size: 100% 100%, max(1300px, 100%) auto;
+  background-position: top center;
+  background-repeat: no-repeat;
 }
+:where(button, a, input, summary, [tabindex]):focus-visible {
+  outline: 2px solid #56c4dc;
+  outline-offset: 2px;
+}
+
+/* ---------- KANGRI command bar, shared by every app ---------- */
+@layer components {
+.bar {
+  @apply relative z-[1200] flex h-14 shrink-0 items-stretch gap-6 border-b border-ink-line bg-[#0a1626] px-4;
+}
+.bar-tab {
+  @apply relative flex items-center whitespace-nowrap px-3 text-[13.5px] font-medium text-ink-soft transition-colors hover:text-white;
+}
+.bar-tab[aria-current="page"],
+.bar-tab[aria-selected="true"] {
+  @apply text-white;
+}
+.bar-tab[aria-current="page"]::after,
+.bar-tab[aria-selected="true"]::after {
+  content: "";
+  @apply absolute inset-x-3 bottom-0 h-[3px] rounded-t-sm bg-glacier;
+}
+.menu {
+  @apply absolute right-0 top-full z-[1400] mt-2 w-72 rounded-lg border border-ink-line bg-[#0e1c2e] p-2 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.8)];
+}
+.menu-item {
+  @apply flex min-h-[40px] w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-[13.5px] font-medium text-ink-soft transition-colors hover:bg-white/[0.07] hover:text-white;
+}
+.btn-primary {
+  @apply inline-flex min-h-[36px] items-center justify-center gap-2 rounded-md bg-glacier px-3.5 text-[13px] font-semibold text-[#07111f] transition-colors hover:bg-white;
+}
+.btn-quiet {
+  @apply inline-flex min-h-[36px] items-center justify-center gap-2 rounded-md border border-ink-line px-3 text-[13px] font-medium text-ink-soft transition-colors hover:border-ink-mute hover:text-white;
+}
+}
+    
 
 /* Range slider, matching the KangriNAV dark controls. */
 input[type="range"].lever {
@@ -84,7 +102,7 @@ input[type="range"].lever {
 input[type="range"].lever::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #38bdf8 var(--pct, 50%), rgba(255, 255, 255, 0.14) var(--pct, 50%));
+  background: linear-gradient(90deg, #56c4dc var(--pct, 50%), rgba(255, 255, 255, 0.14) var(--pct, 50%));
 }
 input[type="range"].lever::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -94,8 +112,8 @@ input[type="range"].lever::-webkit-slider-thumb {
   height: 16px;
   border-radius: 999px;
   background: #f2f7ff;
-  border: 2px solid #38bdf8;
-  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.18), 0 4px 12px rgba(0, 0, 0, 0.6);
+  border: 2px solid #56c4dc;
+  box-shadow: 0 0 0 4px rgba(86, 196, 220, 0.18), 0 4px 12px rgba(0, 0, 0, 0.6);
 }
 input[type="range"].lever::-moz-range-track {
   height: 4px;
@@ -105,20 +123,20 @@ input[type="range"].lever::-moz-range-track {
 input[type="range"].lever::-moz-range-progress {
   height: 4px;
   border-radius: 999px;
-  background: #38bdf8;
+  background: #56c4dc;
 }
 input[type="range"].lever::-moz-range-thumb {
   width: 14px;
   height: 14px;
   border-radius: 999px;
   background: #f2f7ff;
-  border: 2px solid #38bdf8;
+  border: 2px solid #56c4dc;
 }
 
 /* ---------- Leaflet maps (ValleyMaps), dark-lab theming ---------- */
 .leaflet-container {
-  background: #070c18;
-  font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  background: #07111f;
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
   outline: none;
 }
 /* Satellite base map: Esri World Imagery, graded darker and cooler so the
@@ -129,12 +147,12 @@ input[type="range"].lever::-moz-range-thumb {
   filter: saturate(0.72) brightness(0.66) contrast(1.08);
 }
 .leaflet-container .leaflet-tile {
-  background: #070c18;
+  background: #07111f;
 }
 .leaflet-tooltip.lab-tip {
   background: rgba(10, 18, 32, 0.96);
-  color: #e8eef7;
-  border: 1px solid rgba(125, 211, 252, 0.35);
+  color: #f1f6fa;
+  border: 1px solid rgba(155, 220, 234, 0.35);
   border-radius: 6px;
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
   font-size: 9.5px;
@@ -156,7 +174,7 @@ input[type="range"].lever::-moz-range-thumb {
 .load-bar {
   width: 40%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, #38bdf8, transparent);
+  background: linear-gradient(90deg, transparent, #56c4dc, transparent);
   animation: load-slide 1.2s ease-in-out infinite;
 }
 @keyframes load-slide {

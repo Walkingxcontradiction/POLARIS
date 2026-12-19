@@ -70,7 +70,7 @@ const TARGET_LABELS = {
 const HN = ({ children, className = "" }) => (
   <th
     scope="col"
-    className={`whitespace-nowrap py-1.5 pr-4 text-left font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-ink-mute ${className}`}
+    className={`whitespace-nowrap py-1.5 pr-4 text-left text-[11px] font-medium text-ink-mute ${className}`}
   >
     {children}
   </th>
@@ -88,7 +88,7 @@ const HOUR_COLS = [
 
 function Frame({ children }) {
   return (
-    <div className="thin-scroll h-full overflow-y-auto bg-[#070c18]">
+    <div className="thin-scroll contours h-full overflow-y-auto">
       <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-3 px-3 py-4 sm:gap-4 sm:px-5 sm:py-6">
         {children}
       </div>
@@ -108,7 +108,7 @@ function Section({ kicker, title, note, children, right }) {
         </div>
         {right}
       </div>
-      {note && <p className="mt-2 max-w-[80ch] text-[12px] leading-relaxed text-ink-soft">{note}</p>}
+      {note && <p className="mt-2 max-w-[80ch] text-[13px] leading-relaxed text-ink-soft">{note}</p>}
       <div className="mt-4 border-t border-ink/15 pt-4">{children}</div>
     </section>
   );
@@ -120,7 +120,7 @@ function RawLink({ path }) {
       href={`${API_URL}${path}`}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-baseline gap-1 border border-ink/25 px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
+      className="inline-flex items-baseline gap-1 border border-ink/25 px-2 py-1 text-[11px] font-semibold text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
     >
       {path} <span aria-hidden="true">↗</span>
     </a>
@@ -134,7 +134,7 @@ function CsvButton({ onClick, label = "Download CSV", title }) {
       type="button"
       onClick={onClick}
       title={title || label}
-      className="inline-flex items-baseline gap-1 border border-ink/25 px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
+      className="inline-flex items-baseline gap-1 border border-ink/25 px-2 py-1 text-[11px] font-semibold text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
     >
       {label} <span aria-hidden="true">↓</span>
     </button>
@@ -227,12 +227,12 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
     return (
       <Frame>
         <section className="sheet p-5">
-          <p className="kicker text-signal">Data unavailable</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">{metaError}</p>
+          <p className="kicker">Data unavailable</p>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-ink-soft">{metaError}</p>
           <button
             type="button"
             onClick={onRetryMeta}
-            className="mt-3 border border-ink bg-ink px-3 py-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
+            className="mt-3 border border-ink bg-ink px-3 py-1.5 text-[11.5px] font-semibold text-paper transition hover:border-signal hover:bg-signal"
           >
             Retry
           </button>
@@ -244,8 +244,8 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
     return (
       <Frame>
         <section className="sheet p-5">
-          <p className="kicker">05 · Data</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">Loading the dataset metadata…</p>
+          <p className="kicker">Data</p>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-ink-soft">Loading the dataset metadata…</p>
           <div className="mt-3 h-[2px] w-full overflow-hidden bg-ink/10" aria-hidden="true">
             <div className="load-bar" />
           </div>
@@ -301,12 +301,11 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
   return (
     <Frame>
       {/* ---------------- header ---------------- */}
-      <section className="sheet px-4 py-5 sm:px-7 sm:py-6">
+      <section className="pb-3 pt-4 sm:pt-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="kicker text-signal">05 · Data</p>
-            <h2 className="mt-2 font-display text-[32px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[42px]">
-              Every dataset, laid out
+            <h2 className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-white sm:text-[34px]">
+              Infrastructure and data
             </h2>
           </div>
           <div className="mt-1 flex flex-wrap gap-1.5">
@@ -319,7 +318,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
             <RawLink path="/docs" />
           </div>
         </div>
-        <p className="mt-3 max-w-[76ch] text-[13px] leading-relaxed text-ink-soft">
+        <p className="mt-3 max-w-[76ch] text-[13.5px] leading-relaxed text-ink-soft">
           The tables below are the backend&apos;s own numbers, exactly as the dashboard receives
           them. The weather is fetched live from Open-Meteo when reachable (the bundled cached
           snapshot is the labelled fallback); it is a forecast, not an observation, and snow depth is
@@ -327,7 +326,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
           OSM, and every travel time is a simulation. No live road-closure or traffic feed is
           connected.
         </p>
-        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 border-t border-ink/15 pt-3 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ink-mute">
+        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 border-t border-ink/15 pt-3 text-[11.5px] text-ink-mute">
           <span>
             Forecast source{" "}
             <span className="text-ink-soft" data-forecast-source={f?.source || "snapshot"}>
@@ -349,328 +348,6 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
         </div>
       </section>
 
-      {/* ---------------- forecast hourly ---------------- */}
-      <Section
-        kicker={f && fcLive ? "Live forecast · hourly series" : "Forecast · hourly series (cached fallback)"}
-        title="Open-Meteo at Gulmarg town, hour by hour"
-        note={
-          f
-            ? `${f.provider || "Open-Meteo"} · ${hourly.length} hourly points (${String(f.period || "").replace(" to ", " → ")}) · ${fcLive ? `fetched live ${stampLabel(f.retrieved_at_utc)}` : `cached snapshot retrieved ${stampLabel(f.retrieved_at_utc)}; live fetch unavailable${f.live_error ? ` (${f.live_error})` : ""}`}: a forecast (model output), not an observation; snow depth is modelled, not measured.`
-            : forecastError || "The forecast is not loaded yet."
-        }
-        right={
-          <div className="flex flex-wrap items-center gap-2">
-            {!f && onRetryForecast && (
-              <button
-                type="button"
-                onClick={onRetryForecast}
-                className="border border-ink bg-ink px-2.5 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
-              >
-                Retry forecast
-              </button>
-            )}
-            {f && hourly.length > 0 && (
-              <CsvButton
-                onClick={downloadHourlyCsv}
-                label="Hourly CSV"
-                title={`Download all ${hourly.length} hourly rows as CSV`}
-              />
-            )}
-            <RawLink path="/v1/forecast" />
-          </div>
-        }
-      >
-        {f ? (
-          <>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                ["Forecast hour (now_index)", `${nowIdx ?? "—"} · ${f.now ? dateTimeLabel(f.now) : "—"}`],
-                ["Snowline", f.snowline_m != null ? `${num(f.snowline_m, 0)} m` : "—"],
-                ["Snow possible", f.snow_possible ? "Yes: snow above the snowline" : "No: snowline above the terrain"],
-                ["Current lying snow (depth)", cm(Number(f.current?.snow_depth_m) * 100)],
-              ].map(([k, v]) => (
-                <div key={k} className="border-l-2 border-ink/20 pl-3">
-                  <p className="font-mono text-[8.5px] uppercase tracking-[0.13em] text-ink-mute">{k}</p>
-                  <p className="mt-1 text-[12.5px] font-semibold leading-snug text-ink">{v}</p>
-                </div>
-              ))}
-            </div>
-            <Scroll min={860}>
-              <table className="mt-4 w-full border-collapse text-left" data-table="forecast-hourly">
-                <thead>
-                  <tr className="border-b border-ink/20">
-                    <HN>Time (UTC)</HN>
-                    {HOUR_COLS.map((c) => (
-                      <HN key={c.key} className="text-right">
-                        {c.label}
-                      </HN>
-                    ))}
-                    <HN>Weather (WMO)</HN>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shownHours.map((r, i) => {
-                    const isNow = i === nowIdx;
-                    return (
-                      <tr
-                        key={r.time || i}
-                        className={`border-b border-ink/10 last:border-b-0 ${isNow ? "bg-signal-soft/60" : ""}`}
-                      >
-                        <th scope="row" className="whitespace-nowrap py-1.5 pr-4 font-mono text-[10.5px] font-medium text-ink">
-                          {dateTimeLabel(r.time)}
-                          {isNow && (
-                            <span className="ml-2 border border-signal/50 px-1 py-0.5 font-mono text-[7.5px] uppercase tracking-[0.1em] text-signal-dark">
-                              Forecast hour
-                            </span>
-                          )}
-                        </th>
-                        {HOUR_COLS.map((c) => (
-                          <td key={c.key} className="whitespace-nowrap py-1.5 pr-4 text-right font-mono text-[10.5px] text-ink-soft">
-                            {num(r[c.key], c.digits)}
-                          </td>
-                        ))}
-                        <td className="whitespace-nowrap py-1.5 font-mono text-[10px] text-ink-mute">
-                          {r.weather_code ?? "—"} · {wmo(r.weather_code)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </Scroll>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              {hourLimit < hourly.length ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setHourLimit(hourly.length)}
-                    className="border border-ink bg-ink px-2.5 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
-                  >
-                    Show all {hourly.length} hours
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHourLimit((n) => Math.min(hourly.length, n + 24))}
-                    className="border border-ink/30 px-2.5 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
-                  >
-                    +24 more
-                  </button>
-                  <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-ink-mute">
-                    Showing {shownHours.length} of {hourly.length}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setHourLimit(24)}
-                    className="border border-ink/30 px-2.5 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
-                  >
-                    Collapse to 24 hours
-                  </button>
-                  <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-ink-mute">
-                    All {hourly.length} hours shown
-                  </span>
-                </>
-              )}
-            </div>
-            <p className="mt-2 text-[10.5px] leading-relaxed text-ink-mute">
-              Units as issued by Open-Meteo: temperature °C, snowfall cm, precipitation mm, snow depth
-              m, freezing level m, wind km/h, cloud %. Weather text mirrors the backend&apos;s WMO
-              code map (backend/engine.py WMO_CODES).
-            </p>
-          </>
-        ) : (
-          <p className="border-l-2 border-ochre bg-paper-dark/60 px-3 py-2 text-[11.5px] leading-snug text-ink-soft">
-            {forecastError || "The forecast has not loaded."}
-          </p>
-        )}
-      </Section>
-
-      {/* ---------------- forecast daily ---------------- */}
-      <Section
-        kicker={f && fcLive ? "Live forecast · daily summary" : "Forecast · daily summary (cached fallback)"}
-        title="Day by day"
-        note="Snowfall, precipitation, temperature range, peak wind, peak freezing level and weather text for each forecast day."
-        right={<RawLink path="/v1/forecast" />}
-      >
-        {daily.length > 0 ? (
-          <Scroll min={760}>
-            <table className="w-full border-collapse text-left" data-table="forecast-daily">
-              <thead>
-                <tr className="border-b border-ink/20">
-                  <HN>Date</HN>
-                  <HN className="text-right">Snowfall cm</HN>
-                  <HN className="text-right">Precip mm</HN>
-                  <HN className="text-right">Min °C</HN>
-                  <HN className="text-right">Max °C</HN>
-                  <HN className="text-right">Wind max km/h</HN>
-                  <HN className="text-right">Freezing lvl max m</HN>
-                  <HN>Weather</HN>
-                </tr>
-              </thead>
-              <tbody>
-                {daily.map((d) => (
-                  <tr key={d.date} className="border-b border-ink/10 last:border-b-0">
-                    <th scope="row" className="whitespace-nowrap py-2 pr-4 font-mono text-[10.5px] font-medium text-ink">
-                      {dayLabel(d.date)}
-                    </th>
-                    <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(d.snowfall_cm, 2)}</td>
-                    <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(d.precip_mm, 1)}</td>
-                    <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(d.tmin_c, 1)}</td>
-                    <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(d.tmax_c, 1)}</td>
-                    <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(d.wind_max_kph, 1)}</td>
-                    <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(d.freezing_level_max_m, 0)}</td>
-                    <td className="whitespace-nowrap py-2 text-[11px] text-ink-soft">{d.weather || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Scroll>
-        ) : (
-          <p className="text-[11.5px] text-ink-soft">No daily rows loaded.</p>
-        )}
-      </Section>
-
-      {/* ---------------- real situation: places ---------------- */}
-      <Section
-        kicker="Real situation · reference places"
-        title="The current forecast as issued, run through the road model"
-        note={
-          situation?.available === false
-            ? situation.reason || "No forecast is available from the backend (live fetch failed and no snapshot is bundled)."
-            : situation
-              ? `Forecast hour ${stampLabel(situation.forecast?.now)} · lying snow ${cm(situation.lying_snow_cm)} · snowing ${situation.snowing ? "yes" : "no"} · regime ${situation.regime || "—"} · chains off.`
-              : sideError
-                ? `Could not load /situation (${sideError}).`
-                : "Loading /situation…"
-        }
-        right={
-          <div className="flex items-center gap-2">
-            {!situation && (
-              <button
-                type="button"
-                onClick={() => setSideSeq((s) => s + 1)}
-                className="border border-ink/30 px-2.5 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
-              >
-                Retry
-              </button>
-            )}
-            <RawLink path="/v1/situation" />
-          </div>
-        }
-      >
-        {sitPlaces.length > 0 ? (
-          <Scroll min={900}>
-            <table className="w-full border-collapse text-left" data-table="situation-places">
-              <thead>
-                <tr className="border-b border-ink/20">
-                  <HN>Place</HN>
-                  <HN className="text-right">Lat, lng</HN>
-                  <HN className="text-right">Clear min</HN>
-                  <HN className="text-right">Snow min</HN>
-                  <HN className="text-right">Delay min</HN>
-                  <HN className="text-right">× delay</HN>
-                  <HN className="text-right">Distance km</HN>
-                  <HN>Nearest mapped responder</HN>
-                  <HN>Mode · road status</HN>
-                </tr>
-              </thead>
-              <tbody>
-                {sitPlaces.map((p) => {
-                  if (p.error) {
-                    return (
-                      <tr key={p.id || p.name} className="border-b border-ink/10 last:border-b-0">
-                        <th scope="row" className="py-2 pr-4 text-[11.5px] font-semibold text-ink">{p.name}</th>
-                        <td colSpan={8} className="py-2 text-[11px] text-signal-dark">{p.error}</td>
-                      </tr>
-                    );
-                  }
-                  return (
-                    <tr key={p.id || p.name} className="border-b border-ink/10 last:border-b-0">
-                      <th scope="row" className="py-2 pr-4 text-[11.5px] font-medium text-ink">
-                        {p.name}
-                        <span className="mt-0.5 block font-mono text-[9px] font-normal text-ink-mute">{p.note}</span>
-                      </th>
-                      <td className="whitespace-nowrap py-2 pr-4 text-right font-mono text-[10px] text-ink-soft">
-                        {num(p.lat, 5)}, {num(p.lng, 5)}
-                      </td>
-                      <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(p.baseline_eta_min, 1)}</td>
-                      <td className="py-2 pr-4 text-right font-mono text-[10.5px] font-semibold text-ink">{num(p.snow_eta_min, 1)}</td>
-                      <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(p.delay_min, 1)}</td>
-                      <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(p.delay_multiplier, 2)}</td>
-                      <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(p.route_summary?.distance_km, 2)}</td>
-                      <td className="py-2 pr-4 text-[11px] text-ink">
-                        {p.nearest_hub?.name || "—"}
-                        {p.nearest_hub?.type ? <span className="block font-mono text-[9px] text-ink-mute">{p.nearest_hub.type} · OSM record (community data)</span> : null}
-                      </td>
-                      <td className="max-w-[300px] py-2 text-[10.5px] leading-snug text-ink-soft">
-                        <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-ink-mute">{p.off_road_rescue ? "off-road foot approach" : p.eta_mode || "—"}</span>
-                        <span className="mt-0.5 block">{p.citizen_impact?.road_status_text || "—"}</span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </Scroll>
-        ) : (
-          <p className="text-[11.5px] text-ink-soft">{sideError ? `Could not load /situation (${sideError}).` : "Loading /situation…"}</p>
-        )}
-        <p className="mt-2 text-[10.5px] leading-relaxed text-ink-mute">
-          Times are free-flow simulation estimates at the current forecast&apos;s lying snow, not live
-          dispatch times. Each place&apos;s full route (route_coords, route_legs) is in /situation.
-        </p>
-      </Section>
-
-      {/* ---------------- road classes ---------------- */}
-      <Section
-        kicker="Real situation · road classes"
-        title="Which road classes are shut at the forecast's lying snow"
-        note="KangriNAV planning thresholds applied to the forecast's own snow depth, not published road-authority criteria, not a live closure report, and no live traffic feed is connected. Official advisories: trafficpolice.jk.gov.in/advisory.html."
-        right={<RawLink path="/v1/situation" />}
-      >
-        {roadClasses.length > 0 ? (
-          <Scroll min={560}>
-            <table className="w-full border-collapse text-left" data-table="road-classes">
-              <thead>
-                <tr className="border-b border-ink/20">
-                  <HN>Road class</HN>
-                  <HN className="text-right">Shuts at ≥ cm</HN>
-                  <HN>At {cm(situation?.lying_snow_cm)}</HN>
-                  <HN className="text-right">Speed factor</HN>
-                </tr>
-              </thead>
-              <tbody>
-                {roadClasses.map((c) => (
-                  <tr key={c.class} className="border-b border-ink/10 last:border-b-0">
-                    <th scope="row" className="py-2 pr-4 text-[11.5px] font-medium text-ink">
-                      {c.label}
-                      <span className="ml-2 font-mono text-[9px] font-normal text-ink-mute">{c.class}</span>
-                    </th>
-                    <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(c.closes_at_cm, 0)}</td>
-                    <td className="py-2 pr-4">
-                      {c.closed ? (
-                        <span className="border border-signal/60 bg-signal-soft/60 px-1.5 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-[0.1em] text-signal-dark">
-                          Shut to vehicles
-                        </span>
-                      ) : (
-                        <span className="border border-moss/50 px-1.5 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-[0.1em] text-moss">
-                          Open · slowed
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">×{num(c.factor, 2)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Scroll>
-        ) : (
-          <p className="text-[11.5px] text-ink-soft">{sideError ? `Could not load /situation (${sideError}).` : "Loading /situation…"}</p>
-        )}
-      </Section>
-
       {/* ---------------- graph & terrain ---------------- */}
       <Section
         kicker="Map data · road graph & terrain"
@@ -685,7 +362,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
       >
         <div className="grid gap-6 md:grid-cols-2">
           <div>
-            <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Road graph (OpenStreetMap)</p>
+            <p className="text-[11px] font-semibold text-ink">Road graph (OpenStreetMap)</p>
             <table className="mt-2 w-full border-collapse text-left" data-table="graph">
               <tbody>
                 {[
@@ -699,18 +376,18 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
                   ["Off-road limit from nearest road", `${num(graph.drivable_snap_limit_m, 0)} m`, 0],
                 ].map(([k, v]) => (
                   <tr key={k} className="border-b border-ink/10 last:border-b-0">
-                    <th scope="row" className="py-1.5 pr-4 text-[11.5px] font-normal text-ink-soft">{k}</th>
-                    <td className="py-1.5 text-right font-mono text-[11px] text-ink">{v}</td>
+                    <th scope="row" className="py-1.5 pr-4 text-[12.5px] font-normal text-ink-soft">{k}</th>
+                    <td className="py-1.5 text-right font-mono text-[12px] text-ink">{v}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {(Array.isArray(graph.warnings) && graph.warnings.length > 0) && (
               <div className="mt-3">
-                <p className="font-mono text-[8.5px] uppercase tracking-[0.13em] text-ink-mute">Builder warnings</p>
+                <p className="text-[11px] text-ink-mute">Builder warnings</p>
                 <ul className="mt-1 space-y-1">
                   {graph.warnings.map((w, i) => (
-                    <li key={i} className="flex gap-2 text-[10.5px] leading-snug text-ink-soft">
+                    <li key={i} className="flex gap-2 text-[12px] leading-snug text-ink-soft">
                       <span className="mt-[5px] h-[5px] w-[5px] shrink-0 bg-ochre" aria-hidden="true" />
                       <span>{w}</span>
                     </li>
@@ -720,7 +397,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
             )}
           </div>
           <div>
-            <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Terrain (Copernicus DEM GLO-30)</p>
+            <p className="text-[11px] font-semibold text-ink">Terrain (Copernicus DEM GLO-30)</p>
             <table className="mt-2 w-full border-collapse text-left" data-table="terrain">
               <tbody>
                 {[
@@ -736,14 +413,14 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
                   ["Slope method", terrain.slope_method || "—"],
                 ].map(([k, v]) => (
                   <tr key={k} className="border-b border-ink/10 last:border-b-0">
-                    <th scope="row" className="w-[42%] py-1.5 pr-4 align-top text-[11.5px] font-normal text-ink-soft">{k}</th>
-                    <td className="break-words py-1.5 text-right font-mono text-[10.5px] text-ink">{v}</td>
+                    <th scope="row" className="w-[42%] py-1.5 pr-4 align-top text-[12.5px] font-normal text-ink-soft">{k}</th>
+                    <td className="break-words py-1.5 text-right font-mono text-[12px] text-ink">{v}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {grid?.available && (
-              <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
+              <p className="mt-2 text-[13px] leading-relaxed text-ink-mute">
                 Snow overlay grid: {grid.rows} × {grid.cols} (downsampled ×{grid.step} from {grid.source_rows} × {grid.source_cols}),
                 min {num(grid.min_m, 0)} m, max {num(grid.max_m, 0)} m.
               </p>
@@ -780,7 +457,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
                     type="button"
                     onClick={() => setHubFilter(t)}
                     aria-pressed={hubFilter === t}
-                    className={`border px-2 py-1 font-mono text-[8.5px] font-medium uppercase tracking-[0.12em] transition ${
+                    className={`border px-2 py-1 text-[11px] font-medium transition ${
                       hubFilter === t ? "border-ink bg-ink text-paper" : "border-ink/25 text-ink-soft hover:border-ink hover:text-ink"
                     }`}
                   >
@@ -794,7 +471,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
                 onChange={(e) => setHubQuery(e.target.value)}
                 placeholder="Search name, type or OSM id…"
                 aria-label="Search hubs by name"
-                className="min-w-[170px] flex-1 border border-ink/25 bg-paper-light/70 px-2 py-1 font-mono text-[10px] text-ink outline-none placeholder:text-ink-mute/80 focus:border-ink"
+                className="min-w-[170px] flex-1 border border-ink/25 bg-paper-light/70 px-2 py-1 font-mono text-[11.5px] text-ink outline-none placeholder:text-ink-mute/80 focus:border-ink"
               />
             </div>
             <Scroll min={760}>
@@ -813,26 +490,26 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
                 <tbody>
                   {shownHubs.map((h) => (
                     <tr key={h.id || h.osm_id} className="border-b border-ink/10 last:border-b-0">
-                      <td className="whitespace-nowrap py-1.5 pr-4 font-mono text-[10px] text-ink-mute">{h.id}</td>
-                      <th scope="row" className="py-1.5 pr-4 text-[11.5px] font-medium text-ink">{h.name}</th>
-                      <td className="whitespace-nowrap py-1.5 pr-4 text-[11px] text-ink-soft">{h.type}</td>
-                      <td className="whitespace-nowrap py-1.5 pr-4 text-right font-mono text-[10px] text-ink-soft">
+                      <td className="whitespace-nowrap py-1.5 pr-4 font-mono text-[11.5px] text-ink-mute">{h.id}</td>
+                      <th scope="row" className="py-1.5 pr-4 text-[12.5px] font-medium text-ink">{h.name}</th>
+                      <td className="whitespace-nowrap py-1.5 pr-4 text-[12px] text-ink-soft">{h.type}</td>
+                      <td className="whitespace-nowrap py-1.5 pr-4 text-right font-mono text-[11.5px] text-ink-soft">
                         {num(h.lat, 5)}, {num(h.lng, 5)}
                       </td>
-                      <td className="whitespace-nowrap py-1.5 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(h.elevation_m, 0)}</td>
-                      <td className="whitespace-nowrap py-1.5 pr-4 font-mono text-[10px] text-ink-soft">{h.osm_id}</td>
-                      <td className="whitespace-nowrap py-1.5 text-[10.5px] text-ink-mute">{h.operational_status}</td>
+                      <td className="whitespace-nowrap py-1.5 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(h.elevation_m, 0)}</td>
+                      <td className="whitespace-nowrap py-1.5 pr-4 font-mono text-[11.5px] text-ink-soft">{h.osm_id}</td>
+                      <td className="whitespace-nowrap py-1.5 text-[12px] text-ink-mute">{h.operational_status}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </Scroll>
-            <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.1em] text-ink-mute">
+            <p className="mt-2 text-[11px] text-ink-mute">
               Showing {shownHubs.length} of {hubs.length} records
             </p>
           </>
         ) : (
-          <p className="text-[11.5px] text-ink-soft">No hub records loaded.</p>
+          <p className="text-[12.5px] text-ink-soft">No hub records loaded.</p>
         )}
       </Section>
 
@@ -863,31 +540,353 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
               <tbody>
                 {responders.map((r) => (
                   <tr key={r.id || r.osm_id} className="border-b border-ink/10 last:border-b-0">
-                    <th scope="row" className="py-2 pr-4 text-[11.5px] font-medium text-ink">
+                    <th scope="row" className="py-2 pr-4 text-[12.5px] font-medium text-ink">
                       {r.osm_url ? (
                         <a href={r.osm_url} target="_blank" rel="noreferrer" className="underline decoration-ink/30 underline-offset-2 hover:decoration-ink">
                           {r.name}
                         </a>
                       ) : r.name}
-                      <span className="mt-0.5 block font-mono text-[9px] font-normal text-ink-mute">{r.osm_id}</span>
+                      <span className="mt-0.5 block font-mono text-[11px] font-normal text-ink-mute">{r.osm_id}</span>
                     </th>
-                    <td className="py-2 pr-4 font-mono text-[10px] uppercase tracking-[0.06em] text-ink-soft">{r.type}</td>
-                    <td className="whitespace-nowrap py-2 pr-4 text-right font-mono text-[10px] text-ink-soft">{num(r.lat, 5)}, {num(r.lng, 5)}</td>
-                    <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(r.distance_from_gulmarg_market_km, 1)} km</td>
-                    <td className="py-2 pr-4 font-mono text-[10px] uppercase tracking-[0.06em] text-ink-soft">{r.within_study_area ? "yes" : "no"}</td>
-                    <td className="py-2 font-mono text-[10px] uppercase tracking-[0.06em] text-ink-mute">no: informational</td>
+                    <td className="py-2 pr-4 text-[11.5px] text-ink-soft">{r.type}</td>
+                    <td className="whitespace-nowrap py-2 pr-4 text-right font-mono text-[11.5px] text-ink-soft">{num(r.lat, 5)}, {num(r.lng, 5)}</td>
+                    <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(r.distance_from_gulmarg_market_km, 1)} km</td>
+                    <td className="py-2 pr-4 text-[11.5px] text-ink-soft">{r.within_study_area ? "yes" : "no"}</td>
+                    <td className="py-2 text-[11.5px] text-ink-mute">no: informational</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </Scroll>
         ) : (
-          <p className="text-[11.5px] text-ink-soft">No mapped responder records loaded.</p>
+          <p className="text-[12.5px] text-ink-soft">No mapped responder records loaded.</p>
         )}
-        <p className="mt-2 text-[10.5px] leading-relaxed text-ink-mute">
+        <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
           OSM records checked live via Overpass{osmVer?.osm_base_timestamp ? ` (OSM data timestamp ${osmVer.osm_base_timestamp})` : ""}.
           Ski Patrol and fire stations are not emergency dispatch: in a real emergency call 112 (India ERSS), ambulance 108, fire 101, police 100.
         </p>
+      </Section>
+
+      {/* ---------------- forecast hourly ---------------- */}
+      <Section
+        kicker={f && fcLive ? "Live forecast · hourly series" : "Forecast · hourly series (cached fallback)"}
+        title="Open-Meteo at Gulmarg town, hour by hour"
+        note={
+          f
+            ? `${f.provider || "Open-Meteo"} · ${hourly.length} hourly points (${String(f.period || "").replace(" to ", " → ")}) · ${fcLive ? `fetched live ${stampLabel(f.retrieved_at_utc)}` : `cached snapshot retrieved ${stampLabel(f.retrieved_at_utc)}; live fetch unavailable${f.live_error ? ` (${f.live_error})` : ""}`}: a forecast (model output), not an observation; snow depth is modelled, not measured.`
+            : forecastError || "The forecast is not loaded yet."
+        }
+        right={
+          <div className="flex flex-wrap items-center gap-2">
+            {!f && onRetryForecast && (
+              <button
+                type="button"
+                onClick={onRetryForecast}
+                className="border border-ink bg-ink px-2.5 py-1 text-[11px] font-semibold text-paper transition hover:border-signal hover:bg-signal"
+              >
+                Retry forecast
+              </button>
+            )}
+            {f && hourly.length > 0 && (
+              <CsvButton
+                onClick={downloadHourlyCsv}
+                label="Hourly CSV"
+                title={`Download all ${hourly.length} hourly rows as CSV`}
+              />
+            )}
+            <RawLink path="/v1/forecast" />
+          </div>
+        }
+      >
+        {f ? (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ["Forecast hour (now_index)", `${nowIdx ?? "—"} · ${f.now ? dateTimeLabel(f.now) : "—"}`],
+                ["Snowline", f.snowline_m != null ? `${num(f.snowline_m, 0)} m` : "—"],
+                ["Snow possible", f.snow_possible ? "Yes: snow above the snowline" : "No: snowline above the terrain"],
+                ["Current lying snow (depth)", cm(Number(f.current?.snow_depth_m) * 100)],
+              ].map(([k, v]) => (
+                <div key={k} className="border-l-2 border-ink/20 pl-3">
+                  <p className="text-[11px] text-ink-mute">{k}</p>
+                  <p className="mt-1 text-[13px] font-semibold leading-snug text-ink">{v}</p>
+                </div>
+              ))}
+            </div>
+            <Scroll min={860}>
+              <table className="mt-4 w-full border-collapse text-left" data-table="forecast-hourly">
+                <thead>
+                  <tr className="border-b border-ink/20">
+                    <HN>Time (UTC)</HN>
+                    {HOUR_COLS.map((c) => (
+                      <HN key={c.key} className="text-right">
+                        {c.label}
+                      </HN>
+                    ))}
+                    <HN>Weather (WMO)</HN>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shownHours.map((r, i) => {
+                    const isNow = i === nowIdx;
+                    return (
+                      <tr
+                        key={r.time || i}
+                        className={`border-b border-ink/10 last:border-b-0 ${isNow ? "bg-signal-soft/60" : ""}`}
+                      >
+                        <th scope="row" className="whitespace-nowrap py-1.5 pr-4 font-mono text-[12px] font-medium text-ink">
+                          {dateTimeLabel(r.time)}
+                          {isNow && (
+                            <span className="ml-2 border border-signal/50 px-1 py-0.5 text-[11px] text-signal-dark">
+                              Forecast hour
+                            </span>
+                          )}
+                        </th>
+                        {HOUR_COLS.map((c) => (
+                          <td key={c.key} className="whitespace-nowrap py-1.5 pr-4 text-right font-mono text-[12px] text-ink-soft">
+                            {num(r[c.key], c.digits)}
+                          </td>
+                        ))}
+                        <td className="whitespace-nowrap py-1.5 font-mono text-[11.5px] text-ink-mute">
+                          {r.weather_code ?? "—"} · {wmo(r.weather_code)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </Scroll>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {hourLimit < hourly.length ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setHourLimit(hourly.length)}
+                    className="border border-ink bg-ink px-2.5 py-1 text-[11px] font-semibold text-paper transition hover:border-signal hover:bg-signal"
+                  >
+                    Show all {hourly.length} hours
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHourLimit((n) => Math.min(hourly.length, n + 24))}
+                    className="border border-ink/30 px-2.5 py-1 text-[11px] font-semibold text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
+                  >
+                    +24 more
+                  </button>
+                  <span className="text-[11px] text-ink-mute">
+                    Showing {shownHours.length} of {hourly.length}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setHourLimit(24)}
+                    className="border border-ink/30 px-2.5 py-1 text-[11px] font-semibold text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
+                  >
+                    Collapse to 24 hours
+                  </button>
+                  <span className="text-[11px] text-ink-mute">
+                    All {hourly.length} hours shown
+                  </span>
+                </>
+              )}
+            </div>
+            <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
+              Units as issued by Open-Meteo: temperature °C, snowfall cm, precipitation mm, snow depth
+              m, freezing level m, wind km/h, cloud %. Weather text mirrors the backend&apos;s WMO
+              code map (backend/engine.py WMO_CODES).
+            </p>
+          </>
+        ) : (
+          <p className="border-l-2 border-ochre bg-paper-dark/60 px-3 py-2 text-[12.5px] leading-snug text-ink-soft">
+            {forecastError || "The forecast has not loaded."}
+          </p>
+        )}
+      </Section>
+
+      {/* ---------------- forecast daily ---------------- */}
+      <Section
+        kicker={f && fcLive ? "Live forecast · daily summary" : "Forecast · daily summary (cached fallback)"}
+        title="Day by day"
+        note="Snowfall, precipitation, temperature range, peak wind, peak freezing level and weather text for each forecast day."
+        right={<RawLink path="/v1/forecast" />}
+      >
+        {daily.length > 0 ? (
+          <Scroll min={760}>
+            <table className="w-full border-collapse text-left" data-table="forecast-daily">
+              <thead>
+                <tr className="border-b border-ink/20">
+                  <HN>Date</HN>
+                  <HN className="text-right">Snowfall cm</HN>
+                  <HN className="text-right">Precip mm</HN>
+                  <HN className="text-right">Min °C</HN>
+                  <HN className="text-right">Max °C</HN>
+                  <HN className="text-right">Wind max km/h</HN>
+                  <HN className="text-right">Freezing lvl max m</HN>
+                  <HN>Weather</HN>
+                </tr>
+              </thead>
+              <tbody>
+                {daily.map((d) => (
+                  <tr key={d.date} className="border-b border-ink/10 last:border-b-0">
+                    <th scope="row" className="whitespace-nowrap py-2 pr-4 font-mono text-[12px] font-medium text-ink">
+                      {dayLabel(d.date)}
+                    </th>
+                    <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(d.snowfall_cm, 2)}</td>
+                    <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(d.precip_mm, 1)}</td>
+                    <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(d.tmin_c, 1)}</td>
+                    <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(d.tmax_c, 1)}</td>
+                    <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(d.wind_max_kph, 1)}</td>
+                    <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(d.freezing_level_max_m, 0)}</td>
+                    <td className="whitespace-nowrap py-2 text-[12px] text-ink-soft">{d.weather || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Scroll>
+        ) : (
+          <p className="text-[12.5px] text-ink-soft">No daily rows loaded.</p>
+        )}
+      </Section>
+
+      {/* ---------------- real situation: places ---------------- */}
+      <Section
+        kicker="reference places"
+        title="The current forecast as issued, run through the road model"
+        note={
+          situation?.available === false
+            ? situation.reason || "No forecast is available from the backend (live fetch failed and no snapshot is bundled)."
+            : situation
+              ? `Forecast hour ${stampLabel(situation.forecast?.now)} · lying snow ${cm(situation.lying_snow_cm)} · snowing ${situation.snowing ? "yes" : "no"} · regime ${situation.regime || "—"} · chains off.`
+              : sideError
+                ? `Could not load /situation (${sideError}).`
+                : "Loading /situation…"
+        }
+        right={
+          <div className="flex items-center gap-2">
+            {!situation && (
+              <button
+                type="button"
+                onClick={() => setSideSeq((s) => s + 1)}
+                className="border border-ink/30 px-2.5 py-1 text-[11px] font-semibold text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
+              >
+                Retry
+              </button>
+            )}
+            <RawLink path="/v1/situation" />
+          </div>
+        }
+      >
+        {sitPlaces.length > 0 ? (
+          <Scroll min={900}>
+            <table className="w-full border-collapse text-left" data-table="situation-places">
+              <thead>
+                <tr className="border-b border-ink/20">
+                  <HN>Place</HN>
+                  <HN className="text-right">Lat, lng</HN>
+                  <HN className="text-right">Clear min</HN>
+                  <HN className="text-right">Snow min</HN>
+                  <HN className="text-right">Delay min</HN>
+                  <HN className="text-right">× delay</HN>
+                  <HN className="text-right">Distance km</HN>
+                  <HN>Nearest mapped responder</HN>
+                  <HN>Mode · road status</HN>
+                </tr>
+              </thead>
+              <tbody>
+                {sitPlaces.map((p) => {
+                  if (p.error) {
+                    return (
+                      <tr key={p.id || p.name} className="border-b border-ink/10 last:border-b-0">
+                        <th scope="row" className="py-2 pr-4 text-[12.5px] font-semibold text-ink">{p.name}</th>
+                        <td colSpan={8} className="py-2 text-[12px] text-signal-dark">{p.error}</td>
+                      </tr>
+                    );
+                  }
+                  return (
+                    <tr key={p.id || p.name} className="border-b border-ink/10 last:border-b-0">
+                      <th scope="row" className="py-2 pr-4 text-[12.5px] font-medium text-ink">
+                        {p.name}
+                        <span className="mt-0.5 block font-mono text-[11px] font-normal text-ink-mute">{p.note}</span>
+                      </th>
+                      <td className="whitespace-nowrap py-2 pr-4 text-right font-mono text-[11.5px] text-ink-soft">
+                        {num(p.lat, 5)}, {num(p.lng, 5)}
+                      </td>
+                      <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(p.baseline_eta_min, 1)}</td>
+                      <td className="py-2 pr-4 text-right font-mono text-[12px] font-semibold text-ink">{num(p.snow_eta_min, 1)}</td>
+                      <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(p.delay_min, 1)}</td>
+                      <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(p.delay_multiplier, 2)}</td>
+                      <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(p.route_summary?.distance_km, 2)}</td>
+                      <td className="py-2 pr-4 text-[12px] text-ink">
+                        {p.nearest_hub?.name || "—"}
+                        {p.nearest_hub?.type ? <span className="block font-mono text-[11px] text-ink-mute">{p.nearest_hub.type} · OSM record (community data)</span> : null}
+                      </td>
+                      <td className="max-w-[300px] py-2 text-[12px] leading-snug text-ink-soft">
+                        <span className="text-[11px] text-ink-mute">{p.off_road_rescue ? "off-road foot approach" : p.eta_mode || "—"}</span>
+                        <span className="mt-0.5 block">{p.citizen_impact?.road_status_text || "—"}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Scroll>
+        ) : (
+          <p className="text-[12.5px] text-ink-soft">{sideError ? `Could not load /situation (${sideError}).` : "Loading /situation…"}</p>
+        )}
+        <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
+          Times are free-flow simulation estimates at the current forecast&apos;s lying snow, not live
+          dispatch times. Each place&apos;s full route (route_coords, route_legs) is in /situation.
+        </p>
+      </Section>
+
+      {/* ---------------- road classes ---------------- */}
+      <Section
+        kicker="road classes"
+        title="Which road classes are shut at the forecast's lying snow"
+        note="KangriNAV planning thresholds applied to the forecast's own snow depth, not published road-authority criteria, not a live closure report, and no live traffic feed is connected. Official advisories: trafficpolice.jk.gov.in/advisory.html."
+        right={<RawLink path="/v1/situation" />}
+      >
+        {roadClasses.length > 0 ? (
+          <Scroll min={560}>
+            <table className="w-full border-collapse text-left" data-table="road-classes">
+              <thead>
+                <tr className="border-b border-ink/20">
+                  <HN>Road class</HN>
+                  <HN className="text-right">Shuts at ≥ cm</HN>
+                  <HN>At {cm(situation?.lying_snow_cm)}</HN>
+                  <HN className="text-right">Speed factor</HN>
+                </tr>
+              </thead>
+              <tbody>
+                {roadClasses.map((c) => (
+                  <tr key={c.class} className="border-b border-ink/10 last:border-b-0">
+                    <th scope="row" className="py-2 pr-4 text-[12.5px] font-medium text-ink">
+                      {c.label}
+                      <span className="ml-2 font-mono text-[11px] font-normal text-ink-mute">{c.class}</span>
+                    </th>
+                    <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(c.closes_at_cm, 0)}</td>
+                    <td className="py-2 pr-4">
+                      {c.closed ? (
+                        <span className="border border-signal/60 bg-signal-soft/60 px-1.5 py-0.5 text-[11px] font-semibold text-signal-dark">
+                          Shut to vehicles
+                        </span>
+                      ) : (
+                        <span className="border border-moss/50 px-1.5 py-0.5 text-[11px] font-semibold text-moss">
+                          Open · slowed
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">×{num(c.factor, 2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Scroll>
+        ) : (
+          <p className="text-[12.5px] text-ink-soft">{sideError ? `Could not load /situation (${sideError}).` : "Loading /situation…"}</p>
+        )}
       </Section>
 
       {/* ---------------- storm lab levers ---------------- */}
@@ -915,21 +914,21 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
               <tbody>
                 {specList.map(([key, s]) => (
                   <tr key={key} className="border-b border-ink/10 last:border-b-0">
-                    <th scope="row" className="py-2 pr-4 text-[11.5px] font-medium text-ink">{s.label}</th>
-                    <td className="whitespace-nowrap py-2 pr-4 font-mono text-[10px] text-ink-soft">{key}</td>
-                    <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink">{num(s.default, 2)}</td>
-                    <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(s.min, 2)}</td>
-                    <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(s.max, 2)}</td>
-                    <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(s.step, 2)}</td>
-                    <td className="whitespace-nowrap py-2 pr-4 text-[10.5px] text-ink-soft">{s.unit}</td>
-                    <td className="max-w-[340px] py-2 text-[10.5px] leading-snug text-ink-mute">{s.help}</td>
+                    <th scope="row" className="py-2 pr-4 text-[12.5px] font-medium text-ink">{s.label}</th>
+                    <td className="whitespace-nowrap py-2 pr-4 font-mono text-[11.5px] text-ink-soft">{key}</td>
+                    <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink">{num(s.default, 2)}</td>
+                    <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(s.min, 2)}</td>
+                    <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(s.max, 2)}</td>
+                    <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(s.step, 2)}</td>
+                    <td className="whitespace-nowrap py-2 pr-4 text-[12px] text-ink-soft">{s.unit}</td>
+                    <td className="max-w-[340px] py-2 text-[12px] leading-snug text-ink-mute">{s.help}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </Scroll>
         ) : (
-          <p className="text-[11.5px] text-ink-soft">No lever specifications loaded.</p>
+          <p className="text-[12.5px] text-ink-soft">No lever specifications loaded.</p>
         )}
       </Section>
 
@@ -952,7 +951,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
               <button
                 type="button"
                 onClick={() => setSideSeq((s) => s + 1)}
-                className="border border-ink/30 px-2.5 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
+                className="border border-ink/30 px-2.5 py-1 text-[11px] font-semibold text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
               >
                 Retry
               </button>
@@ -972,12 +971,12 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
               ].map(([k, v]) => (
                 <div key={k} className="border-l-2 border-ink/20 pl-3">
                   <p className="font-display text-[26px] font-semibold leading-none tracking-[-0.02em] text-ink">{v ?? "—"}</p>
-                  <p className="mt-1 font-mono text-[8.5px] uppercase tracking-[0.13em] text-ink-mute">{k}</p>
+                  <p className="mt-1 text-[11px] text-ink-mute">{k}</p>
                 </div>
               ))}
             </div>
 
-            <p className="mt-5 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Standardised inputs</p>
+            <p className="mt-5 text-[11px] font-semibold text-ink">Standardised inputs</p>
             <Scroll min={620}>
               <table className="mt-2 w-full border-collapse text-left" data-table="surrogate-inputs">
                 <thead>
@@ -994,20 +993,20 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
                 <tbody>
                   {surrogate.inputs.map((inp) => (
                     <tr key={inp.key} className="border-b border-ink/10 last:border-b-0">
-                      <th scope="row" className="py-1.5 pr-4 text-[11.5px] font-medium text-ink">{inp.label}</th>
-                      <td className="whitespace-nowrap py-1.5 pr-4 font-mono text-[10px] text-ink-soft">{inp.key}</td>
-                      <td className="py-1.5 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(inp.scaler_mean, 4)}</td>
-                      <td className="py-1.5 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(inp.scaler_scale, 4)}</td>
-                      <td className="py-1.5 pr-4 text-right font-mono text-[10.5px] text-ink">{num(inp.default, 2)}</td>
-                      <td className="py-1.5 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(inp.min, 2)}</td>
-                      <td className="py-1.5 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(inp.max, 2)}</td>
+                      <th scope="row" className="py-1.5 pr-4 text-[12.5px] font-medium text-ink">{inp.label}</th>
+                      <td className="whitespace-nowrap py-1.5 pr-4 font-mono text-[11.5px] text-ink-soft">{inp.key}</td>
+                      <td className="py-1.5 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(inp.scaler_mean, 4)}</td>
+                      <td className="py-1.5 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(inp.scaler_scale, 4)}</td>
+                      <td className="py-1.5 pr-4 text-right font-mono text-[12px] text-ink">{num(inp.default, 2)}</td>
+                      <td className="py-1.5 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(inp.min, 2)}</td>
+                      <td className="py-1.5 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(inp.max, 2)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </Scroll>
 
-            <p className="mt-5 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink">Target heads</p>
+            <p className="mt-5 text-[11px] font-semibold text-ink">Target heads</p>
             <Scroll min={900}>
               <table className="mt-2 w-full border-collapse text-left" data-table="surrogate-heads">
                 <thead>
@@ -1029,18 +1028,18 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
                     const b = Array.isArray(h.bounds) ? h.bounds : bounds[h.key];
                     return (
                       <tr key={h.key} className="border-b border-ink/10 last:border-b-0">
-                        <th scope="row" className="py-2 pr-4 text-[11.5px] font-medium text-ink">
+                        <th scope="row" className="py-2 pr-4 text-[12.5px] font-medium text-ink">
                           {TARGET_LABELS[h.key] || h.key}
                         </th>
-                        <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{h.n_trees}</td>
-                        <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{Number(h.leaves).toLocaleString("en-GB")}</td>
-                        <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{Number(h.n_splits).toLocaleString("en-GB")}</td>
-                        <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{h.depth ?? "—"}</td>
-                        <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(h.baseline, 3)}</td>
-                        <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink">{num(h.r2, 3)}</td>
-                        <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(h.mae, 3)}</td>
-                        <td className="py-2 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(h.std, 3)}</td>
-                        <td className="whitespace-nowrap py-2 pr-4 text-right font-mono text-[10px] text-ink-soft">
+                        <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{h.n_trees}</td>
+                        <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{Number(h.leaves).toLocaleString("en-GB")}</td>
+                        <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{Number(h.n_splits).toLocaleString("en-GB")}</td>
+                        <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{h.depth ?? "—"}</td>
+                        <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(h.baseline, 3)}</td>
+                        <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink">{num(h.r2, 3)}</td>
+                        <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(h.mae, 3)}</td>
+                        <td className="py-2 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(h.std, 3)}</td>
+                        <td className="whitespace-nowrap py-2 pr-4 text-right font-mono text-[11.5px] text-ink-soft">
                           {Array.isArray(b) ? `${num(b[0], 2)} – ${num(b[1], 2)}` : "—"}
                         </td>
                       </tr>
@@ -1050,7 +1049,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
               </table>
             </Scroll>
             {surrogate.disclaimer && (
-              <p className="mt-3 text-[10.5px] leading-relaxed text-ink-mute">{surrogate.disclaimer}</p>
+              <p className="mt-3 text-[12px] leading-relaxed text-ink-mute">{surrogate.disclaimer}</p>
             )}
           </>
         ) : surroMeta ? (
@@ -1067,17 +1066,17 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
               <tbody>
                 {Object.keys(TARGET_LABELS).map((k) => (
                   <tr key={k} className="border-b border-ink/10 last:border-b-0">
-                    <th scope="row" className="py-1.5 pr-4 text-[11.5px] font-normal text-ink">{TARGET_LABELS[k]}</th>
-                    <td className="py-1.5 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(metrics[k]?.r2, 3)}</td>
-                    <td className="py-1.5 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(metrics[k]?.mae, 3)}</td>
-                    <td className="py-1.5 pr-4 text-right font-mono text-[10.5px] text-ink-soft">{num(metrics[k]?.std, 3)}</td>
+                    <th scope="row" className="py-1.5 pr-4 text-[12.5px] font-normal text-ink">{TARGET_LABELS[k]}</th>
+                    <td className="py-1.5 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(metrics[k]?.r2, 3)}</td>
+                    <td className="py-1.5 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(metrics[k]?.mae, 3)}</td>
+                    <td className="py-1.5 pr-4 text-right font-mono text-[12px] text-ink-soft">{num(metrics[k]?.std, 3)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </Scroll>
         ) : (
-          <p className="text-[11.5px] text-ink-soft">{sideError ? `Could not load /surrogate (${sideError}).` : "Loading /surrogate…"}</p>
+          <p className="text-[12.5px] text-ink-soft">{sideError ? `Could not load /surrogate (${sideError}).` : "Loading /surrogate…"}</p>
         )}
       </Section>
 
@@ -1086,7 +1085,7 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
         <h3 className="mt-1.5 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink">
           Read the same tables as JSON
         </h3>
-        <p className="mt-2 max-w-[76ch] text-[12px] leading-relaxed text-ink-soft">
+        <p className="mt-2 max-w-[76ch] text-[13px] leading-relaxed text-ink-soft">
           Every endpoint below is the backend&apos;s unmodified response. Open them in a new tab, or
           fetch them from the API at <span className="font-mono text-ink">{API_URL}</span>.
         </p>
@@ -1100,10 +1099,10 @@ export default function DataTabView({ meta, metaError, onRetryMeta, forecast, fo
           <RawLink path="/v1/terrain-grid" />
           <RawLink path="/docs" />
         </div>
-        <p className="mt-3 text-[10.5px] leading-relaxed text-ink-mute">
+        <p className="mt-3 text-[12px] leading-relaxed text-ink-mute">
           POST endpoints (<span className="font-mono">/simulate</span>, <span className="font-mono">/outlook</span>,{" "}
           <span className="font-mono">/surrogate/trace</span>) take a JSON body and are documented in{" "}
-          <span className="font-mono">/docs</span>. See the Sources &amp; limits tab for what each
+          <span className="font-mono">/docs</span>. See the Model integrity view for what each
           dataset can and cannot tell you.
         </p>
       </section>

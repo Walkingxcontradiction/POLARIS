@@ -9,7 +9,7 @@ const ROAD_OVERLAY_TILES =
   "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}";
 
 /** One colour per route leg: driven, walked on a shut class, final foot approach. */
-const LEG_COLOR = { vehicle: "#38bdf8", foot: "#e879f9", approach: "#34d399" };
+const LEG_COLOR = { vehicle: "#56c4dc", foot: "#cf7be0", approach: "#6bbf9f" };
 
 function FitRoute({ coords, fitKey }) {
   const map = useMap();
@@ -52,7 +52,7 @@ export default function RouteMap({ coords, legs, origin, hub, fitKey }) {
   const center = start || [origin?.lat ?? 34.0484, origin?.lng ?? 74.3805];
 
   return (
-    <div className="relative h-[228px] w-full overflow-hidden rounded-[10px] border border-white/10 bg-[#070c18]" data-route-map>
+    <div className="relative h-[228px] w-full overflow-hidden rounded-md border border-white/10 bg-[#07111f]" data-route-map>
       <MapContainer
         center={center}
         zoom={14}
@@ -84,7 +84,7 @@ export default function RouteMap({ coords, legs, origin, hub, fitKey }) {
           <CircleMarker
             center={[origin.lat, origin.lng]}
             radius={6}
-            pathOptions={{ color: "#ffffff", weight: 2, fillColor: "#38bdf8", fillOpacity: 1 }}
+            pathOptions={{ color: "#ffffff", weight: 2, fillColor: "#56c4dc", fillOpacity: 1 }}
           >
             <Tooltip direction="top" offset={[0, -6]}>
               You are here
@@ -95,7 +95,7 @@ export default function RouteMap({ coords, legs, origin, hub, fitKey }) {
           <CircleMarker
             center={[hub.lat, hub.lng]}
             radius={7}
-            pathOptions={{ color: "#ffffff", weight: 2, fillColor: "#f0563a", fillOpacity: 1 }}
+            pathOptions={{ color: "#ffffff", weight: 2, fillColor: "#e5534b", fillOpacity: 1 }}
           >
             <Tooltip direction="top" offset={[0, -6]}>
               {hub.name}
@@ -103,7 +103,7 @@ export default function RouteMap({ coords, legs, origin, hub, fitKey }) {
           </CircleMarker>
         )}
       </MapContainer>
-      <span className="pointer-events-none absolute bottom-1.5 right-1.5 z-[500] rounded bg-black/60 px-1.5 py-0.5 font-mono text-[7.5px] uppercase tracking-[0.08em] text-white/75">
+      <span className="pointer-events-none absolute bottom-1.5 right-1.5 z-[500] rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white/75">
         Imagery © Esri · OSM
       </span>
     </div>

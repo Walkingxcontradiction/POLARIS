@@ -4,17 +4,18 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        display: ['"IBM Plex Sans"', "ui-sans-serif", "system-ui", "sans-serif"],
-        sans: ['"IBM Plex Sans"', "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ['"Inter"', "ui-sans-serif", "system-ui", "sans-serif"],
+        sans: ['"Inter"', "ui-sans-serif", "system-ui", "sans-serif"],
         mono: ['"IBM Plex Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
       },
       colors: {
-        ink: { DEFAULT: "#e8eef7", soft: "#bcc9db", mute: "#8b9cb5", line: "#26364f" },
-        signal: { DEFAULT: "#f0563a", dark: "#ff9d8b", soft: "#3a1c18" },
-        glacier: { DEFAULT: "#38bdf8", dark: "#7dd3fc", soft: "#0e2c44" },
-        violet: "#a78bfa",
-        moss: "#34d399",
-        ochre: "#fbbf24",
+        paper: { DEFAULT: "#0e1c2e", light: "#14263b", dark: "#0a1626" },
+        ink: { DEFAULT: "#f1f6fa", soft: "#b7c5d4", mute: "#8a9db3", line: "#223750" },
+        signal: { DEFAULT: "#e5534b", dark: "#f2a49d", soft: "#35191c" },
+        glacier: { DEFAULT: "#56c4dc", dark: "#9bdcea", soft: "#0f3242" },
+        violet: "#8fb4d9",
+        moss: "#6bbf9f",
+        ochre: "#e9ae45",
       },
     },
   },

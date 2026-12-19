@@ -41,10 +41,10 @@ const fmt = (v, d = 1) => (v == null || !Number.isFinite(Number(v)) ? "—" : Nu
 const fmt0 = (v) => (v == null || !Number.isFinite(Number(v)) ? "—" : Math.round(Number(v)).toLocaleString("en-GB"));
 
 const TIME_BINS = [
-  { max: 15, color: "#34d399", label: "15 min or less" },
-  { max: 30, color: "#fde047", label: "15–30 min" },
-  { max: 60, color: "#fb923c", label: "30–60 min" },
-  { max: Infinity, color: "#fb7185", label: "over 1 h" },
+  { max: 15, color: "#6bbf9f", label: "15 min or less" },
+  { max: 30, color: "#ecd98a", label: "15–30 min" },
+  { max: 60, color: "#e28a3c", label: "30–60 min" },
+  { max: Infinity, color: "#ee7d76", label: "over 1 h" },
 ];
 
 function timeBin(min) {
@@ -90,9 +90,9 @@ function HubDots({ hubs }) {
             center={[h.lat, h.lng]}
             radius={hospital ? 4.4 : 2.3}
             pathOptions={{
-              color: "#04121e",
+              color: "#07111f",
               weight: 1,
-              fillColor: "#7dd3fc",
+              fillColor: "#9bdcea",
               fillOpacity: hospital ? 0.98 : 0.72,
             }}
           >
@@ -111,26 +111,26 @@ function HubDots({ hubs }) {
 function MapCard({ id, kicker, accent, title, summary, legend, note, children }) {
   return (
     <article
-      className="flex flex-col overflow-hidden rounded-[10px] border border-white/10 bg-[#0a1220]/70"
+      className="flex flex-col overflow-hidden rounded-md border border-white/10 bg-[#0a1626]/70"
       data-lab-map={id}
     >
       <header className="px-3.5 pb-2.5 pt-3.5">
-        <p className={`font-mono text-[8px] font-semibold uppercase tracking-[0.18em] ${accent}`}>{kicker}</p>
+        <p className={`text-[11px] font-semibold ${accent}`}>{kicker}</p>
         <h3 className="mt-1 font-display text-[17px] font-semibold leading-snug tracking-[-0.01em] text-white">
           {title}
         </h3>
-        <p className="mt-1 text-[11.5px] leading-snug text-ink-soft" data-map-summary>
+        <p className="mt-1 text-[12.5px] leading-snug text-ink-soft" data-map-summary>
           {summary}
         </p>
       </header>
-      <div className="relative h-[320px] w-full overflow-hidden border-y border-white/10 bg-[#070c18]">
+      <div className="relative h-[320px] w-full overflow-hidden border-y border-white/10 bg-[#07111f]">
         {children}
       </div>
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 px-3.5 pt-2.5" data-map-legend>
         {legend.map((l) => (
           <span
             key={l.label}
-            className="inline-flex items-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.07em] text-ink-soft"
+            className="inline-flex items-center gap-1.5 text-[11px] text-ink-soft"
           >
             {l.ring ? (
               <span
@@ -140,8 +140,8 @@ function MapCard({ id, kicker, accent, title, summary, legend, note, children })
               />
             ) : (
               <span
-                className="inline-block h-2.5 w-2.5 rounded-full border"
-                style={{ backgroundColor: l.color, borderColor: "#04121e" }}
+                className="inline-block h-2.5 w-2.5 rounded-md border"
+                style={{ backgroundColor: l.color, borderColor: "#07111f" }}
                 aria-hidden="true"
               />
             )}
@@ -149,7 +149,7 @@ function MapCard({ id, kicker, accent, title, summary, legend, note, children })
           </span>
         ))}
       </div>
-      {note && <p className="px-3.5 pb-3 pt-1.5 text-[10.5px] leading-snug text-ink-mute">{note}</p>}
+      {note && <p className="px-3.5 pb-3 pt-1.5 text-[12px] leading-snug text-ink-mute">{note}</p>}
     </article>
   );
 }
@@ -211,11 +211,11 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
   if (!places) {
     return (
       <section className="sheet px-5 pb-5 pt-5 sm:px-6" data-lab-maps>
-        <p className="kicker text-glacier">Valley maps · the full road-network run, drawn</p>
+        <p className="kicker">Valley maps · the full road-network run, drawn</p>
         <h2 className="mt-1 font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] text-white">
           Four views of what the model predicts
         </h2>
-        <p className="mt-3 rounded-[10px] border border-white/10 bg-white/[0.03] px-4 py-5 text-[12px] leading-relaxed text-ink-soft">
+        <p className="mt-3 rounded-md border border-white/10 bg-white/[0.03] px-4 py-5 text-[13px] leading-relaxed text-ink-soft">
           {loading
             ? "Running the full road network across the mapped valley for the maps…"
             : "The valley maps need the road-network outlook, which has not returned yet."}
@@ -246,11 +246,11 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
   const anyChange = changes.some((c) => c.newlyLost || (c.delta != null && Math.abs(c.delta) >= 0.05));
 
   const changeColor = (c) => {
-    if (c.newlyLost) return "#fb7185";
+    if (c.newlyLost) return "#ee7d76";
     if (c.delta == null) return "#64748b";
-    if (c.delta >= 10) return "#fb923c";
-    if (c.delta >= 2) return "#fde047";
-    return "#34d399";
+    if (c.delta >= 10) return "#e28a3c";
+    if (c.delta >= 2) return "#ecd98a";
+    return "#6bbf9f";
   };
 
   const changeSummary = !haveBase
@@ -259,7 +259,7 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
       ? `Median journey ${fmt(basePred?.median_effective_min)} → ${fmt(pred?.median_effective_min)} min · ${newlyLostCount} settlement${
           newlyLostCount === 1 ? "" : "s"
         } lose vehicle access because of the levers.`
-      : "Levers are at the forecast as issued: move a lever above to see this storm's change here.";
+      : "Levers are at the forecast as issued: change the storm to see this storm's change here.";
 
   const snowSummary =
     snowlineM == null
@@ -272,12 +272,12 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
     <section className="sheet px-5 pb-5 pt-5 sm:px-6" data-lab-maps>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="kicker text-glacier">Valley maps · the full road-network run, drawn</p>
+          <p className="kicker">Valley maps · the full road-network run, drawn</p>
           <h2 className="mt-1 font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] text-white">
             Four views of what the model predicts
           </h2>
         </div>
-        <span className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-white/12 px-2.5 py-1 font-mono text-[8px] font-medium uppercase tracking-[0.12em] text-ink-mute">
+        <span className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-ink-line px-2.5 py-1 text-[11px] font-medium text-ink-mute">
           <span
             className={`inline-block h-1.5 w-1.5 rounded-full ${loading ? "animate-pulse bg-ochre" : "bg-moss"}`}
             aria-hidden="true"
@@ -285,10 +285,10 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
           {loading ? "Redrawing from the road network" : "Redrawn with the levers"}
         </span>
       </div>
-      <p className="mt-2 max-w-[88ch] text-[12px] leading-relaxed text-ink-soft">
+      <p className="mt-2 max-w-[88ch] text-[13px] leading-relaxed text-ink-soft">
         Every dot is one of the {nSett} mapped settlements and every ring a mapped health facility
         (hospitals larger{nFac ? `; ${nFac} facility nodes in the routing graph` : ""}). All four maps read the same full
-        road-network run as the headline above: the bundled forecast baseline moved by the levers, fresh snow at
+        road-network run as the current storm: the bundled forecast baseline moved by the levers, fresh snow at
         the storm&apos;s depth, then Dijkstra over the drivable road graph from every mapped clinic and
         hospital. Drag to pan; hover a dot or ring for its numbers.
       </p>
@@ -297,14 +297,14 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
         {/* ---------------- 1. journey to care ---------------- */}
         <MapCard
           id="care-time"
-          kicker="Map 01 · journey to care"
+          kicker="Journey to care"
           accent="text-glacier-dark"
           title="How long each settlement takes to reach care"
           summary={`Median ${fmt(pred?.median_effective_min)} min · slowest tenth ${fmt(pred?.p90_effective_min)} min across ${nSett} mapped settlements.`}
           legend={[
             ...TIME_BINS.map((b) => ({ color: b.color, label: b.label })),
-            { ring: true, color: "#fb7185", label: "no vehicle access (ring)" },
-            { color: "#7dd3fc", label: "health facility" },
+            { ring: true, color: "#ee7d76", label: "no vehicle access (ring)" },
+            { color: "#9bdcea", label: "health facility" },
           ]}
           note="Effective time = drive where the road class is open, walk at 3 km/h where it is shut, at this storm's snow depth. Free-flow simulation: no traffic, ploughing or driver behaviour."
         >
@@ -314,11 +314,11 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
               const b = timeBin(p.effective_min);
               return (
                 <CircleMarker
-                  key={p.name}
+                  key={`${p.name}-${p.lat}-${p.lon}`}
                   center={[p.lat, p.lon]}
                   radius={p.vehicle_reachable ? 5.2 : 5.2}
                   pathOptions={{
-                    color: p.vehicle_reachable ? "#04121e" : "#fb7185",
+                    color: p.vehicle_reachable ? "#07111f" : "#ee7d76",
                     weight: p.vehicle_reachable ? 1 : 2.2,
                     fillColor: b.color,
                     fillOpacity: 0.95,
@@ -340,8 +340,8 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
         {/* ---------------- 2. vehicle access ---------------- */}
         <MapCard
           id="vehicle-access"
-          kicker="Map 02 · vehicle access"
-          accent="text-[#9ed9ff]"
+          kicker="Vehicle access"
+          accent="text-[#bfe6f0]"
           title="Who a vehicle can still reach"
           summary={
             nLostShown != null
@@ -349,9 +349,9 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
               : `Reading vehicle access across ${nSett} mapped settlements.`
           }
           legend={[
-            { color: "#34d399", label: "vehicle route open" },
-            { color: "#fb7185", label: "vehicle access lost: foot/snow only" },
-            { color: "#7dd3fc", label: "health facility" },
+            { color: "#6bbf9f", label: "vehicle route open" },
+            { color: "#ee7d76", label: "vehicle access lost: foot/snow only" },
+            { color: "#9bdcea", label: "health facility" },
           ]}
           note="Access lost means every route to care has to be walked or made over snow; the settlement is still reached, on foot. Closures follow modelled snow-depth thresholds per road class, not road-authority reports."
         >
@@ -359,13 +359,13 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
             <HubDots hubs={hubs} />
             {places.map((p) => (
               <CircleMarker
-                key={p.name}
+                key={`${p.name}-${p.lat}-${p.lon}`}
                 center={[p.lat, p.lon]}
                 radius={5.6}
                 pathOptions={{
-                  color: "#04121e",
+                  color: "#07111f",
                   weight: 1,
-                  fillColor: p.vehicle_reachable ? "#34d399" : "#fb7185",
+                  fillColor: p.vehicle_reachable ? "#6bbf9f" : "#ee7d76",
                   fillOpacity: 0.95,
                 }}
               >
@@ -384,14 +384,14 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
         {/* ---------------- 3. snow gate ---------------- */}
         <MapCard
           id="snow-gate"
-          kicker="Map 03 · snow gate"
-          accent="text-[#c4b5fd]"
+          kicker="Snow gate"
+          accent="text-[#a9deea]"
           title="Snow is drawn only above the snowline"
           summary={snowSummary}
           legend={[
             { color: "#eef4fa", label: "ground at or above snowline" },
             { color: "#64748b", label: "below the snowline" },
-            { color: "#7dd3fc", label: "health facility" },
+            { color: "#9bdcea", label: "health facility" },
           ]}
           note={`White shading covers the 30 m terrain grid at or above the forecast baseline's snowline; its opacity rises with this storm's fresh snow (${fmt(freshCm)} cm). The levers move the fresh-snow figure, not the forecast snowline itself. Forecast model output, not radar, not a measurement.`}
         >
@@ -409,11 +409,11 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
               const above = snowlineM != null && Number(p.elevation_m) >= snowlineM;
               return (
                 <CircleMarker
-                  key={p.name}
+                  key={`${p.name}-${p.lat}-${p.lon}`}
                   center={[p.lat, p.lon]}
                   radius={4.2}
                   pathOptions={{
-                    color: "#04121e",
+                    color: "#07111f",
                     weight: 1,
                     fillColor: above ? "#ffffff" : "#64748b",
                     fillOpacity: 0.95,
@@ -436,16 +436,16 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
         {/* ---------------- 4. change vs the forecast ---------------- */}
         <MapCard
           id="change"
-          kicker="Map 04 · change vs the forecast as issued"
+          kicker="Change vs the forecast as issued"
           accent="text-signal-dark"
           title="Where this storm makes care slower"
           summary={changeSummary}
           legend={[
-            { color: "#fb7185", label: "newly loses vehicle access" },
-            { color: "#fb923c", label: "+10 min or more" },
-            { color: "#fde047", label: "+2 to 10 min" },
-            { color: "#34d399", label: "under +2 min" },
-            { color: "#7dd3fc", label: "health facility" },
+            { color: "#ee7d76", label: "newly loses vehicle access" },
+            { color: "#e28a3c", label: "+10 min or more" },
+            { color: "#ecd98a", label: "+2 to 10 min" },
+            { color: "#6bbf9f", label: "under +2 min" },
+            { color: "#9bdcea", label: "health facility" },
           ]}
           note="Change is measured against the same full road-network run on the unmodified forecast: a modelled what-if, not a forecast. Grey dots have no baseline to compare."
         >
@@ -453,11 +453,11 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
             <HubDots hubs={hubs} />
             {changes.map((c) => (
               <CircleMarker
-                key={c.p.name}
+                key={`${c.p.name}-${c.p.lat}-${c.p.lon}`}
                 center={[c.p.lat, c.p.lon]}
                 radius={c.newlyLost ? 6.4 : 5.2}
                 pathOptions={{
-                  color: c.newlyLost ? "#fb7185" : "#04121e",
+                  color: c.newlyLost ? "#ee7d76" : "#07111f",
                   weight: c.newlyLost ? 2 : 1,
                   fillColor: changeColor(c),
                   fillOpacity: 0.95,
@@ -485,11 +485,11 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
       </div>
 
       {layers.error && (
-        <p className="mt-3 border-l-2 border-ochre bg-white/[0.03] px-3 py-2 text-[11px] text-ink-soft">
+        <p className="mt-3 border-l-2 border-ochre bg-white/[0.03] px-3 py-2 text-[12px] text-ink-soft">
           Facility rings or the snow gate could not load: {layers.error}
         </p>
       )}
-      <p className="mt-3 text-[12px] leading-relaxed text-ink-mute">
+      <p className="mt-3 text-[13px] leading-relaxed text-ink-mute">
         Imagery © Esri, Maxar, Earthstar Geographics · settlement and facility positions: OpenStreetMap
         community records (checked against OSM; presence does not confirm a facility is open or staffed) ·
         times and access are simulation estimates, not live road status or traffic, not a weather observation

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 const ROWS = [
   { keys: ["1", "…", "6"], label: "Switch between the six tabs" },
   { keys: ["⌘", "K"], alt: "Ctrl K", label: "Open the command palette" },
-  { keys: ["P"], label: "Pin the current scenario for comparison (Overview)" },
+  { keys: ["P"], label: "Pin the current scenario for comparison (Operations)" },
   { keys: ["?"], label: "Show this shortcut list" },
   { keys: ["Esc"], label: "Close the palette or this sheet" },
 ];
@@ -33,7 +33,7 @@ export default function ShortcutsDialog({ open, onClose }) {
 
   return createPortal(
     <div
-      className="geoff-backdrop fixed inset-0 z-[2000] flex items-center justify-center bg-[#070c18]/75 px-3 backdrop-blur-sm"
+      className="geoff-backdrop fixed inset-0 z-[2000] flex items-center justify-center bg-[#07111f]/75 px-3 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
@@ -47,7 +47,7 @@ export default function ShortcutsDialog({ open, onClose }) {
       >
         <div className="flex items-start justify-between gap-3 border-b border-ink/15 px-4 py-3.5 sm:px-5">
           <div>
-            <p className="kicker text-signal">KangriNAV · keyboard</p>
+            <p className="kicker">KangriNAV · keyboard</p>
             <h2 className="mt-1 font-display text-[24px] font-semibold leading-tight tracking-[-0.01em]">
               Shortcuts
             </h2>
@@ -57,7 +57,7 @@ export default function ShortcutsDialog({ open, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Close shortcuts"
-            className="border border-ink/30 px-2 py-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
+            className="border border-ink/30 px-2 py-1 text-[11px] font-semibold text-ink transition hover:border-ink hover:bg-ink hover:text-paper"
           >
             Esc ✕
           </button>
@@ -65,22 +65,22 @@ export default function ShortcutsDialog({ open, onClose }) {
         <ul className="divide-y divide-ink/10 px-4 py-1 sm:px-5">
           {ROWS.map((r) => (
             <li key={r.label} className="flex items-center justify-between gap-4 py-2.5">
-              <span className="text-[12px] leading-snug text-ink-soft">{r.label}</span>
+              <span className="text-[13px] leading-snug text-ink-soft">{r.label}</span>
               <span className="flex shrink-0 items-center gap-1">
                 {r.keys.map((k) => (
                   <kbd
                     key={k}
-                    className="inline-grid min-w-[22px] place-items-center border border-ink/30 bg-paper-light px-1.5 py-0.5 font-mono text-[9px] font-medium text-ink shadow-[0_1px_0_rgba(22,25,28,0.2)]"
+                    className="inline-grid min-w-[22px] place-items-center border border-ink/30 bg-paper-light px-1.5 py-0.5 font-mono text-[11px] font-medium text-ink shadow-[0_1px_0_rgba(22,25,28,0.2)]"
                   >
                     {k}
                   </kbd>
                 ))}
-                {r.alt && <span className="ml-1 font-mono text-[8px] uppercase tracking-[0.08em] text-ink-mute">or {r.alt}</span>}
+                {r.alt && <span className="ml-1 text-[11px] text-ink-mute">or {r.alt}</span>}
               </span>
             </li>
           ))}
         </ul>
-        <p className="border-t border-ink/15 bg-paper-dark/60 px-4 py-2.5 text-[12px] leading-relaxed text-ink-mute sm:px-5">
+        <p className="border-t border-ink/15 bg-paper-dark/60 px-4 py-2.5 text-[13px] leading-relaxed text-ink-mute sm:px-5">
           Shortcuts pause while you type in a field. All numbers stay simulation estimates.
         </p>
       </div>

@@ -16,7 +16,7 @@ import { hubColor } from "./ui.js";
 
 /**
  * Map for the Real situation view: the cached forecast's own snow depth,
- * drawn the same way as the Overview map (satellite base, gated snow
+ * drawn the same way as the Operations map (satellite base, gated snow
  * accumulation above the forecast snowline, clipped falling flakes), with the
  * route from each reference place's nearest mapped responder drawn from that
  * place's forecast-depth simulation. Clicking the map picks a one-off point
@@ -34,7 +34,7 @@ const SATELLITE_TILES =
 const ROAD_OVERLAY_TILES =
   "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}";
 
-/** Same per-leg route styles as the Overview map. */
+/** Same per-leg route styles as the Operations map. */
 const LEG_STYLE = {
   vehicle: {
     color: "#8fd0e6",
@@ -46,7 +46,7 @@ const LEG_STYLE = {
     interactive: false,
   },
   foot: {
-    color: "#e6b34a",
+    color: "#e9ae45",
     weight: 5,
     dashArray: "1 9",
     lineCap: "round",
@@ -181,7 +181,7 @@ function MapPlayback({ playing, disabled, onToggle }) {
               : "Play the highlighted route"
         }
         data-playback={playing ? "playing" : "idle"}
-        className={`grid h-9 w-9 place-items-center border border-ink/25 bg-paper/95 font-mono text-[11px] leading-none shadow-sheet backdrop-blur-sm transition ${
+        className={`grid h-9 w-9 place-items-center border border-ink/25 bg-paper/95 font-mono text-[12px] leading-none shadow-sheet backdrop-blur-sm transition ${
           disabled ? "cursor-not-allowed text-ink-mute/45" : "text-ink hover:bg-ink hover:text-paper"
         }`}
       >
@@ -296,7 +296,7 @@ function MapClick({ onPick }) {
 
 function MapPickHint() {
   return (
-    <div className="pointer-events-none absolute left-3 top-3 z-[840] border border-ink/20 bg-paper/95 px-2.5 py-1.5 font-mono text-[8px] font-medium uppercase leading-none tracking-[0.1em] text-ink-soft shadow-sheet backdrop-blur-sm">
+    <div className="pointer-events-none absolute left-3 top-3 z-[840] border border-ink/20 bg-paper/95 px-2.5 py-1.5 text-[11px] font-medium leading-none text-ink-soft shadow-sheet backdrop-blur-sm">
       Click or tap map <span aria-hidden="true">→</span> response time
     </div>
   );
@@ -331,7 +331,7 @@ function MapLegend({ snowlineM, lying }) {
       ? `Snow drawn only above the ${Math.round(snowlineM).toLocaleString("en-GB")} m forecast snowline · ${Number(lying).toFixed(Number.isInteger(Number(lying)) ? 0 : 1)} cm forecast lying snow`
       : "Snow layer hidden, no snow forecast at any elevation";
   return (
-    <div className="pointer-events-none absolute bottom-3 left-3 z-[840] max-w-[264px] border border-ink/20 bg-paper/95 px-2.5 py-2 text-[12px] leading-relaxed text-ink-soft shadow-sheet backdrop-blur-sm sm:max-w-[330px]">
+    <div className="pointer-events-none absolute bottom-3 left-3 z-[840] max-w-[264px] border border-ink/20 bg-paper/95 px-2.5 py-2 text-[13px] leading-relaxed text-ink-soft shadow-sheet backdrop-blur-sm sm:max-w-[330px]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="flex items-center gap-1.5">
           <span className="inline-block w-5 border-t-[3px] border-dashed border-glacier" aria-hidden="true" />
@@ -347,7 +347,7 @@ function MapLegend({ snowlineM, lying }) {
         </span>
         <span className="ml-auto hidden text-ink-mute sm:inline">Hub → place</span>
       </div>
-      <div className="mt-1.5 flex items-start gap-1.5 border-t border-ink/10 pt-1.5 text-[9px] normal-case tracking-[0.02em]">
+      <div className="mt-1.5 flex items-start gap-1.5 border-t border-ink/10 pt-1.5 text-[11px] normal-case tracking-[0.02em]">
         <span
           className="mt-[3px] inline-block h-2 w-2 shrink-0 bg-glacier-soft ring-1 ring-glacier/40"
           aria-hidden="true"
@@ -388,7 +388,7 @@ export default function SituationMap({
     [situation]
   );
 
-  // Same pane setup as the Overview map: snow above the imagery, road names
+  // Same pane setup as the Operations map: snow above the imagery, road names
   // above the snow, routes above both.
   const handleMapRef = useCallback((m) => {
     if (!m) return;
@@ -537,7 +537,7 @@ export default function SituationMap({
                     tooltip between hover and permanent after it is created. */}
                 {on && (
                   <Tooltip direction="top" offset={[0, -14]} opacity={1} permanent className="hub-tooltip">
-                    <span className="font-mono text-[10px]">
+                    <span className="font-mono text-[11.5px]">
                       {i + 1} · {p.name} ·{" "}
                       {p.off_road_rescue ? "off-road foot approach" : `${Number(p.snow_eta_min).toFixed(1)} min`}
                     </span>
@@ -556,7 +556,7 @@ export default function SituationMap({
               zIndexOffset={1000}
             >
               <Tooltip direction="top" offset={[0, -16]} opacity={1} permanent className="hub-tooltip">
-                <span className="font-mono text-[10px]">
+                <span className="font-mono text-[11.5px]">
                   {customResult
                     ? `Your point · ${
                         customResult.off_road_rescue

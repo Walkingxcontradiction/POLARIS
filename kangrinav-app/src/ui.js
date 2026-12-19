@@ -1,22 +1,22 @@
 /** Shared display helpers for the citizen app (same rules as the KangriNAV twin). */
 
 export const DELAY_STOPS = [
-  { id: "clear", max: 1.05, color: "#34d399", label: "No delay" },
-  { id: "light", max: 1.6, color: "#fde047", label: "up to 1.6×" },
-  { id: "heavy", max: 2.5, color: "#fb923c", label: "1.6–2.5×" },
-  { id: "severe", max: 5.0, color: "#f43f5e", label: "2.5–5×" },
-  { id: "extreme", max: Infinity, color: "#d946ef", label: "over 5×" },
+  { id: "clear", max: 1.05, color: "#6bbf9f", label: "No delay" },
+  { id: "light", max: 1.6, color: "#ecd98a", label: "up to 1.6×" },
+  { id: "heavy", max: 2.5, color: "#e28a3c", label: "1.6–2.5×" },
+  { id: "severe", max: 5.0, color: "#e5534b", label: "2.5–5×" },
+  { id: "extreme", max: Infinity, color: "#cf7be0", label: "over 5×" },
 ];
-export const WALKED_COLOR = "#d946ef";
+export const WALKED_COLOR = "#cf7be0";
 
 /** Colour for one route delay row (or by-class entry). */
 export function delayColor(seg) {
   if (!seg) return "#8fd0e6";
   if (seg.closed || seg.leg === "foot") return WALKED_COLOR;
   const m = Number(seg.multiplier);
-  if (!Number.isFinite(m) || m <= 1.05) return "#34d399";
+  if (!Number.isFinite(m) || m <= 1.05) return "#6bbf9f";
   const stop = DELAY_STOPS.find((s) => m <= s.max);
-  return stop ? stop.color : "#d946ef";
+  return stop ? stop.color : "#cf7be0";
 }
 
 export function delayBandLabel(seg) {

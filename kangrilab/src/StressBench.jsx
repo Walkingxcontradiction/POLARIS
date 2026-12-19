@@ -4,13 +4,13 @@ import { postJson } from "./api.js";
 /* ------------------------------------------------------------------ meta */
 
 export const TARGET_META = {
-  loading_snow_cm: { label: "Fresh snow · heaviest 24 h", short: "Fresh snow", unit: "cm", dec: 1, color: "#38bdf8" },
-  valley_snow_cm: { label: "Snow at the valley floor", short: "Valley snow", unit: "cm", dec: 1, color: "#7dd3fc" },
-  valley_rain_mm: { label: "Rain at the valley floor", short: "Valley rain", unit: "mm", dec: 1, color: "#34d399" },
-  median_effective_min: { label: "Median journey to care", short: "Median to care", unit: "min", dec: 1, color: "#fbbf24" },
-  p90_effective_min: { label: "Slowest tenth, journey to care", short: "Slowest 10%", unit: "min", dec: 1, color: "#fb923c" },
-  n_over_2h: { label: "Settlements over 2 h from care", short: "Over 2 h", unit: "of 52", dec: 0, color: "#f43f5e" },
-  n_losing_access: { label: "Settlements losing vehicle access", short: "Losing access", unit: "of 52", dec: 0, color: "#f0563a" },
+  loading_snow_cm: { label: "Fresh snow · heaviest 24 h", short: "Fresh snow", unit: "cm", dec: 1, color: "#56c4dc" },
+  valley_snow_cm: { label: "Snow at the valley floor", short: "Valley snow", unit: "cm", dec: 1, color: "#9bdcea" },
+  valley_rain_mm: { label: "Rain at the valley floor", short: "Valley rain", unit: "mm", dec: 1, color: "#6bbf9f" },
+  median_effective_min: { label: "Median journey to care", short: "Median to care", unit: "min", dec: 1, color: "#e9ae45" },
+  p90_effective_min: { label: "Slowest tenth, journey to care", short: "Slowest 10%", unit: "min", dec: 1, color: "#e28a3c" },
+  n_over_2h: { label: "Settlements over 2 h from care", short: "Over 2 h", unit: "of 52", dec: 0, color: "#e5534b" },
+  n_losing_access: { label: "Settlements losing vehicle access", short: "Losing access", unit: "of 52", dec: 0, color: "#e5534b" },
 };
 
 /** Default half-width of the design box per lever (matches the backend). */
@@ -46,10 +46,10 @@ const nf = (v, d = 2) => (v == null || !Number.isFinite(Number(v)) ? "—" : Num
 const pf = (v, d = 1) => (v == null || !Number.isFinite(Number(v)) ? "—" : `${(Number(v) * 100).toFixed(d)}%`);
 
 const chipCls = (active) =>
-  `rounded-full border px-2.5 py-1 font-mono text-[8.5px] font-medium uppercase tracking-[0.08em] transition ${
+  `rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
     active
       ? "border-glacier bg-glacier/20 text-white"
-      : "border-white/12 text-ink-mute hover:border-white/35 hover:text-white"
+      : "border-ink-line text-ink-mute hover:border-white/35 hover:text-white"
   }`;
 
 function Chips({ options, value, onChange, label }) {
@@ -70,7 +70,7 @@ function Chips({ options, value, onChange, label }) {
   );
 }
 
-function FormHead({ kicker, title, sub, tone = "text-[#c4b5fd]", right }) {
+function FormHead({ kicker, title, sub, tone = "text-[#a9deea]", right }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 max-w-[78ch]">
@@ -78,7 +78,7 @@ function FormHead({ kicker, title, sub, tone = "text-[#c4b5fd]", right }) {
         <h2 className="mt-1 font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] text-white sm:text-[24px]">
           {title}
         </h2>
-        {sub && <p className="mt-2 text-[11.5px] leading-relaxed text-ink-soft">{sub}</p>}
+        {sub && <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">{sub}</p>}
       </div>
       {right}
     </div>
@@ -87,8 +87,8 @@ function FormHead({ kicker, title, sub, tone = "text-[#c4b5fd]", right }) {
 
 function Loading({ label }) {
   return (
-    <p className="flex items-center gap-2 font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink-mute">
-      <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-glacier" aria-hidden="true" />
+    <p className="flex items-center gap-2 text-[11.5px] text-ink-mute">
+      <span className="inline-block h-1.5 w-1.5 rounded-full bg-glacier" aria-hidden="true" />
       {label}
     </p>
   );
@@ -122,7 +122,7 @@ function EnsembleSection({ data, elapsedClient }) {
           </>
         }
         right={
-          <div className="text-right text-[12px] leading-relaxed text-ink-mute">
+          <div className="text-right text-[13px] leading-relaxed text-ink-mute">
             <p>{data.n.toLocaleString()} runs · {data.model.family}</p>
             <p>{elapsedClient ? `round trip ${elapsedClient} ms` : ""}</p>
           </div>
@@ -130,11 +130,11 @@ function EnsembleSection({ data, elapsedClient }) {
       />
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-        <div className="min-w-0 overflow-x-auto rounded-[10px] border border-white/10 bg-[#0a1220]/70">
-          <table className="data-table w-full min-w-[540px] border-collapse text-left font-mono text-[10px]">
+        <div className="min-w-0 overflow-x-auto rounded-md border border-white/10 bg-[#0a1626]/70">
+          <table className="data-table w-full min-w-[540px] border-collapse text-left text-[11.5px]">
             <caption className="sr-only">Ensemble quantiles by outcome</caption>
             <thead>
-              <tr className="border-b border-white/10 text-[8px] uppercase tracking-[0.12em] text-ink-mute">
+              <tr className="border-b border-white/10 text-[11px] text-ink-mute">
                 <th className="px-3 py-2 font-medium">Outcome</th>
                 <th className="px-2 py-2 text-right font-medium">Mean</th>
                 <th className="px-2 py-2 text-right font-medium">SD</th>
@@ -154,7 +154,7 @@ function EnsembleSection({ data, elapsedClient }) {
                       <span className="inline-flex items-center gap-1.5 text-ink-soft">
                         <span className="inline-block h-2 w-2 shrink-0 rounded-sm" style={{ background: meta.color }} aria-hidden="true" />
                         {meta.short}
-                        <span className="text-[8px] uppercase tracking-[0.08em] text-ink-mute">{meta.unit}</span>
+                        <span className="text-[11px] text-ink-mute">{meta.unit}</span>
                       </span>
                     </td>
                     <td className="px-2 py-1.5 text-right font-semibold text-white">{nf(v.mean, meta.dec)}</td>
@@ -171,23 +171,23 @@ function EnsembleSection({ data, elapsedClient }) {
         </div>
 
         <div className="min-w-0">
-          <p className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-ink-mute">Design box · lever range sampled</p>
+          <p className="text-[11px] font-semibold text-ink-mute">Design box · lever range sampled</p>
           <div className="mt-2 space-y-1.5">
             {Object.entries(data.box).map(([k, b]) => (
-              <div key={k} className="rounded-[8px] border border-white/10 bg-white/[0.03] px-2.5 py-1.5">
-                <div className="flex items-baseline justify-between gap-2 font-mono text-[9.5px]">
+              <div key={k} className="rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1.5">
+                <div className="flex items-baseline justify-between gap-2 text-[11.5px]">
                   <span className="text-ink-soft">{k.replace(/_/g, " ")}</span>
                   <span className="text-white">
                     {fmtLever(k, b.lo)} <span className="text-ink-mute">→</span> {fmtLever(k, b.hi)}
                   </span>
                 </div>
-                <p className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.08em] text-ink-mute">
+                <p className="mt-0.5 text-[11px] text-ink-mute">
                   base {fmtLever(k, b.base)} · ±{b.band} · trained {fmtLever(k, b.min)}–{fmtLever(k, b.max)}
                 </p>
               </div>
             ))}
           </div>
-          <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-mute">
             A band of 0 pins that lever. Box edges are clipped to the surrogate&apos;s trained range.
           </p>
         </div>
@@ -195,24 +195,24 @@ function EnsembleSection({ data, elapsedClient }) {
 
       <div className="mt-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-ink-soft">
+          <h3 className="text-[11px] font-semibold text-ink-soft">
             Exceedance probability · P(outcome ≥ threshold) with 95 % Wilson interval
           </h3>
-          <span className="font-mono text-[8px] uppercase tracking-[0.1em] text-ink-mute">click a bar row for the count</span>
+          <span className="text-[11px] text-ink-mute">click a bar row for the count</span>
         </div>
         <div className="mt-2 grid gap-x-5 gap-y-1.5 lg:grid-cols-2">
           {Object.entries(exceedByTarget).map(([k, rows]) => {
-            const meta = TARGET_META[k] || { short: k, unit: "", dec: 1, color: "#7dd3fc" };
+            const meta = TARGET_META[k] || { short: k, unit: "", dec: 1, color: "#9bdcea" };
             return (
               <div key={k} className="min-w-0">
-                <p className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-ink-mute">{meta.short}</p>
+                <p className="text-[11px] text-ink-mute">{meta.short}</p>
                 {rows.map((e) => {
                   const lo = e.ci[0];
                   const hi = e.ci[1];
                   return (
                     <div
                       key={`${e.target}-${e.threshold}`}
-                      className="mt-1 grid grid-cols-[76px_minmax(0,1fr)_104px] items-center gap-2 font-mono text-[9.5px]"
+                      className="mt-1 grid grid-cols-[76px_minmax(0,1fr)_104px] items-center gap-2 text-[11.5px]"
                       title={`${e.count} of ${data.n.toLocaleString()} runs at or above ${e.threshold} ${meta.unit === "of 52" ? "settlements" : meta.unit}`}
                     >
                       <span className="text-right text-ink-soft">
@@ -230,7 +230,7 @@ function EnsembleSection({ data, elapsedClient }) {
                       </span>
                       <span className="whitespace-nowrap text-right">
                         <span className="font-semibold text-white">{pf(e.p, 1)}</span>
-                        <span className="ml-1 text-[8px] text-ink-mute">[{pf(lo, 1)}, {pf(hi, 1)}]</span>
+                        <span className="ml-1 text-[11px] text-ink-mute">[{pf(lo, 1)}, {pf(hi, 1)}]</span>
                       </span>
                     </div>
                   );
@@ -239,7 +239,7 @@ function EnsembleSection({ data, elapsedClient }) {
             );
           })}
         </div>
-        <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
+        <p className="mt-2 text-[13px] leading-relaxed text-ink-mute">
           Bar = share of ensemble runs at or above the threshold; bracket = 95 % Wilson score interval on that share.
           Wilson intervals stay honest when the count is 0 or all runs.
         </p>
@@ -252,14 +252,14 @@ function EnsembleSection({ data, elapsedClient }) {
 
 function barRow(label, s1, st, color) {
   return (
-    <div className="grid grid-cols-[112px_minmax(0,1fr)_40px_40px] items-center gap-2 font-mono text-[9px]" key={label}>
+    <div className="grid grid-cols-[112px_minmax(0,1fr)_40px_40px] items-center gap-2 text-[11px]" key={label}>
       <span className="truncate text-ink-soft" title={label}>{label}</span>
       <span className="relative h-[16px] rounded-sm bg-white/[0.05]">
         <span className="absolute inset-y-0 left-0 rounded-sm bg-glacier/50" style={{ width: `${Math.max(0, Math.min(100, s1 * 100))}%` }} />
         <span className="absolute inset-y-0 left-0 rounded-sm border-r-2 border-violet" style={{ width: `${Math.max(1, Math.min(100, st * 100))}%`, background: "transparent" }} />
       </span>
       <span className="text-right font-semibold text-white" title="first-order index S1">{nf(s1, 2)}</span>
-      <span className="text-right text-[#c4b5fd]" title="total-effect index ST">{nf(st, 2)}</span>
+      <span className="text-right text-[#a9deea]" title="total-effect index ST">{nf(st, 2)}</span>
     </div>
   );
 }
@@ -305,8 +305,8 @@ function SensitivitySection({ data, specs }) {
 
       {active && (
         <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
-          <div className="min-w-0 rounded-[10px] border border-white/10 bg-[#0a1220]/70 px-3 py-3">
-            <div className="grid grid-cols-[112px_minmax(0,1fr)_40px_40px] gap-2 border-b border-white/10 pb-1.5 font-mono text-[8px] uppercase tracking-[0.1em] text-ink-mute">
+          <div className="min-w-0 rounded-md border border-white/10 bg-[#0a1626]/70 px-3 py-3">
+            <div className="grid grid-cols-[112px_minmax(0,1fr)_40px_40px] gap-2 border-b border-white/10 pb-1.5 text-[11px] text-ink-mute">
               <span>Lever</span>
               <span className="flex items-center gap-2">
                 <span className="inline-flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-glacier/50" aria-hidden="true" /> S1</span>
@@ -318,17 +318,17 @@ function SensitivitySection({ data, specs }) {
             <div className="mt-2 space-y-1.5">
               {sorted.map((f) => barRow(specs[f]?.label || f, Number(active.s1[f] || 0), Number(active.st[f] || 0)))}
             </div>
-            <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
+            <p className="mt-2 text-[13px] leading-relaxed text-ink-mute">
               ΣS1 = {nf(active.sum_s1, 2)} · ΣST = {nf(active.sum_st, 2)} · ensemble variance {nf(active.variance, 1)}.
               Indices are clipped to [0, 1]; Monte Carlo noise can push ΣST slightly above 1.
             </p>
           </div>
 
-          <div className="min-w-0 overflow-x-auto rounded-[10px] border border-white/10 bg-[#0a1220]/70">
-            <table className="data-table w-full min-w-[320px] border-collapse text-left font-mono text-[9.5px]">
+          <div className="min-w-0 overflow-x-auto rounded-md border border-white/10 bg-[#0a1626]/70">
+            <table className="data-table w-full min-w-[320px] border-collapse text-left text-[11.5px]">
               <caption className="sr-only">Partial rank correlation coefficients</caption>
               <thead>
-                <tr className="border-b border-white/10 text-[8px] uppercase tracking-[0.12em] text-ink-mute">
+                <tr className="border-b border-white/10 text-[11px] text-ink-mute">
                   <th className="px-2.5 py-2 font-medium">PRCC</th>
                   {outputs.map(([k, v]) => (
                     <th key={k} className="px-2 py-2 text-right font-medium" title={v.label}>
@@ -345,7 +345,7 @@ function SensitivitySection({ data, specs }) {
                       const v = Number(data.prcc?.outputs?.[k]?.[f] ?? 0);
                       return (
                         <td key={k} className="px-2 py-1.5 text-right">
-                          <span className={v > 0.05 ? "text-[#9ed9ff]" : v < -0.05 ? "text-[#ffb3a3]" : "text-ink-mute"}>
+                          <span className={v > 0.05 ? "text-[#bfe6f0]" : v < -0.05 ? "text-[#ffb3a3]" : "text-ink-mute"}>
                             {v > 0 ? "+" : ""}{nf(v, 2)}
                           </span>
                         </td>
@@ -355,7 +355,7 @@ function SensitivitySection({ data, specs }) {
                 ))}
               </tbody>
             </table>
-            <p className="px-2.5 pb-2 pt-1 text-[12px] leading-relaxed text-ink-mute">
+            <p className="px-2.5 pb-2 pt-1 text-[13px] leading-relaxed text-ink-mute">
               {data.prcc?.note}
             </p>
           </div>
@@ -384,7 +384,7 @@ function GevSection({ data }) {
       <FormHead
         kicker="Extreme-value tail · GEV fitted by L-moments"
         title="How bad could the worst run get?"
-        tone="text-[#c4b5fd]"
+        tone="text-[#a9deea]"
         sub={
           <>
             A generalised extreme-value distribution is fitted to the ensemble by probability-weighted-moment
@@ -407,18 +407,18 @@ function GevSection({ data }) {
               { t: "Location μ", v: nf(g.loc, 2), note: meta.unit },
               { t: "Scale σ", v: nf(g.scale, 2), note: meta.unit },
             ].map((c) => (
-              <div key={c.t} className="rounded-[9px] border border-white/10 bg-white/[0.035] px-3 py-2.5">
-                <dt className="font-mono text-[8px] uppercase tracking-[0.12em] text-ink-mute">{c.t}</dt>
+              <div key={c.t} className="rounded-md border border-white/10 bg-white/[0.035] px-3 py-2.5">
+                <dt className="text-[11px] text-ink-mute">{c.t}</dt>
                 <dd className="mt-1 font-display text-[24px] font-semibold leading-none text-ink">{c.v}</dd>
-                <dd className="mt-1 font-mono text-[8px] uppercase leading-snug tracking-[0.06em] text-ink-mute">{c.note}</dd>
+                <dd className="mt-1 text-[11px] leading-snug text-ink-mute">{c.note}</dd>
               </div>
             ))}
           </dl>
-          <div className="overflow-x-auto rounded-[10px] border border-white/10 bg-[#0a1220]/70">
-            <table className="data-table w-full min-w-[300px] border-collapse text-left font-mono text-[10px]">
+          <div className="overflow-x-auto rounded-md border border-white/10 bg-[#0a1626]/70">
+            <table className="data-table w-full min-w-[300px] border-collapse text-left text-[11.5px]">
               <caption className="sr-only">GEV return levels with bootstrap 95 percent interval</caption>
               <thead>
-                <tr className="border-b border-white/10 text-[8px] uppercase tracking-[0.12em] text-ink-mute">
+                <tr className="border-b border-white/10 text-[11px] text-ink-mute">
                   <th className="px-3 py-2 font-medium">Return period T</th>
                   <th className="px-2 py-2 text-right font-medium">Level ({meta.unit === "of 52" ? "settlements" : meta.unit})</th>
                   <th className="px-3 py-2 text-right font-medium">95 % bootstrap CI</th>
@@ -442,11 +442,11 @@ function GevSection({ data }) {
           </div>
         </div>
 
-        <div className="min-w-0 overflow-x-auto rounded-[10px] border border-white/10 bg-[#0a1220]/70">
-          <table className="data-table w-full min-w-[360px] border-collapse text-left font-mono text-[10px]">
+        <div className="min-w-0 overflow-x-auto rounded-md border border-white/10 bg-[#0a1626]/70">
+          <table className="data-table w-full min-w-[360px] border-collapse text-left text-[11.5px]">
             <caption className="sr-only">Empirical exceedance versus GEV-fitted exceedance</caption>
             <thead>
-              <tr className="border-b border-white/10 text-[8px] uppercase tracking-[0.12em] text-ink-mute">
+              <tr className="border-b border-white/10 text-[11px] text-ink-mute">
                 <th className="px-3 py-2 font-medium">Threshold ≥</th>
                 <th className="px-2 py-2 text-right font-medium">Ensemble share</th>
                 <th className="px-2 py-2 text-right font-medium">GEV-fitted</th>
@@ -460,14 +460,14 @@ function GevSection({ data }) {
                   <tr key={e.threshold} className="border-b border-white/[0.06] last:border-0">
                     <td className="px-3 py-1.5 text-ink-soft">{nf(e.threshold, meta.dec)} <span className="text-ink-mute">{meta.unit === "of 52" ? "" : meta.unit}</span></td>
                     <td className="px-2 py-1.5 text-right font-semibold text-white">{pf(e.empirical, 2)}</td>
-                    <td className="px-2 py-1.5 text-right text-[#c4b5fd]">{pf(e.fitted, 2)}</td>
+                    <td className="px-2 py-1.5 text-right text-[#a9deea]">{pf(e.fitted, 2)}</td>
                     <td className="px-3 py-1.5 text-right text-ink-mute">{ex ? `[${pf(ex.ci[0], 1)}, ${pf(ex.ci[1], 1)}]` : "—"}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-          <p className="px-3 pb-2 pt-1 text-[12px] leading-relaxed text-ink-mute">
+          <p className="px-3 pb-2 pt-1 text-[13px] leading-relaxed text-ink-mute">
             Fitted values come from the parametric GEV CDF; large gaps to the ensemble share mean the tail is not
             well described by that fit (often because the surrogate clips at a bound).
           </p>
@@ -501,31 +501,31 @@ function ReliabilitySection({ data, specs, features }) {
       <div className="mt-4 grid gap-3 lg:grid-cols-3">
         {states.map((st) => {
           const dp = st.design_point;
-          const T = TARGET_META[st.target] || { short: st.target, unit: "", dec: 1, color: "#f0563a" };
+          const T = TARGET_META[st.target] || { short: st.target, unit: "", dec: 1, color: "#e5534b" };
           return (
-            <div key={st.id} className="min-w-0 rounded-[10px] border border-white/10 bg-[#0a1220]/70 px-3.5 py-3" data-state-card={st.id}>
+            <div key={st.id} className="min-w-0 rounded-md border border-white/10 bg-[#0a1626]/70 px-3.5 py-3" data-state-card={st.id}>
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.13em] text-ink-soft">{st.label}</p>
-                  <p className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.08em] text-ink-mute">
+                  <p className="text-[11px] font-semibold text-ink-soft">{st.label}</p>
+                  <p className="mt-0.5 text-[11px] text-ink-mute">
                     {T.short} ≥ {nf(st.limit, T.dec)} {st.unit}
                   </p>
                 </div>
-                <span className={`rounded-full border px-1.5 py-0.5 font-mono text-[7.5px] font-semibold uppercase tracking-[0.1em] ${st.beta != null && st.beta < 1.5 ? "border-signal/60 text-[#ffb3a3]" : "border-white/15 text-ink-mute"}`}>
+                <span className={`rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${st.beta != null && st.beta < 1.5 ? "border-signal/60 text-[#ffb3a3]" : "border-white/15 text-ink-mute"}`}>
                   {st.beta == null ? "beyond sample" : `β ${nf(st.beta, 2)}`}
                 </span>
               </div>
 
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <div>
-                  <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-ink-mute">P(fail)</p>
+                  <p className="text-[11px] text-ink-mute">P(fail)</p>
                   <p className="mt-1 font-display text-[30px] font-semibold leading-none tracking-[-0.02em] text-ink">{pf(st.p_fail, 2)}</p>
-                  <p className="mt-1 font-mono text-[8px] text-ink-mute">95 % CI {pf(st.ci[0], 1)} … {pf(st.ci[1], 1)}</p>
+                  <p className="mt-1 text-[11px] text-ink-mute">95 % CI {pf(st.ci[0], 1)} … {pf(st.ci[1], 1)}</p>
                 </div>
                 <div>
-                  <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-ink-mute">Reliability β</p>
+                  <p className="text-[11px] text-ink-mute">Reliability β</p>
                   <p className="mt-1 font-display text-[30px] font-semibold leading-none tracking-[-0.02em] text-ink">{st.beta == null ? "—" : nf(st.beta, 2)}</p>
-                  <p className="mt-1 font-mono text-[8px] text-ink-mute">
+                  <p className="mt-1 text-[11px] text-ink-mute">
                     {st.beta_ci?.[0] != null && st.beta_ci?.[1] != null ? `95 % CI ${nf(st.beta_ci[0], 2)} … ${nf(st.beta_ci[1], 2)}` : `${st.count} of ${data.n.toLocaleString()} runs`}
                   </p>
                 </div>
@@ -533,7 +533,7 @@ function ReliabilitySection({ data, specs, features }) {
 
               {dp ? (
                 <div className="mt-3 border-t border-white/10 pt-2.5">
-                  <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-ink-mute">
+                  <p className="text-[11px] text-ink-mute">
                     Design point · ‖z‖ = {nf(dp.norm, 2)} · α vector
                   </p>
                   <div className="mt-1.5 space-y-1">
@@ -541,7 +541,7 @@ function ReliabilitySection({ data, specs, features }) {
                       const al = Number(dp.importance?.[f] ?? 0);
                       const w = Math.min(100, Math.abs(al) * 100);
                       return (
-                        <div key={f} className="grid grid-cols-[104px_minmax(0,1fr)_44px] items-center gap-1.5 font-mono text-[8.5px]">
+                        <div key={f} className="grid grid-cols-[104px_minmax(0,1fr)_44px] items-center gap-1.5 text-[11px]">
                           <span className="truncate text-ink-soft" title={specs[f]?.label || f}>{specs[f]?.label || f}</span>
                           <span className="relative h-[7px] rounded-sm bg-white/[0.05]">
                             <span
@@ -559,12 +559,12 @@ function ReliabilitySection({ data, specs, features }) {
                       );
                     })}
                   </div>
-                  <p className="mt-1.5 font-mono text-[8px] leading-relaxed tracking-[0.04em] text-ink-mute">
+                  <p className="mt-1.5 text-[11px] leading-relaxed tracking-[0.04em] text-ink-mute">
                     Failing scenario: {features.map((f) => `${fmtLever(f, dp.levers[f])}`).join(" · ")}
                   </p>
                 </div>
               ) : (
-                <p className="mt-3 border-t border-white/10 pt-2.5 text-[12px] leading-relaxed text-ink-mute">
+                <p className="mt-3 border-t border-white/10 pt-2.5 text-[13px] leading-relaxed text-ink-mute">
                   No run in this ensemble reached the limit state ({st.count} of {data.n.toLocaleString()}). Widen the
                   box or raise the sample count to probe it.
                 </p>
@@ -599,7 +599,7 @@ function FragilityChart({ xs, ps, lo, hi, color, stateLabel, onPickLever, featur
   return (
     <div className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-ink-soft">
+        <p className="text-[11px] font-semibold text-ink-soft">
           P({stateLabel}) against {specs[lever]?.label || lever}
         </p>
         <div className="flex flex-wrap gap-1.5">
@@ -614,7 +614,7 @@ function FragilityChart({ xs, ps, lo, hi, color, stateLabel, onPickLever, featur
         {[0, 0.25, 0.5, 0.75, 1].map((g) => (
           <g key={g}>
             <line x1={L} x2={W - R} y1={sy(g)} y2={sy(g)} stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
-            <text x={L - 5} y={sy(g) + 3} textAnchor="end" fontSize="8" fill="#8b9cb5" fontFamily="IBM Plex Mono, monospace">
+            <text x={L - 5} y={sy(g) + 3} textAnchor="end" fontSize="8" fill="#8a9db3" fontFamily="IBM Plex Mono, monospace">
               {Math.round(g * 100)}%
             </text>
           </g>
@@ -622,12 +622,12 @@ function FragilityChart({ xs, ps, lo, hi, color, stateLabel, onPickLever, featur
         <path d={band} fill={`${color}33`} />
         <path d={line} fill="none" stroke={color} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
         {ps.map((p, i) => (
-          <circle key={i} cx={sx(xs[i])} cy={sy(p)} r="2.6" fill="#0b1220" stroke={color} strokeWidth="1.6" />
+          <circle key={i} cx={sx(xs[i])} cy={sy(p)} r="2.6" fill="#0a1626" stroke={color} strokeWidth="1.6" />
         ))}
-        <text x={L} y={H - 8} fontSize="8" fill="#8b9cb5" fontFamily="IBM Plex Mono, monospace">
+        <text x={L} y={H - 8} fontSize="8" fill="#8a9db3" fontFamily="IBM Plex Mono, monospace">
           {fmtLever(lever, x0)}
         </text>
-        <text x={W - R} y={H - 8} textAnchor="end" fontSize="8" fill="#8b9cb5" fontFamily="IBM Plex Mono, monospace">
+        <text x={W - R} y={H - 8} textAnchor="end" fontSize="8" fill="#8a9db3" fontFamily="IBM Plex Mono, monospace">
           {fmtLever(lever, x1)}
         </text>
       </svg>
@@ -644,7 +644,7 @@ function FragilitySection({ data, specs, features, fragLever, onFragLever }) {
   const st = data.states.find((s) => s.id === stateId) || data.states[0];
   const fr = data.fragility;
   const fs = fr?.states?.[st?.id];
-  const meta = TARGET_META[st?.target] || { color: "#f0563a", unit: "" };
+  const meta = TARGET_META[st?.target] || { color: "#e5534b", unit: "" };
   if (!st || !fs) return null;
   return (
     <section className="sheet px-5 pb-5 pt-5 sm:px-6" data-stress-fragility>
@@ -669,12 +669,12 @@ function FragilitySection({ data, specs, features, fragLever, onFragLever }) {
           onChange={setStateId}
           options={data.states.map((s) => ({ id: s.id, label: s.label }))}
         />
-        <label className="flex items-center gap-2 font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute">
+        <label className="flex items-center gap-2 text-[11px] text-ink-mute">
           Sweep
           <select
             value={fragLever}
             onChange={(e) => onFragLever(e.target.value)}
-            className="rounded-md border border-white/15 bg-[#0a1220] px-2 py-1 font-mono text-[9px] text-ink focus:border-glacier focus:outline-none"
+            className="rounded-md border border-white/15 bg-[#0a1626] px-2 py-1 text-[11px] text-ink focus:border-glacier focus:outline-none"
             aria-label="Lever swept by the fragility curve"
           >
             {features.map((f) => (
@@ -684,7 +684,7 @@ function FragilitySection({ data, specs, features, fragLever, onFragLever }) {
         </label>
       </div>
       <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)] lg:items-center">
-        <div className="rounded-[10px] border border-white/10 bg-[#0a1220]/70 px-3 pb-2 pt-3">
+        <div className="rounded-md border border-white/10 bg-[#0a1626]/70 px-3 pb-2 pt-3">
           <FragilityChart
             xs={fr.x}
             ps={fs.p}
@@ -699,20 +699,20 @@ function FragilitySection({ data, specs, features, fragLever, onFragLever }) {
           />
         </div>
         <div className="min-w-0 space-y-2">
-          <p className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.13em] text-ink-mute">Crossings of P(fail)</p>
+          <p className="text-[11px] font-semibold text-ink-mute">Crossings of P(fail)</p>
           {[
             { k: "0.1", t: "10 % chance", col: "text-ink-soft" },
             { k: "0.5", t: "Median · 50 %", col: "text-white" },
             { k: "0.9", t: "90 % chance", col: "text-[#ffb3a3]" },
           ].map((c) => (
-            <div key={c.k} className="flex items-baseline justify-between gap-2 rounded-[8px] border border-white/10 bg-white/[0.03] px-3 py-2">
-              <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-ink-mute">{c.t}</span>
+            <div key={c.k} className="flex items-baseline justify-between gap-2 rounded-md border border-white/10 bg-white/[0.03] px-3 py-2">
+              <span className="text-[11px] text-ink-mute">{c.t}</span>
               <span className={`font-display text-[20px] font-semibold ${c.col}`}>
                 {fs.crossing?.[c.k] != null ? fmtLever(fr.lever, fs.crossing[c.k]) : "not in range"}
               </span>
             </div>
           ))}
-          <p className="text-[12px] leading-relaxed text-ink-mute">
+          <p className="text-[13px] leading-relaxed text-ink-mute">
             {fr.note}
           </p>
         </div>
@@ -750,7 +750,7 @@ function MatrixSection({ data, specs, features }) {
       return { background: `rgba(240,86,58,${0.08 + a * 0.72})`, color: a > 0.55 ? "#fff" : "#ffd9cf" };
     }
     const a = Math.max(0, Math.min(1, v));
-    return { background: `rgba(56,189,248,${0.06 + a * 0.62})`, color: a > 0.55 ? "#fff" : "#cfe6ff" };
+    return { background: `rgba(86, 196, 220,${0.06 + a * 0.62})`, color: a > 0.55 ? "#fff" : "#d6f0f6" };
   };
   const fmtCell = (v) => {
     if (v == null) return "—";
@@ -785,14 +785,14 @@ function MatrixSection({ data, specs, features }) {
             <div className="w-[92px] shrink-0" />
             <div className="grid flex-1 gap-1" style={{ gridTemplateColumns: `repeat(${m.nx}, minmax(0, 1fr))` }}>
               {m.x.map((x, i) => (
-                <span key={i} className="text-center font-mono text-[8px] text-ink-mute">{fmtLever(m.x_lever, x)}</span>
+                <span key={i} className="text-center text-[11px] text-ink-mute">{fmtLever(m.x_lever, x)}</span>
               ))}
             </div>
           </div>
           <div className="mt-1 space-y-1">
             {rows.map((iy) => (
               <div key={iy} className="flex items-center gap-1.5">
-                <span className="w-[92px] shrink-0 text-right font-mono text-[8px] text-ink-mute">
+                <span className="w-[92px] shrink-0 text-right text-[11px] text-ink-mute">
                   {fmtLever(m.y_lever, m.y[iy])}
                 </span>
                 <div className="grid flex-1 gap-1" style={{ gridTemplateColumns: `repeat(${m.nx}, minmax(0, 1fr))` }}>
@@ -803,7 +803,7 @@ function MatrixSection({ data, specs, features }) {
                       <span
                         key={ix}
                         title={`${specs[m.x_lever]?.label || m.x_lever} ${fmtLever(m.x_lever, c.x)} · ${specs[m.y_lever]?.label || m.y_lever} ${fmtLever(m.y_lever, c.y)} · fresh snow ${nf(c.loading, 1)} cm · slowest tenth ${nf(c.p90, 1)} min · losing access ${nf(c.access, 1)} of 132`}
-                        className="flex h-8 items-center justify-center rounded-sm font-mono text-[8.5px] font-semibold tabular-nums"
+                        className="flex h-8 items-center justify-center rounded-sm text-[11px] font-semibold tabular-nums"
                         style={cellColor(c)}
                       >
                         {fmtCell(c[metric])}
@@ -814,7 +814,7 @@ function MatrixSection({ data, specs, features }) {
               </div>
             ))}
           </div>
-          <div className="mt-1.5 flex items-center justify-between font-mono text-[8px] uppercase tracking-[0.08em] text-ink-mute" style={{ paddingLeft: 98 }}>
+          <div className="mt-1.5 flex items-center justify-between text-[11px] text-ink-mute" style={{ paddingLeft: 98 }}>
             <span>← {specs[m.x_lever]?.label || m.x_lever} →</span>
             <span>{specs[m.y_lever]?.label || m.y_lever} ↑ · box edges from your levers ± box width</span>
           </div>
@@ -961,7 +961,6 @@ export default function StressBench({ lab, specs, features, active }) {
   return (
     <>
       <section className="sheet relative overflow-hidden px-5 pb-5 pt-5 sm:px-6" data-stress-controls>
-        <span className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-violet via-glacier to-transparent" aria-hidden="true" />
         <FormHead
           kicker="Research stress-test bench · for NCM-style what-if studies"
           title="Stress the system in bulk"
@@ -981,25 +980,25 @@ export default function StressBench({ lab, specs, features, active }) {
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <p className="font-mono text-[8px] font-medium uppercase tracking-[0.14em] text-ink-mute">Ensemble size</p>
+            <p className="text-[11px] font-medium text-ink-mute">Ensemble size</p>
             <div className="mt-1.5">
               <Chips label="Ensemble size" value={n} onChange={setN} options={[{ id: 800, label: "800" }, { id: 2000, label: "2,000" }, { id: 5000, label: "5,000" }]} />
             </div>
           </div>
           <div>
-            <p className="font-mono text-[8px] font-medium uppercase tracking-[0.14em] text-ink-mute">Sampler</p>
+            <p className="text-[11px] font-medium text-ink-mute">Sampler</p>
             <div className="mt-1.5">
               <Chips label="Sampler" value={method} onChange={setMethod} options={[{ id: "lhs", label: "LHS" }, { id: "mc", label: "Monte Carlo" }, { id: "halton", label: "Halton" }]} />
             </div>
           </div>
           <div>
-            <p className="font-mono text-[8px] font-medium uppercase tracking-[0.14em] text-ink-mute">Design box width</p>
+            <p className="text-[11px] font-medium text-ink-mute">Design box width</p>
             <div className="mt-1.5">
               <Chips label="Design box width" value={boxScale} onChange={setBoxScale} options={[{ id: 0.5, label: "Tight" }, { id: 1, label: "Default" }, { id: 1.75, label: "Wide" }]} />
             </div>
           </div>
           <div>
-            <p className="font-mono text-[8px] font-medium uppercase tracking-[0.14em] text-ink-mute">Candidate stressed</p>
+            <p className="text-[11px] font-medium text-ink-mute">Candidate stressed</p>
             <div className="mt-1.5">
               <Chips label="Candidate stressed" value={model} onChange={setModel} options={[{ id: "", label: "Selected surrogate" }, { id: "neural (MLP)", label: "Neural net" }]} />
             </div>
@@ -1007,8 +1006,8 @@ export default function StressBench({ lab, specs, features, active }) {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
-          <div className="flex flex-wrap items-center gap-2 font-mono text-[9px] text-ink-mute">
-            <span className="rounded-full border border-white/12 px-2.5 py-1 uppercase tracking-[0.1em]">seed {seed}</span>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-mute">
+            <span className="rounded-md border border-ink-line px-2.5 py-1">seed {seed}</span>
             <button type="button" className={chipCls(false)} onClick={() => setSeed(Math.floor(Math.random() * 90000) + 100)}>
               Re-sample seed
             </button>
@@ -1022,24 +1021,24 @@ export default function StressBench({ lab, specs, features, active }) {
             </button>
             {state.loading && <Loading label={data ? "Re-running stress test…" : "Running stress test…"} />}
             {!state.loading && data && (
-              <span className="uppercase tracking-[0.1em] text-moss">Done · {data.n.toLocaleString()} runs scored</span>
+              <span className=" text-moss">Done · {data.n.toLocaleString()} runs scored</span>
             )}
           </div>
           <button
             type="button"
             onClick={downloadCsv}
             disabled={!data}
-            className="btn border-violet/60 text-[#d9ccff] hover:border-violet hover:bg-violet hover:text-[#12061f] disabled:cursor-not-allowed disabled:opacity-40"
+            className="btn border-violet/60 text-[#d6f0f6] hover:border-violet hover:bg-violet hover:text-[#07111f] disabled:cursor-not-allowed disabled:opacity-40"
           >
             {downloaded ? "CSV downloaded" : "Download statistics (CSV)"}
           </button>
         </div>
-        <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
+        <p className="mt-2 text-[13px] leading-relaxed text-ink-mute">
           The CSV contains the derived statistical tables on this page (ensemble, exceedance, Sobol / PRCC, GEV,
           reliability, fragility, matrix). The browser holds no raw sample rows.
         </p>
         {state.error && (
-          <p className="mt-3 rounded-[8px] border border-signal/40 bg-signal/10 px-3 py-2 text-[11.5px] text-[#ffb3a3]" role="alert">
+          <p className="mt-3 rounded-md border border-signal/40 bg-signal/10 px-3 py-2 text-[12.5px] text-[#ffb3a3]" role="alert">
             {state.error}
           </p>
         )}
@@ -1060,7 +1059,7 @@ export default function StressBench({ lab, specs, features, active }) {
           <div className="h-[2px] w-full overflow-hidden bg-white/10" aria-hidden="true">
             <div className="load-bar" />
           </div>
-          <p className="mt-3 font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink-mute">
+          <p className="mt-3 text-[11.5px] text-ink-mute">
             Sampling the design box and fitting the ensemble statistics…
           </p>
         </section>

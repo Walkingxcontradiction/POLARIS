@@ -7,8 +7,8 @@ body,
 #root {
   height: 100%;
   margin: 0;
-  background: #070c18;
-  color: #e8eef7;
+  background: #07111f;
+  color: #f1f6fa;
   color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -19,59 +19,79 @@ body,
 }
 
 @layer components {
-  /* Glass card used across every view: deep navy, hairline border, soft blur. */
+  /* Flat panel: one surface colour, one hairline. No gradients or glows. */
   .sheet {
-    @apply rounded-[10px] border border-white/10 text-ink shadow-sheet backdrop-blur-md;
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0) 38%),
-      linear-gradient(160deg, rgba(22, 35, 58, 0.92) 0%, rgba(15, 24, 41, 0.9) 55%, rgba(11, 19, 34, 0.92) 100%);
+    @apply rounded-lg border border-ink-line bg-paper text-ink;
   }
   .kicker {
-    @apply font-mono text-[9.5px] font-medium uppercase tracking-[0.22em] text-ink-mute;
+    @apply text-[12px] font-medium text-ink-mute;
   }
 }
 
-/* ---------- KangriNAV shell: rail, columns, hero numbers ---------- */
-.rail-bg {
-  background:
-    radial-gradient(120% 60% at 0% 0%, rgba(56, 189, 248, 0.16) 0%, rgba(56, 189, 248, 0) 55%),
-    radial-gradient(90% 50% at 0% 100%, rgba(240, 86, 58, 0.1) 0%, rgba(240, 86, 58, 0) 60%),
-    linear-gradient(180deg, #0a1222 0%, #070c18 100%);
-}
-.col-bg {
-  background:
-    radial-gradient(90% 40% at 50% 0%, rgba(56, 189, 248, 0.1) 0%, rgba(56, 189, 248, 0) 70%),
-    radial-gradient(70% 35% at 100% 100%, rgba(240, 86, 58, 0.07) 0%, rgba(240, 86, 58, 0) 70%),
-    #0a1120;
-}
-.hero-num {
-  background: linear-gradient(180deg, #ffffff 0%, #cfe6ff 55%, #7dd3fc 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 6px 26px rgba(56, 189, 248, 0.28));
+/* Large readings: plain snow-white, tabular figures. Red is for critical only. */
+.hero-num,
+.hero-num-signal {
+  font-variant-numeric: tabular-nums;
+  color: #f1f6fa;
 }
 .hero-num-signal {
-  background: linear-gradient(180deg, #ffd9cf 0%, #ff8b72 55%, #f0563a 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 6px 26px rgba(240, 86, 58, 0.35));
+  color: #ee7d76;
 }
-.map-vignette {
-  background:
-    radial-gradient(120% 90% at 50% 45%, rgba(7, 12, 24, 0) 55%, rgba(7, 12, 24, 0.55) 100%),
-    linear-gradient(180deg, rgba(7, 12, 24, 0.75) 0%, rgba(7, 12, 24, 0) 16%);
+.font-display,
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }
-.brand-mark {
-  background: linear-gradient(150deg, #38bdf8 0%, #2563eb 55%, #0e2c44 100%);
-  box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.45), 0 8px 22px -8px rgba(56, 189, 248, 0.8);
+
+/* Real contour lines of the Gulmarg basin (backend/build_contours.py). */
+.contours {
+  background-color: #07111f;
+  background-image: linear-gradient(180deg, rgba(7, 17, 31, 0) 0, #07111f 620px), url("/contours.svg");
+  background-size: 100% 100%, max(1300px, 100%) auto;
+  background-position: top center;
+  background-repeat: no-repeat;
 }
+:where(button, a, input, summary, [tabindex]):focus-visible {
+  outline: 2px solid #56c4dc;
+  outline-offset: 2px;
+}
+
+/* ---------- KANGRI command bar, shared by every app ---------- */
+@layer components {
+.bar {
+  @apply relative z-[1200] flex h-14 shrink-0 items-stretch gap-6 border-b border-ink-line bg-[#0a1626] px-4;
+}
+.bar-tab {
+  @apply relative flex items-center whitespace-nowrap px-3 text-[13.5px] font-medium text-ink-soft transition-colors hover:text-white;
+}
+.bar-tab[aria-current="page"],
+.bar-tab[aria-selected="true"] {
+  @apply text-white;
+}
+.bar-tab[aria-current="page"]::after,
+.bar-tab[aria-selected="true"]::after {
+  content: "";
+  @apply absolute inset-x-3 bottom-0 h-[3px] rounded-t-sm bg-glacier;
+}
+.menu {
+  @apply absolute right-0 top-full z-[1400] mt-2 w-72 rounded-lg border border-ink-line bg-[#0e1c2e] p-2 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.8)];
+}
+.menu-item {
+  @apply flex min-h-[40px] w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-[13.5px] font-medium text-ink-soft transition-colors hover:bg-white/[0.07] hover:text-white;
+}
+.btn-primary {
+  @apply inline-flex min-h-[36px] items-center justify-center gap-2 rounded-md bg-glacier px-3.5 text-[13px] font-semibold text-[#07111f] transition-colors hover:bg-white;
+}
+.btn-quiet {
+  @apply inline-flex min-h-[36px] items-center justify-center gap-2 rounded-md border border-ink-line px-3 text-[13px] font-medium text-ink-soft transition-colors hover:border-ink-mute hover:text-white;
+}
+}
+
+/* ---------- KangriNAV shell: rail, columns, hero numbers ---------- */    
 
 /* ---------- Leaflet, dark-glass theming ---------- */
 .leaflet-container {
-  background: #070c18;
-  font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  background: #07111f;
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
   outline: none;
 }
 /* Satellite base map: Esri World Imagery tiles fading in as they load. The
@@ -83,12 +103,12 @@ body,
    they load. Scoped to the tile pane only — the transparent road-name PNG
    tiles sit in their own pane above the imagery and must stay transparent. */
 .map-sat .leaflet-tile-pane .leaflet-tile {
-  background: #070c18;
+  background: #07111f;
 }
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
   background: rgba(13, 21, 36, 0.96);
-  color: #e8eef7;
+  color: #f1f6fa;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 8px;
   box-shadow: 0 24px 50px -22px rgba(0, 0, 0, 0.9);
@@ -102,12 +122,12 @@ body,
   line-height: 1.45;
 }
 .leaflet-popup-close-button {
-  color: #8b9cb5 !important;
+  color: #8a9db3 !important;
 }
 .leaflet-tooltip.hub-tooltip,
 .leaflet-tooltip.coord-tooltip {
   background: rgba(13, 21, 36, 0.95);
-  color: #e8eef7;
+  color: #f1f6fa;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 6px;
   font-family: "IBM Plex Mono", ui-monospace, monospace;
@@ -120,13 +140,13 @@ body,
   border-top-color: rgba(13, 21, 36, 0.95);
 }
 .leaflet-tooltip.coord-tooltip {
-  background: #101a2d;
-  color: #e8eef7;
-  border-color: rgba(125, 211, 252, 0.4);
+  background: #0f2033;
+  color: #f1f6fa;
+  border-color: rgba(155, 220, 234, 0.4);
   letter-spacing: 0.04em;
 }
 .leaflet-tooltip-top.coord-tooltip::before {
-  border-top-color: #101a2d;
+  border-top-color: #0f2033;
 }
 
 /* Hillshade relief laid over the satellite textures. The shading is baked
@@ -171,36 +191,36 @@ body,
   width: 16px;
   height: 16px;
   border-radius: 9999px;
-  background: #cf432b;
+  background: #e5534b;
   border: 3px solid #f3efe4;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 0 0 rgba(207, 67, 43, 0.55);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 0 0 rgba(229, 83, 75, 0.55);
   animation: pin-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 @keyframes pin-pulse {
   0% {
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 0 0 rgba(207, 67, 43, 0.6);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 0 0 rgba(229, 83, 75, 0.6);
   }
   100% {
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 0 20px rgba(207, 67, 43, 0);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 0 20px rgba(229, 83, 75, 0);
   }
 }
 .hub-ring {
   width: 36px;
   height: 36px;
   border-radius: 9999px;
-  border: 2px solid #cf432b;
-  box-shadow: 0 0 0 2px rgba(243, 239, 228, 0.9), 0 0 0 0 rgba(207, 67, 43, 0.4);
+  border: 2px solid #e5534b;
+  box-shadow: 0 0 0 2px rgba(243, 239, 228, 0.9), 0 0 0 0 rgba(229, 83, 75, 0.4);
   animation: hub-ring 1.7s ease-in-out infinite;
 }
 @keyframes hub-ring {
   50% {
-    box-shadow: 0 0 0 2px rgba(243, 239, 228, 0.9), 0 0 0 10px rgba(207, 67, 43, 0.14);
+    box-shadow: 0 0 0 2px rgba(243, 239, 228, 0.9), 0 0 0 10px rgba(229, 83, 75, 0.14);
   }
 }
 .road-head {
   width: 11px;
   height: 11px;
-  background: #e6b34a;
+  background: #e9ae45;
   border: 2px solid #16191c;
   transform: rotate(45deg);
   box-shadow: 0 0 0 1px rgba(243, 239, 228, 0.8);
@@ -224,10 +244,10 @@ body,
   transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease;
 }
 .sit-pin.is-active {
-  background: #cf432b;
+  background: #e5534b;
   color: #f3efe4;
   border-color: #f3efe4;
-  box-shadow: 0 0 0 1px #16191c, 0 0 0 5px rgba(207, 67, 43, 0.32), 0 8px 16px -6px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 0 0 1px #16191c, 0 0 0 5px rgba(229, 83, 75, 0.32), 0 8px 16px -6px rgba(0, 0, 0, 0.9);
 }
 .sit-pin.is-dimmed {
   opacity: 0.72;
@@ -240,9 +260,9 @@ body,
   display: grid;
   place-items: center;
   border-radius: 9999px;
-  background: #cf432b;
+  background: #e5534b;
   border: 3px solid #f3efe4;
-  box-shadow: 0 0 0 1px #16191c, 0 0 0 6px rgba(207, 67, 43, 0.3), 0 8px 16px -6px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 0 0 1px #16191c, 0 0 0 6px rgba(229, 83, 75, 0.3), 0 8px 16px -6px rgba(0, 0, 0, 0.9);
   animation: pick-in 0.24s cubic-bezier(0.2, 1.35, 0.4, 1) both;
 }
 .sit-pick::after {
@@ -276,19 +296,19 @@ body,
   height: 18px;
   border-radius: 9999px;
   background: #f3efe4;
-  border: 3px solid #cf432b;
+  border: 3px solid #e5534b;
   box-shadow: 0 0 0 1px #16191c, 0 6px 14px -4px rgba(0, 0, 0, 0.9);
   animation: runner-pulse 1.1s ease-out infinite;
 }
 @keyframes runner-pulse {
   0% {
-    box-shadow: 0 0 0 1px #16191c, 0 0 0 0 rgba(207, 67, 43, 0.55), 0 6px 14px -4px rgba(0, 0, 0, 0.9);
+    box-shadow: 0 0 0 1px #16191c, 0 0 0 0 rgba(229, 83, 75, 0.55), 0 6px 14px -4px rgba(0, 0, 0, 0.9);
   }
   75% {
-    box-shadow: 0 0 0 1px #16191c, 0 0 0 9px rgba(207, 67, 43, 0), 0 6px 14px -4px rgba(0, 0, 0, 0.9);
+    box-shadow: 0 0 0 1px #16191c, 0 0 0 9px rgba(229, 83, 75, 0), 0 6px 14px -4px rgba(0, 0, 0, 0.9);
   }
   100% {
-    box-shadow: 0 0 0 1px #16191c, 0 0 0 0 rgba(207, 67, 43, 0), 0 6px 14px -4px rgba(0, 0, 0, 0.9);
+    box-shadow: 0 0 0 1px #16191c, 0 0 0 0 rgba(229, 83, 75, 0), 0 6px 14px -4px rgba(0, 0, 0, 0.9);
   }
 }
 
@@ -336,11 +356,11 @@ body,
   align-items: center;
   gap: 2px;
   padding: 10px 22px 11px;
-  border: 2px solid #cf432b;
-  outline: 1px solid rgba(207, 67, 43, 0.55);
+  border: 2px solid #e5534b;
+  outline: 1px solid rgba(229, 83, 75, 0.55);
   outline-offset: 3px;
   background: rgba(243, 239, 228, 0.94);
-  color: #cf432b;
+  color: #e5534b;
   text-align: center;
   box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.75);
   transform: rotate(-2.4deg);
@@ -360,7 +380,7 @@ body,
 .load-bar {
   width: 38%;
   height: 100%;
-  background: #cf432b;
+  background: #e5534b;
   animation: load-bar 1.1s ease-in-out infinite;
 }
 @keyframes load-bar {
@@ -387,8 +407,8 @@ input[type="range"].depth-slider::-webkit-slider-runnable-track {
   border-radius: 999px;
   background: linear-gradient(
     90deg,
-    var(--fill, #38bdf8) 0%,
-    var(--fill, #38bdf8) var(--pct, 25%),
+    var(--fill, #56c4dc) 0%,
+    var(--fill, #56c4dc) var(--pct, 25%),
     #2a3650 var(--pct, 25%),
     #2a3650 100%
   );
@@ -400,9 +420,9 @@ input[type="range"].depth-slider::-webkit-slider-thumb {
   width: 18px;
   height: 18px;
   border-radius: 999px;
-  background: #67e8f9;
-  border: 3px solid #0a1220;
-  box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.55), 0 0 12px rgba(56, 189, 248, 0.55);
+  background: #bfe8f1;
+  border: 3px solid #0a1626;
+  box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.55), 0 0 12px rgba(86, 196, 220, 0.55);
 }
 input[type="range"].depth-slider::-moz-range-track {
   height: 4px;
@@ -412,17 +432,17 @@ input[type="range"].depth-slider::-moz-range-track {
 input[type="range"].depth-slider::-moz-range-progress {
   height: 4px;
   border-radius: 999px;
-  background: var(--fill, #38bdf8);
+  background: var(--fill, #56c4dc);
 }
 input[type="range"].depth-slider::-moz-range-thumb {
   width: 14px;
   height: 14px;
   border-radius: 999px;
-  background: #67e8f9;
-  border: 3px solid #0a1220;
+  background: #bfe8f1;
+  border: 3px solid #0a1626;
 }
 input[type="range"].depth-slider:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.35);
+  box-shadow: 0 0 0 4px rgba(86, 196, 220, 0.35);
 }
 
 /* Thin cyan slider used by the map layers panel (matches the digital-twin look). */
@@ -440,8 +460,8 @@ input[type="range"].glass-slider::-webkit-slider-runnable-track {
   border-radius: 999px;
   background: linear-gradient(
     90deg,
-    #38bdf8 0%,
-    #38bdf8 var(--pct, 50%),
+    #56c4dc 0%,
+    #56c4dc var(--pct, 50%),
     #2a3650 var(--pct, 50%),
     #2a3650 100%
   );
@@ -453,9 +473,9 @@ input[type="range"].glass-slider::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   border-radius: 999px;
-  background: #67e8f9;
-  border: 2px solid #0a1220;
-  box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.45), 0 0 10px rgba(56, 189, 248, 0.6);
+  background: #bfe8f1;
+  border: 2px solid #0a1626;
+  box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.45), 0 0 10px rgba(86, 196, 220, 0.6);
 }
 input[type="range"].glass-slider::-moz-range-track {
   height: 3px;
@@ -465,17 +485,17 @@ input[type="range"].glass-slider::-moz-range-track {
 input[type="range"].glass-slider::-moz-range-progress {
   height: 3px;
   border-radius: 999px;
-  background: #38bdf8;
+  background: #56c4dc;
 }
 input[type="range"].glass-slider::-moz-range-thumb {
   width: 12px;
   height: 12px;
   border-radius: 999px;
-  background: #67e8f9;
-  border: 2px solid #0a1220;
+  background: #bfe8f1;
+  border: 2px solid #0a1626;
 }
 input[type="range"].glass-slider:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.35);
+  box-shadow: 0 0 0 4px rgba(86, 196, 220, 0.35);
 }
 
 /* ---------- Scrollbar ---------- */

@@ -106,45 +106,55 @@ function matchesPreset(places, lat, lng) {
 
 /* --------------------------------------------------------------------- shell */
 
-function Brand() {
-  return (
-    <span className="flex min-w-0 items-center gap-2.5">
-      <span className="brand-mark flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-          <path d="M3 18.5 9.6 7.2 13.3 13.6 15.8 9.6 21 18.5" stroke="#ffffff" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-          <circle cx="18.4" cy="5.8" r="2" fill="#ffffff" />
-        </svg>
-      </span>
-      <span className="flex min-w-0 flex-col items-start">
-        <span className="font-display text-[19px] font-semibold leading-none tracking-[0.04em] text-white">
-          Kangri<span className="bg-gradient-to-r from-[#7dd3fc] to-[#38bdf8] bg-clip-text text-transparent">NAV</span>
-        </span>
-        <span className="mt-1.5 whitespace-nowrap font-mono text-[7.5px] font-medium uppercase leading-none tracking-[0.15em] text-[#8b9cb5]">
-          Gulmarg winter help · phone app
-        </span>
-      </span>
-    </span>
-  );
-}
+const TABS = [
+  { id: "map", label: "Map", d: "M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21zM9 3v15.5M15 5.5V21" },
+  { id: "route", label: "Route", d: "M6 20.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM18 8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM8.5 18H15a3.2 3.2 0 0 0 0-6.4H9a3 3 0 0 1 0-6h6.5" },
+  { id: "weather", label: "Weather", d: "M7 16.5a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17 8a4.3 4.3 0 0 1 .3 8.500M8 20h.01M12 19v.01M12 21.500v.01M16 20h.01" },
+  { id: "about", label: "About", d: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5.500M12 7.700v.01" },
+];
 
-function Frame({ children, stickyBar }) {
+function Frame({ children, tab, onTab, result }) {
   return (
-    <div className="phone-bg relative flex min-h-[100svh] flex-col overflow-x-hidden font-sans text-ink">
-      <header className="sticky top-0 z-[900] border-b border-white/[0.07] bg-[#070c18]/90 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-[520px] items-center justify-between gap-2 px-4 py-2.5">
-          <a href="/" aria-label="KangriNAV phone app home" className="flex min-w-0 items-center text-left">
-            <Brand />
+    <div className="contours relative flex min-h-[100svh] flex-col font-sans text-ink">
+      <header className="sticky top-0 z-[900] border-b border-ink-line bg-[#0a1626]">
+        <div className="mx-auto flex h-12 w-full max-w-[520px] items-center justify-between gap-2 px-4">
+          <a href="/" aria-label="KangriNAV phone app home" className="flex items-center gap-2">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M1.5 19 9 5.5l4.2 7.4 2.6-4.2L22.5 19" stroke="#f1f6fa" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
+              <path d="M6 14.2h5.2M14.4 14.2h4" stroke="#56c4dc" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+            <span className="text-[16px] font-semibold tracking-[0.04em] text-white">KANGRI</span>
+            <span className="text-[14px] text-ink-soft">Nav</span>
           </a>
-          <a
-            href={LAB_URL}
-            className="chip min-h-[38px] shrink-0 border-[#c4b5fd]/45 px-3 py-1.5 text-[8px] text-[#e4dcff] transition hover:border-[#c4b5fd] hover:bg-violet hover:text-[#12082b]"
-          >
-            KangriLAB ↗
-          </a>
+          <span className="text-[12.5px] text-ink-soft">Simulation, not dispatch</span>
         </div>
       </header>
-      <main className="relative z-10 mx-auto flex w-full max-w-[520px] flex-1 flex-col gap-3 px-3.5 pb-28 pt-3.5 sm:px-4">{children}</main>
-      {stickyBar}
+      <main className={`mx-auto flex w-full max-w-[520px] flex-1 flex-col gap-3 ${tab ? "pb-40" : "px-4 pb-10"} ${tab && tab !== "map" ? "px-4 pt-4" : ""}`}>
+        {children}
+      </main>
+      {tab && (
+        <div className="fixed inset-x-0 bottom-0 z-[950] border-t border-ink-line bg-[#0a1626]">
+          <div className="mx-auto w-full max-w-[520px]">
+            {result}
+            <nav aria-label="Sections" className="grid grid-cols-4 pb-[env(safe-area-inset-bottom)]">
+              {TABS.map((x) => (
+                <button
+                  key={x.id}
+                  type="button"
+                  onClick={() => onTab(x.id)}
+                  aria-current={tab === x.id ? "page" : undefined}
+                  className="flex h-[58px] flex-col items-center justify-center gap-1 text-[12px] font-medium text-ink-mute transition-colors aria-[current=page]:text-glacier"
+                >
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d={x.d} />
+                  </svg>
+                  {x.label}
+                </button>
+              ))}
+            </nav>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -152,6 +162,11 @@ function Frame({ children, stickyBar }) {
 /* ---------------------------------------------------------------------- app */
 
 export default function App() {
+  const [tab, setTab] = useState("map");
+  const openTab = useCallback((id) => {
+    setTab(id);
+    window.scrollTo(0, 0);
+  }, []);
   // ---- shared situation (cached forecast + fixed reference places) ----
   const [situation, setSituation] = useState(null);
   const [sitError, setSitError] = useState(null);
@@ -428,7 +443,7 @@ export default function App() {
       kind,
       text: `SOS is routing only: it does not call, alert or dispatch anyone.${extra ? ` ${extra}` : ""} The line on the map is the modelled drive-and-walk route from ${fromLabel} to the nearest mapped hospital under ${Math.round(
         Number(effectiveDepth)
-      )} cm of lying snow; times are in Step 4 and Step 5 below. In a real emergency, tap Call 112 above to open your phone's dialler and call the local authorities.`,
+      )} cm of lying snow; times are on the Route tab. In a real emergency, tap Call 112 to open your phone's dialler and call the local authorities.`,
     });
   };
 
@@ -437,7 +452,7 @@ export default function App() {
    * that location"); with no tapped pin SOS ALWAYS reads the device's real
    * GPS position. If the device is outside the mapped area (for example not in
    * India, or not in Jammu & Kashmir) SOS says so and leaves the route alone —
-   * it does not quietly route from the place shown in Step 2.
+   * it does not quietly route from the place shown under the map.
    */
   const onSos = () => {
     if (tappedPin) {
@@ -465,7 +480,7 @@ export default function App() {
         if (fail.reason === "outside") {
           setReply({
             kind: "sos",
-            text: `${outsideGpsText(fail.lat, fail.lng)} SOS has not changed the route. If this is a real emergency, tap Call 112 above to open your phone's dialler (India's ERSS number). You can tap the map where you are, then press SOS again${chipNote}`,
+            text: `${outsideGpsText(fail.lat, fail.lng)} SOS has not changed the route. If this is a real emergency, tap Call 112 to open your phone's dialler (India's ERSS number). You can tap the map where you are, then press SOS again${chipNote}`,
             suggestions: fallback,
           });
           return;
@@ -536,7 +551,7 @@ export default function App() {
       nextView({ mode: "route" });
       setReply({
         kind: "info",
-        text: `Routing to the best mapped place for care at ${cm} cm lying snow: the recommendation is in Step 3 below.`,
+        text: `Routing to the best mapped place for care at ${cm} cm lying snow: see the Route tab.`,
       });
       return;
     }
@@ -577,7 +592,7 @@ export default function App() {
             : isForecast
               ? "the current forecast's modelled depth at Gulmarg town (a forecast, not a gauge reading)"
               : "a what-if depth you set"
-        }. Change it in Step 2.`,
+        }. Change it under the map.`,
       });
       return;
     }
@@ -649,9 +664,9 @@ export default function App() {
     return (
       <Frame>
         <section className="sheet mt-6 px-5 py-6" data-phone-error>
-          <p className="kicker text-signal">KangriNAV cannot reach Kangri Core</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">{sitError}</p>
-          <button type="button" onClick={() => setSitSeq((s) => s + 1)} className="btn mt-4 w-full border-glacier bg-glacier text-[#04121e]">
+          <p className="kicker">KangriNAV cannot reach Kangri Core</p>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-ink-soft">{sitError}</p>
+          <button type="button" onClick={() => setSitSeq((s) => s + 1)} className="btn mt-4 w-full border-glacier bg-glacier text-[#07111f]">
             Try again
           </button>
         </section>
@@ -663,9 +678,9 @@ export default function App() {
       <Frame>
         <section className="sheet mt-6 px-5 py-6">
           <p className="kicker">KangriNAV · Gulmarg</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">Reaching the shared KangriNAV model…</p>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-ink-soft">Reaching the shared KangriNAV model…</p>
           <div className="mt-3 h-[3px] w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-            <div className="h-full w-1/3 animate-pulse rounded-full bg-glacier" />
+            <div className="h-full w-1/3 rounded-full bg-glacier" />
           </div>
         </section>
       </Frame>
@@ -675,15 +690,15 @@ export default function App() {
   const snowingNow = Number(forecast?.current?.snowfall_cm) > 0;
   const careRoute = result?.care_route || null;
   const hub = careRoute?.hub || result?.recommended_care?.hub || null;
-  // What the map and Step 4 draw: the route to the active destination.
+  // What the map and the Route tab draw: the route to the active destination.
   const activeRoute = navDest === DEFAULT_DEST ? careRoute : destInfo?.route || null;
   const activeHub = navDest === DEFAULT_DEST ? hub : destInfo?.hub || null;
   const stickyLabel =
     navDest === "hospital"
-      ? "SOS route · nearest hospital · simulation"
+      ? "SOS route to the nearest hospital"
       : navDest !== DEFAULT_DEST
-        ? "Route to the facility you picked · simulation"
-        : "Best place for care · simulation";
+        ? "Route to the facility you picked"
+        : "Best place for care";
   const etaText =
     navDest !== DEFAULT_DEST && destInfo
       ? `${fmtBig(destInfo.snow_eta_min)} min to ${destInfo.hub.name}`
@@ -697,33 +712,26 @@ export default function App() {
 
   return (
     <Frame
-      stickyBar={
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[950] px-3.5 pb-[max(10px,env(safe-area-inset-bottom))]">
-          <div className="pointer-events-auto mx-auto flex w-full max-w-[492px] items-center justify-between gap-2 rounded-[14px] border border-white/12 bg-[#0b1426]/95 px-3 py-2 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.95)] backdrop-blur-md" data-sticky-result>
-            <div className="min-w-0">
-              <p className="font-mono text-[7.5px] font-medium uppercase tracking-[0.14em] text-ink-mute">{stickyLabel}</p>
-              <p className="truncate text-[12.5px] font-semibold text-white" data-sticky-text>
-                {etaText}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={shareLink}
-              className="btn min-h-[38px] shrink-0 border-glacier bg-glacier px-3 py-1.5 text-[#04121e] hover:bg-white"
-              aria-label="Share this scenario link"
-            >
-              {copied ? "Copied" : "Share"}
-            </button>
-          </div>
+      tab={tab}
+      onTab={openTab}
+      result={
+        <div className="flex items-center justify-between gap-3 border-b border-ink-line px-4 py-2" data-sticky-result>
+          <button type="button" onClick={() => openTab("route")} className="min-w-0 flex-1 text-left">
+            <span className="block text-[12px] text-ink-mute">{stickyLabel}</span>
+            <span className="block truncate text-[14.5px] font-semibold text-white" data-sticky-text>
+              {etaText}
+            </span>
+          </button>
+          <button type="button" onClick={shareLink} className="btn-quiet" aria-label="Share this scenario link">
+            {copied ? "Copied" : "Share"}
+          </button>
         </div>
       }
     >
-      <ForecastCard forecast={forecast} snowingNow={snowingNow} stale={Boolean(forecast?.is_stale)} />
-
       {sitCached && (
-        <section className="sheet border-[#fbbf24]/40 px-4 py-3" data-core-degraded role="status">
-          <p className="kicker text-[#fbbf24]">Cached on this device</p>
-          <p className="mt-1 text-[12px] leading-relaxed text-ink-soft">
+        <section className="sheet border-[#e9ae45]/40 px-4 py-3" data-core-degraded role="status">
+          <p className="kicker text-[#e9ae45]">Cached on this device</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
             Kangri Core is unreachable right now, so this is the last situation saved on this device (
             {fmtUtc(sitCached.savedAt)}). The forecast and place numbers may be out of date; no new prediction has been
             made.
@@ -731,6 +739,8 @@ export default function App() {
         </section>
       )}
 
+      {tab === "map" && (
+        <>
       <NavHero
         hubs={hubs}
         place={place}
@@ -752,6 +762,7 @@ export default function App() {
         destInfo={destInfo}
       />
 
+      <div className="flex flex-col gap-3 px-4">
       <PlacePicker
         places={places}
         value={placeId}
@@ -775,26 +786,36 @@ export default function App() {
         onChains={setChains}
         fromLink={fromLink}
       />
+      </div>
+
+        </>
+      )}
+
+      {tab === "weather" && (
+        <>
+          <ForecastCard forecast={forecast} snowingNow={snowingNow} stale={Boolean(forecast?.is_stale)} />
+          {result && <OutlookCard valley={result.valley_context} forecastCm={forecastCm} />}
+        </>
+      )}
 
       {simState.error && (
-        <p className="rounded-[10px] border border-signal/40 bg-signal/10 px-3 py-2 text-[12px] text-[#ffb3a3]" role="alert">
+        <p className="mx-4 rounded-md border border-signal/40 bg-signal/10 px-3 py-2 text-[13px] text-[#ffb3a3]" role="alert">
           {simState.error}
         </p>
       )}
 
-      {result && (
+      {result && tab === "route" && (
         <>
           <CareCard result={result} loading={simState.loading} who="you" />
 
           <section className="sheet px-4 pb-4 pt-4" data-route-card>
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="kicker text-[#8fd8ff]">
-                  Step 5 · The route{navDest === "hospital" ? " · SOS to the nearest hospital" : navDest !== DEFAULT_DEST ? " · to the facility you picked" : ""}
-                </p>
-                <h2 className="mt-1 font-display text-[19px] font-semibold leading-tight tracking-[-0.01em] text-white">How the model gets there</h2>
+                <h2 className="text-[19px] font-semibold leading-tight text-white">
+                  Route to {activeHub?.name || "care"}
+                </h2>
               </div>
-              {simState.loading && <span className="mt-1 font-mono text-[8px] uppercase tracking-[0.12em] text-glacier">Updating…</span>}
+              {simState.loading && <span className="mt-1 text-[11px] text-glacier">Updating…</span>}
             </div>
             <div className="mt-3">
               <RouteMap
@@ -805,11 +826,11 @@ export default function App() {
                 fitKey={`${place.id}-${Math.round(Number(effectiveDepth))}-${chains ? 1 : 0}-${navDest}-${activeHub?.id || ""}`}
               />
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[8px] uppercase tracking-[0.08em] text-ink-mute">
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-mute">
               <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full bg-glacier" aria-hidden="true" /> You are here</span>
               <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full bg-signal" aria-hidden="true" /> {activeHub?.name || "Place for care"}</span>
               <span className="flex items-center gap-1"><span className="h-[2px] w-4 rounded bg-glacier" aria-hidden="true" /> driven</span>
-              <span className="flex items-center gap-1"><span className="h-[2px] w-4 rounded bg-[#e879f9]" aria-hidden="true" /> walked</span>
+              <span className="flex items-center gap-1"><span className="h-[2px] w-4 rounded bg-[#cf7be0]" aria-hidden="true" /> walked</span>
               <span className="flex items-center gap-1"><span className="h-[2px] w-4 rounded bg-moss" aria-hidden="true" /> foot approach</span>
             </div>
             <DelayCard careRoute={activeRoute} delayModel={result.delay_model} hubName={activeHub?.name || "the recommended place"} />
@@ -819,25 +840,41 @@ export default function App() {
 
           <NearestHospital nh={result.nearest_hospital} />
 
-          <OutlookCard valley={result.valley_context} forecastCm={forecastCm} />
+        </>
+      )}
 
-          <AiCard result={result} chainsOn={chains} />
-
-          <CoreSource contract={result.contract} />
-
-          <p className="px-1 pb-2 text-[11px] leading-relaxed text-[#5d6f89]">
-            {result.disclaimer ||
+      {tab === "about" && (
+        <>
+          <section className="sheet px-4 py-4 text-[13.5px] leading-relaxed text-ink-soft">
+            <h2 className="text-[19px] font-semibold text-white">What this app does</h2>
+            <p className="mt-2">
+              It draws a modelled route to mapped care at a chosen snow depth. It does not call, alert or dispatch anyone,
+              and the route is not live road status.
+            </p>
+            <p className="mt-2">
+              The search box matches place names and a few commands with rules on this device. It is not an AI model.
+              Facility positions are OpenStreetMap records, which do not confirm that a facility is open or staffed.
+            </p>
+          </section>
+          {result && <AiCard result={result} chainsOn={chains} />}
+          {result && <CoreSource contract={result.contract} />}
+          <div className="grid grid-cols-2 gap-2">
+            <a href={TWIN_URL} className="btn-quiet min-h-[44px]">KANGRI Operations</a>
+            <a href={LAB_URL} className="btn-quiet min-h-[44px]">KangriLAB</a>
+          </div>
+          <p className="text-[12.5px] leading-relaxed text-ink-mute">
+            {result?.disclaimer ||
               "Simulation only. Travel times are free-flow model estimates from mapped roads and assumed speeds, with no traffic, ploughing progress or driver behaviour. Not a guarantee of response time. In an emergency call the local authorities."}
           </p>
         </>
       )}
 
-      {!result && !simState.error && (
+      {!result && !simState.error && tab === "route" && (
         <section className="sheet px-4 py-5">
-          <p className="kicker text-[#8fd8ff]">Running the road model</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">Routing from {place.name} at {Math.round(Number(effectiveDepth))} cm lying snow…</p>
+          <p className="kicker">Running the road model</p>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-ink-soft">Routing from {place.name} at {Math.round(Number(effectiveDepth))} cm lying snow…</p>
           <div className="mt-3 h-[3px] w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-            <div className="h-full w-1/3 animate-pulse rounded-full bg-glacier" />
+            <div className="h-full w-1/3 rounded-full bg-glacier" />
           </div>
         </section>
       )}
@@ -853,24 +890,24 @@ function CoreSource({ contract }) {
   const assumptions = Array.isArray(contract.assumptions) ? contract.assumptions.slice(0, 4) : [];
   return (
     <section className="sheet px-4 py-3" data-core-provenance>
-      <p className="kicker text-[#8fd8ff]">Where these numbers come from</p>
+      <p className="kicker">Where these numbers come from</p>
       {bLine && (
         <p
-          className="mt-1.5 text-[11px] font-semibold leading-relaxed text-ink"
+          className="mt-1.5 text-[12px] font-semibold leading-relaxed text-ink"
           data-basis
           data-hypothetical={contract.hypothetical === true ? "true" : "false"}
         >
           {bLine}
         </p>
       )}
-      <p className="mt-1.5 text-[11px] leading-relaxed text-ink-soft">
+      <p className="mt-1.5 text-[12px] leading-relaxed text-ink-soft">
         {provenanceLine(contract)}
       </p>
       {fLine && (
-        <p className="mt-1 text-[11px] leading-relaxed text-ink-mute">{fLine}</p>
+        <p className="mt-1 text-[12px] leading-relaxed text-ink-mute">{fLine}</p>
       )}
       {assumptions.length > 0 && (
-        <ul className="mt-2 list-disc space-y-0.5 pl-4 text-[11px] leading-relaxed text-ink-mute">
+        <ul className="mt-2 list-disc space-y-0.5 pl-4 text-[12px] leading-relaxed text-ink-mute">
           {assumptions.map((a) => (
             <li key={a}>{a}</li>
           ))}

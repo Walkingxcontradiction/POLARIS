@@ -9,7 +9,7 @@ export default function Toast({ toast }) {
     >
       <div
         key={toast.id}
-        className="geoff-toast flex items-center gap-2 border border-ink/25 bg-paper px-3.5 py-2 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-ink shadow-sheet"
+        className="geoff-toast flex items-center gap-2 border border-ink/25 bg-paper px-3.5 py-2 text-[11.5px] font-semibold text-ink shadow-sheet"
       >
         <span className="inline-block h-1.5 w-1.5 shrink-0 rotate-45 bg-signal" aria-hidden="true" />
         {toast.text}

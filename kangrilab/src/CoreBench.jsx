@@ -65,7 +65,7 @@ function contractLine(c) {
   ].filter(Boolean);
   return (
     <p
-      className="mt-3 text-[12px] leading-relaxed text-ink-mute"
+      className="mt-3 text-[13px] leading-relaxed text-ink-mute"
       data-core-contract
       data-core-execution={ex.mode || ""}
       data-core-computed={ex.computed === true ? "true" : "false"}
@@ -134,20 +134,19 @@ function ImpactPlaces({ active, features }) {
 
   return (
     <section className="sheet relative overflow-hidden px-5 pb-5 pt-5 sm:px-6" data-core-impact>
-      <span className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-signal via-violet to-transparent" aria-hidden="true" />
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="max-w-[62ch]">
-          <p className="kicker text-signal">Geographical outcomes · Kangri Core</p>
+          <p className="kicker">Geographical outcomes · Kangri Core</p>
           <h2 className="mt-1 font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] text-white">
             What this storm does, place by place
           </h2>
-          <p className="mt-2 text-[11.5px] leading-relaxed text-ink-soft">
+          <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
             Core takes this storm&apos;s fresh snow from the full road-network valley outlook and runs the road graph at each
             reference place, chains off. It is a point simulation on the same network the citizen app uses, not a per-place
             forecast.
           </p>
         </div>
-        <div className="text-right font-mono text-[9px] uppercase tracking-[0.1em] text-ink-mute">
+        <div className="text-right text-[11px] text-ink-mute">
           {state.loading && <span className="text-glacier">Running places…</span>}
           {!state.loading && data && (
             <span>
@@ -162,13 +161,13 @@ function ImpactPlaces({ active, features }) {
       </div>
 
       {fallback.used && (
-        <p className="mt-3 rounded-[8px] border border-[#fbbf24]/45 bg-[#fbbf24]/[0.07] px-3 py-2 text-[11px] leading-relaxed text-[#fde9b8]" data-core-impact-fallback>
+        <p className="mt-3 rounded-md border border-[#e9ae45]/45 bg-[#e9ae45]/[0.07] px-3 py-2 text-[12px] leading-relaxed text-[#fde9b8]" data-core-impact-fallback>
           {fallback.label || "Full road-network run unavailable: fresh snow is the surrogate's estimate."}
         </p>
       )}
 
       {state.error && !data && (
-        <p className="mt-3 rounded-[8px] border border-signal/40 bg-signal/[0.06] px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
+        <p className="mt-3 rounded-md border border-signal/40 bg-signal/[0.06] px-3 py-2 text-[12px] leading-relaxed text-ink-soft">
           Kangri Core did not answer: {state.error}. No impact numbers are shown.
         </p>
       )}
@@ -177,7 +176,7 @@ function ImpactPlaces({ active, features }) {
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left" data-core-impact-table>
             <thead>
-              <tr className="border-b border-white/10 font-mono text-[8px] uppercase tracking-[0.1em] text-ink-mute">
+              <tr className="border-b border-white/10 text-[11px] text-ink-mute">
                 <th className="py-1.5 pr-3 font-medium">Place</th>
                 <th className="py-1.5 pr-3 font-medium">Elev.</th>
                 <th className="py-1.5 pr-3 font-medium">Journey to care</th>
@@ -188,32 +187,32 @@ function ImpactPlaces({ active, features }) {
             </thead>
             <tbody>
               {places.map((p) => (
-                <tr key={p.id} className="border-b border-white/[0.06] text-[11px] text-ink-soft" data-place={p.id}>
+                <tr key={p.id} className="border-b border-white/[0.06] text-[12px] text-ink-soft" data-place={p.id}>
                   <td className="py-2 pr-3">
                     <span className="font-medium text-white">{p.name}</span>
-                    <span className="block font-mono text-[8px] uppercase tracking-[0.08em] text-ink-mute">{p.note}</span>
+                    <span className="block text-[11px] text-ink-mute">{p.note}</span>
                   </td>
-                  <td className="py-2 pr-3 font-mono text-[10px] tabular-nums">{p.elevation_m != null ? `${Math.round(p.elevation_m)} m` : "—"}</td>
-                  <td className="py-2 pr-3 font-mono text-[10px] tabular-nums text-white">
+                  <td className="py-2 pr-3 text-[11.5px] tabular-nums">{p.elevation_m != null ? `${Math.round(p.elevation_m)} m` : "—"}</td>
+                  <td className="py-2 pr-3 text-[11.5px] tabular-nums text-white">
                     {p.snow_eta_min != null ? `${fmt(p.snow_eta_min, 1)} min` : "—"}
                     {p.delay_min != null && <span className="ml-1 text-ink-mute">(+{fmt(p.delay_min, 1)})</span>}
                   </td>
-                  <td className="py-2 pr-3 font-mono text-[9px] uppercase tracking-[0.08em]">{p.eta_mode || "—"}</td>
-                  <td className="py-2 pr-3 font-mono text-[9px] uppercase tracking-[0.08em]">
-                    <span className={p.risk_level === "high" || p.risk_level === "severe" ? "text-signal" : p.risk_level === "moderate" ? "text-[#fbbf24]" : "text-[#34d399]"}>
+                  <td className="py-2 pr-3 text-[11px]">{(MODE[p.eta_mode] || p.eta_mode || "—") + (p.off_road_rescue ? ", then on foot" : "")}</td>
+                  <td className="py-2 pr-3 text-[11px]">
+                    <span className={p.risk_level === "critical" || p.risk_level === "severe" ? "font-semibold text-signal" : p.risk_level === "high" ? "text-signal" : p.risk_level === "moderate" ? "text-[#e9ae45]" : "text-[#6bbf9f]"}>
                       {p.risk_level || "—"}
                     </span>
                     {p.vehicle_accessible === false && <span className="ml-1 text-signal">· no vehicle</span>}
                   </td>
-                  <td className="py-2 font-mono text-[9px] uppercase tracking-[0.08em]">
+                  <td className="py-2 text-[11px]">
                     {p.recommended_care || "—"}
-                    {p.off_road_rescue && <span className="ml-1 text-[#fbbf24]">· off-road</span>}
+                    {p.off_road_rescue && <span className="ml-1 text-[#e9ae45]">· off-road</span>}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-mute">
             {data.note}
           </p>
           {contractLine(data.contract)}
@@ -224,6 +223,8 @@ function ImpactPlaces({ active, features }) {
 }
 
 /* ------------------------------------------------------ scenarios + compare */
+
+const MODE = { vehicle: "Vehicle", mixed_vehicle_and_foot: "Vehicle and foot", foot: "On foot", walking: "On foot" };
 
 function Scenarios({ active, features, defaults, presetName }) {
   const [name, setName] = useState("");
@@ -316,18 +317,17 @@ function Scenarios({ active, features, defaults, presetName }) {
 
   return (
     <section className="sheet relative overflow-hidden px-5 pb-5 pt-5 sm:px-6" data-core-scenarios>
-      <span className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-violet via-glacier to-transparent" aria-hidden="true" />
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="max-w-[62ch]">
-          <p className="kicker text-[#c4b3fd]">Scenario records · Kangri Core</p>
+          <p className="kicker">Scenario records · Kangri Core</p>
           <h2 className="mt-1 font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] text-white">
             Save a storm, reproduce it, compare two
           </h2>
-          <p className="mt-2 text-[11.5px] leading-relaxed text-ink-soft">
+          <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
             A record stores the exact levers, design box, sample size and seed. Re-saving the same storm returns the same
             id and the same numbers, so anyone can reproduce a result from its id. The id itself encodes the canonical spec:
             a cold instance that never saw the record can rebuild it from the id alone (labelled{" "}
-            <span className="font-mono text-[10px] text-ink">recomputed_from_id</span>: recomputation, not storage).
+            <span className="text-[11.5px] text-ink">recomputed_from_id</span>: recomputation, not storage).
           </p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
@@ -338,14 +338,14 @@ function Scenarios({ active, features, defaults, presetName }) {
             placeholder="Scenario name (optional)"
             aria-label="Scenario name"
             maxLength={80}
-            className="min-w-[180px] flex-1 rounded-[8px] border border-white/15 bg-[#0a1220]/80 px-3 py-2 text-[12px] text-white placeholder:text-ink-mute focus:border-glacier focus:outline-none"
+            className="min-w-[180px] flex-1 rounded-md border border-white/15 bg-[#0a1626]/80 px-3 py-2 text-[13px] text-white placeholder:text-ink-mute focus:border-glacier focus:outline-none"
           />
           <button
             type="button"
             onClick={save}
             disabled={saving}
             data-core-save
-            className="btn border-glacier bg-glacier text-[#04121e] hover:border-white hover:bg-white disabled:opacity-60"
+            className="btn border-glacier bg-glacier text-[#07111f] hover:border-white hover:bg-white disabled:opacity-60"
           >
             {saving ? "Recording…" : "Record this storm"}
           </button>
@@ -354,10 +354,10 @@ function Scenarios({ active, features, defaults, presetName }) {
 
       {list.persistence && (
         <p
-          className="mt-3 text-[12px] leading-relaxed text-ink-mute"
+          className="mt-3 text-[13px] leading-relaxed text-ink-mute"
           data-core-persistence={list.persistence.backend}
         >
-          <span className={durable ? "text-moss" : "text-[#fbbf24]"}>
+          <span className={durable ? "text-moss" : "text-[#e9ae45]"}>
             persistence: {durable ? "durable key/value store" : "this instance only"}
           </span>{" "}
           · {list.persistence.note}
@@ -365,22 +365,22 @@ function Scenarios({ active, features, defaults, presetName }) {
       )}
 
       {saveErr && (
-        <p className="mt-3 rounded-[8px] border border-signal/40 bg-signal/[0.06] px-3 py-2 text-[11px] text-ink-soft">
+        <p className="mt-3 rounded-md border border-signal/40 bg-signal/[0.06] px-3 py-2 text-[12px] text-ink-soft">
           Kangri Core did not record the scenario: {saveErr}
         </p>
       )}
 
       {saved && (
-        <div className="mt-3 rounded-[10px] border border-glacier/40 bg-glacier/[0.06] px-3.5 py-3" data-core-saved={saved.id}>
+        <div className="mt-3 rounded-md border border-glacier/40 bg-glacier/[0.06] px-3.5 py-3" data-core-saved={saved.id}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-[#9ed9ff]">
+            <p className="text-[11px] text-[#bfe6f0]">
               Recorded · <span className="text-white">{saved.name}</span>
             </p>
-            <span className="rounded-full border border-glacier/50 px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.1em] text-white" data-core-saved-id>
+            <span className="rounded-md border border-glacier/50 px-2 py-0.5 text-[11px] text-white" data-core-saved-id>
               {saved.id}
             </span>
           </div>
-          <div className="mt-2 grid gap-x-6 gap-y-1 font-mono text-[9px] text-ink-soft sm:grid-cols-2">
+          <div className="mt-2 grid gap-x-6 gap-y-1 text-[11px] text-ink-soft sm:grid-cols-2">
             <span>
               fresh snow <span className="text-white">{fmt(saved.outlook?.prediction?.loading_snow_cm, 1)} cm</span>{" "}
               <span className="text-ink-mute">({saved.outlook?.method === "road_network" ? "full road network" : "surrogate fallback"})</span>
@@ -392,14 +392,14 @@ function Scenarios({ active, features, defaults, presetName }) {
             <span>stress (first limit state) p_fail {fmt((saved.stress?.reliability?.states?.[0]?.p_fail ?? 1) * 100, 1)}%</span>
           </div>
           {saved.outlook?.fallback?.used && (
-            <p className="mt-2 rounded-[8px] border border-[#fbbf24]/45 bg-[#fbbf24]/[0.07] px-3 py-2 text-[10.5px] leading-relaxed text-[#fde9b8]">
+            <p className="mt-2 rounded-md border border-[#e9ae45]/45 bg-[#e9ae45]/[0.07] px-3 py-2 text-[12px] leading-relaxed text-[#fde9b8]">
               {saved.outlook?.fallback?.label}
             </p>
           )}
-          <p className="mt-2 text-[12px] leading-relaxed text-ink-mute" data-core-saved-persistence={saved.persistence?.retrieval || ""}>
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-mute" data-core-saved-persistence={saved.persistence?.retrieval || ""}>
             {persistenceLine(saved.persistence)}
           </p>
-          <p className="mt-1 text-[12px] leading-relaxed text-ink-mute">
+          <p className="mt-1 text-[13px] leading-relaxed text-ink-mute">
             Reproduce: POST /v1/scenarios with the same storm_params, band, n, seed and model returns this id and identical outputs.
           </p>
           {contractLine(saved.contract)}
@@ -408,12 +408,12 @@ function Scenarios({ active, features, defaults, presetName }) {
 
       <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
         <label className="block">
-          <span className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute">Scenario A (baseline)</span>
+          <span className="text-[11px] text-ink-mute">Scenario A (baseline)</span>
           <select
             value={a}
             onChange={(e) => setA(e.target.value)}
             aria-label="Scenario A"
-            className="mt-1 w-full rounded-[8px] border border-white/15 bg-[#0a1220] px-3 py-2 text-[11.5px] text-white focus:border-glacier focus:outline-none"
+            className="mt-1 w-full rounded-md border border-white/15 bg-[#0a1626] px-3 py-2 text-[12.5px] text-white focus:border-glacier focus:outline-none"
           >
             {options.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
@@ -421,12 +421,12 @@ function Scenarios({ active, features, defaults, presetName }) {
           </select>
         </label>
         <label className="block">
-          <span className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute">Scenario B (compared against A)</span>
+          <span className="text-[11px] text-ink-mute">Scenario B (compared against A)</span>
           <select
             value={b}
             onChange={(e) => setB(e.target.value)}
             aria-label="Scenario B"
-            className="mt-1 w-full rounded-[8px] border border-white/15 bg-[#0a1220] px-3 py-2 text-[11.5px] text-white focus:border-glacier focus:outline-none"
+            className="mt-1 w-full rounded-md border border-white/15 bg-[#0a1626] px-3 py-2 text-[12.5px] text-white focus:border-glacier focus:outline-none"
           >
             {options.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
@@ -444,13 +444,13 @@ function Scenarios({ active, features, defaults, presetName }) {
         >
           {cmp.loading ? "Comparing…" : "Compare A → B"}
         </button>
-        <span className="font-mono text-[8.5px] uppercase tracking-[0.08em] text-ink-mute">
+        <span className="text-[11px] text-ink-mute">
           {labelOf(a)} → {labelOf(b)}
         </span>
       </div>
 
       {cmp.error && (
-        <p className="mt-3 rounded-[8px] border border-signal/40 bg-signal/[0.06] px-3 py-2 text-[11px] text-ink-soft">
+        <p className="mt-3 rounded-md border border-signal/40 bg-signal/[0.06] px-3 py-2 text-[12px] text-ink-soft">
           Kangri Core did not compare these storms: {cmp.error}
         </p>
       )}
@@ -459,7 +459,7 @@ function Scenarios({ active, features, defaults, presetName }) {
         <div className="mt-3 overflow-x-auto" data-core-compare-table>
           <table className="w-full text-left">
             <thead>
-              <tr className="border-b border-white/10 font-mono text-[8px] uppercase tracking-[0.1em] text-ink-mute">
+              <tr className="border-b border-white/10 text-[11px] text-ink-mute">
                 <th className="py-1.5 pr-3 font-medium">Outcome</th>
                 <th className="py-1.5 pr-3 text-right font-medium">A</th>
                 <th className="py-1.5 pr-3 text-right font-medium">B</th>
@@ -471,22 +471,22 @@ function Scenarios({ active, features, defaults, presetName }) {
               {Object.entries(cmp.data.targets || {}).map(([k, t]) => {
                 const meta = COMPARE_META[k] || { label: k, unit: "", dec: 1 };
                 return (
-                  <tr key={k} className="border-b border-white/[0.06] text-[11px] text-ink-soft" data-compare-target={k}>
+                  <tr key={k} className="border-b border-white/[0.06] text-[12px] text-ink-soft" data-compare-target={k}>
                     <td className="py-2 pr-3">
-                      {meta.label} <span className="font-mono text-[8px] uppercase text-ink-mute">{meta.unit}</span>
+                      {meta.label} <span className="text-[11px] text-ink-mute">{meta.unit}</span>
                     </td>
-                    <td className="py-2 pr-3 text-right font-mono text-[10px] tabular-nums">{fmt(t.a, meta.dec)}</td>
-                    <td className="py-2 pr-3 text-right font-mono text-[10px] tabular-nums text-white">{fmt(t.b, meta.dec)}</td>
-                    <td className={`py-2 pr-3 text-right font-mono text-[10px] tabular-nums ${Number(t.delta) > 0 ? "text-[#fbbf24]" : Number(t.delta) < 0 ? "text-[#34d399]" : "text-ink-mute"}`}>
+                    <td className="py-2 pr-3 text-right text-[11.5px] tabular-nums">{fmt(t.a, meta.dec)}</td>
+                    <td className="py-2 pr-3 text-right text-[11.5px] tabular-nums text-white">{fmt(t.b, meta.dec)}</td>
+                    <td className={`py-2 pr-3 text-right text-[11.5px] tabular-nums ${Number(t.delta) > 0 ? "text-[#e9ae45]" : Number(t.delta) < 0 ? "text-[#6bbf9f]" : "text-ink-mute"}`}>
                       {fmt(t.delta, meta.dec, true)}
                     </td>
-                    <td className="py-2 text-right font-mono text-[10px] tabular-nums text-ink-mute">{t.pct == null ? "—" : `${fmt(t.pct, 1, true)}%`}</td>
+                    <td className="py-2 text-right text-[11.5px] tabular-nums text-ink-mute">{t.pct == null ? "—" : `${fmt(t.pct, 1, true)}%`}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-          <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-mute">
             {cmp.data.note}
           </p>
           {contractLine(cmp.data.contract)}
@@ -495,14 +495,14 @@ function Scenarios({ active, features, defaults, presetName }) {
 
       {list.rows.length > 0 && (
         <div className="mt-4" data-core-scenarios-list>
-          <p className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute">
+          <p className="text-[11px] text-ink-mute">
             {durable ? "Recorded in the durable store" : "Recorded in this Core instance"} ({list.rows.length})
           </p>
           <ul className="mt-1.5 flex flex-wrap gap-1.5">
             {list.rows.map((r) => (
               <li
                 key={r.id}
-                className="rounded-full border border-white/12 bg-white/[0.03] px-2.5 py-1 font-mono text-[8.5px] uppercase tracking-[0.06em] text-ink-soft"
+                className="rounded-md border border-ink-line bg-white/[0.03] px-2.5 py-1 text-[11px] text-ink-soft"
                 title={`fresh snow ${fmt(r.prediction?.loading_snow_cm, 1)} cm · losing access ${fmt(r.prediction?.n_losing_access, 0)} of ${SETTLEMENTS}`}
               >
                 {r.name} · <span className="text-white">{r.id}</span>
@@ -546,18 +546,18 @@ function ModelCard() {
     <section className="sheet px-5 pb-5 pt-5 sm:px-6" data-core-model>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="max-w-[62ch]">
-          <p className="kicker text-glacier">Model evaluation · Kangri Core</p>
+          <p className="kicker">Model evaluation · Kangri Core</p>
           <h2 className="mt-1 font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] text-white">
             The race, target by target
           </h2>
-          <p className="mt-2 text-[11.5px] leading-relaxed text-ink-soft">
+          <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
             Held-out scores for every reported head, read from the loaded artifact. The boosted trees win the mean and
             remain the selected surrogate; the neural network is a live comparison. The valley outlook itself is the full
             road-network run, with the surrogate shown beside it as a comparison.
           </p>
         </div>
         {d?.race && (
-          <p className="rounded-[8px] border border-white/10 bg-white/[0.03] px-3 py-2 font-mono text-[9px] leading-relaxed text-ink-soft">
+          <p className="rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
             mean held-out R² · <span className="text-white">{d.race.winner}</span> {fmt(d.race.winner_mean_heldout_r2, 3)} vs{" "}
             <span className="text-white">{d.race.runner_up}</span> {fmt(d.race.runner_up_mean_heldout_r2, 3)}
             <br />
@@ -567,7 +567,7 @@ function ModelCard() {
       </div>
 
       {state.error && (
-        <p className="mt-3 rounded-[8px] border border-signal/40 bg-signal/[0.06] px-3 py-2 text-[11px] text-ink-soft">
+        <p className="mt-3 rounded-md border border-signal/40 bg-signal/[0.06] px-3 py-2 text-[12px] text-ink-soft">
           Kangri Core did not answer: {state.error}. No scores are shown, including cached ones.
         </p>
       )}
@@ -578,7 +578,7 @@ function ModelCard() {
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left" data-core-model-table>
               <thead>
-                <tr className="border-b border-white/10 font-mono text-[8px] uppercase tracking-[0.1em] text-ink-mute">
+                <tr className="border-b border-white/10 text-[11px] text-ink-mute">
                   <th className="py-1.5 pr-3 font-medium">Output head</th>
                   <th className="py-1.5 pr-3 text-right font-medium">{winner?.name || "Selected"} R²</th>
                   <th className="py-1.5 pr-3 text-right font-medium">{winner?.name || "Selected"} MAE</th>
@@ -591,19 +591,19 @@ function ModelCard() {
                   const w = winner?.heads?.[k] || {};
                   const o = other?.heads?.[k] || {};
                   return (
-                    <tr key={k} className="border-b border-white/[0.06] text-[11px] text-ink-soft">
+                    <tr key={k} className="border-b border-white/[0.06] text-[12px] text-ink-soft">
                       <td className="py-1.5 pr-3">{HEAD_LABELS[k] || k}</td>
-                      <td className="py-1.5 pr-3 text-right font-mono text-[10px] tabular-nums text-white">{fmt(w.r2, 3)}</td>
-                      <td className="py-1.5 pr-3 text-right font-mono text-[10px] tabular-nums">{fmt(w.mae, 2)}</td>
-                      <td className="py-1.5 pr-3 text-right font-mono text-[10px] tabular-nums">{fmt(o.r2, 3)}</td>
-                      <td className="py-1.5 text-right font-mono text-[10px] tabular-nums">{fmt(o.mae, 2)}</td>
+                      <td className="py-1.5 pr-3 text-right text-[11.5px] tabular-nums text-white">{fmt(w.r2, 3)}</td>
+                      <td className="py-1.5 pr-3 text-right text-[11.5px] tabular-nums">{fmt(w.mae, 2)}</td>
+                      <td className="py-1.5 pr-3 text-right text-[11.5px] tabular-nums">{fmt(o.r2, 3)}</td>
+                      <td className="py-1.5 text-right text-[11.5px] tabular-nums">{fmt(o.mae, 2)}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-mute">
             {d.note} Artifact {d.artifact?.model_version}
             {d.artifact?.surrogate_sha256_12 ? ` · sha256 ${d.artifact.surrogate_sha256_12}` : ""}
             {d.artifact?.generated_at_utc ? ` · fitted ${d.artifact.generated_at_utc}` : ""}
@@ -647,21 +647,20 @@ function ValidationReport() {
 
   return (
     <section className="sheet relative overflow-hidden px-5 pb-5 pt-5 sm:px-6" data-core-validation>
-      <span className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#a78bfa] via-glacier to-transparent" aria-hidden="true" />
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="max-w-[64ch]">
-          <p className="kicker text-[#c4b3fd]">Validation &amp; uncertainty · Kangri Core</p>
+          <p className="kicker">Validation &amp; uncertainty · Kangri Core</p>
           <h2 className="mt-1 font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] text-white">
             How far to trust the emulator
           </h2>
-          <p className="mt-2 text-[11.5px] leading-relaxed text-ink-soft">
+          <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
             {v?.method?.scheme || "Cross-validation over the design runs"}. Constant, ridge, a neural network and the boosted
             trees are all scored against the full road-network model on held-out runs. These numbers measure emulator
             fidelity inside the lever design box, not forecast skill and not validation against observations.
           </p>
         </div>
         {v && (
-          <p className="rounded-[8px] border border-white/10 bg-white/[0.03] px-3 py-2 font-mono text-[9px] leading-relaxed text-ink-soft">
+          <p className="rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
             {ds.n_rows} runs · {v.method?.n_folds}-fold CV · seed {ds.seed}
             <br />
             forecast fingerprint <span className="text-white">{ds.forecast_fingerprint}</span>
@@ -672,7 +671,7 @@ function ValidationReport() {
       </div>
 
       {state.error && (
-        <p className="mt-3 rounded-[8px] border border-signal/40 bg-signal/[0.06] px-3 py-2 text-[11px] text-ink-soft">
+        <p className="mt-3 rounded-md border border-signal/40 bg-signal/[0.06] px-3 py-2 text-[12px] text-ink-soft">
           Kangri Core did not answer: {state.error}. No validation numbers are shown.
         </p>
       )}
@@ -683,7 +682,7 @@ function ValidationReport() {
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left" data-core-validation-table>
               <thead>
-                <tr className="border-b border-white/10 font-mono text-[8px] uppercase tracking-[0.1em] text-ink-mute">
+                <tr className="border-b border-white/10 text-[11px] text-ink-mute">
                   <th className="py-1.5 pr-3 font-medium">Model (out-of-fold)</th>
                   <th className="py-1.5 pr-3 font-medium">Role</th>
                   <th className="py-1.5 pr-3 text-right font-medium">Mean R²</th>
@@ -698,18 +697,18 @@ function ValidationReport() {
                   return (
                     <tr
                       key={m.id}
-                      className={`border-b border-white/[0.06] text-[11px] text-ink-soft ${isBest ? "bg-glacier/[0.06]" : ""}`}
+                      className={`border-b border-white/[0.06] text-[12px] text-ink-soft ${isBest ? "bg-glacier/[0.06]" : ""}`}
                       data-validation-model={m.id}
                     >
                       <td className="py-2 pr-3">
                         <span className={isBest ? "font-medium text-white" : "text-white"}>{m.label || m.id}</span>
-                        <span className="block font-mono text-[8px] uppercase tracking-[0.08em] text-ink-mute">{m.id}</span>
+                        <span className="block text-[11px] text-ink-mute">{m.id}</span>
                       </td>
-                      <td className="py-2 pr-3 font-mono text-[9px] uppercase tracking-[0.08em]">{m.role}</td>
-                      <td className="py-2 pr-3 text-right font-mono text-[10px] tabular-nums text-white">{fmt(m.overall?.mean_r2, 3)}</td>
-                      <td className="py-2 pr-3 text-right font-mono text-[10px] tabular-nums text-white">{fmt(m.overall?.mean_mae, 3)}</td>
-                      <td className="py-2 pr-3 text-right font-mono text-[10px] tabular-nums">{fmt(m.overall?.mean_rmse, 3)}</td>
-                      <td className="py-2 text-right font-mono text-[10px] tabular-nums">{fmt(m.overall?.mean_abs_bias, 3)}</td>
+                      <td className="py-2 pr-3 text-[11px]">{m.role}</td>
+                      <td className="py-2 pr-3 text-right text-[11.5px] tabular-nums text-white">{fmt(m.overall?.mean_r2, 3)}</td>
+                      <td className="py-2 pr-3 text-right text-[11.5px] tabular-nums text-white">{fmt(m.overall?.mean_mae, 3)}</td>
+                      <td className="py-2 pr-3 text-right text-[11.5px] tabular-nums">{fmt(m.overall?.mean_rmse, 3)}</td>
+                      <td className="py-2 text-right text-[11.5px] tabular-nums">{fmt(m.overall?.mean_abs_bias, 3)}</td>
                     </tr>
                   );
                 })}
@@ -719,15 +718,15 @@ function ValidationReport() {
 
           <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
             <div>
-              <p className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute">
+              <p className="text-[11px] text-ink-mute">
                 Empirical 80% residual intervals · selected surrogate
               </p>
               <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
                 {Object.entries(intervals).map(([k, iv]) => {
                   const meta = INTERVAL_META[k] || { label: k, unit: "", dec: 1 };
                   return (
-                    <div key={k} className="rounded-[8px] border border-white/10 bg-[#0a1220]/70 px-2.5 py-1.5 font-mono text-[9px] text-ink-soft" data-validation-interval={k}>
-                      <span className="block text-[8px] uppercase tracking-[0.08em] text-ink-mute">{meta.label}</span>
+                    <div key={k} className="rounded-md border border-white/10 bg-[#0a1626]/70 px-2.5 py-1.5 text-[11px] text-ink-soft" data-validation-interval={k}>
+                      <span className="block text-[11px] text-ink-mute">{meta.label}</span>
                       <span className="text-white">
                         {fmt(iv?.[0], meta.dec, true)} … {fmt(iv?.[1], meta.dec, true)}
                       </span>{" "}
@@ -736,19 +735,19 @@ function ValidationReport() {
                   );
                 })}
               </div>
-              <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
+              <p className="mt-2 text-[13px] leading-relaxed text-ink-mute">
                 {v.uncertainty?.interval_note}
               </p>
             </div>
 
             <div>
-              <p className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute">
+              <p className="text-[11px] text-ink-mute">
                 Out-of-fold error by snow-load stratum · selected surrogate
               </p>
               <div className="mt-1.5 overflow-x-auto">
                 <table className="w-full text-left" data-validation-strata>
                   <thead>
-                    <tr className="border-b border-white/10 font-mono text-[8px] uppercase tracking-[0.08em] text-ink-mute">
+                    <tr className="border-b border-white/10 text-[11px] text-ink-mute">
                       <th className="py-1.5 pr-2 font-medium">Stratum</th>
                       <th className="py-1.5 pr-2 text-right font-medium">n</th>
                       <th className="py-1.5 pr-2 text-right font-medium">MAE snow</th>
@@ -758,10 +757,10 @@ function ValidationReport() {
                   </thead>
                   <tbody>
                     {strata.map((s) => (
-                      <tr key={s.stratum} className="border-b border-white/[0.06] font-mono text-[9.5px] text-ink-soft">
+                      <tr key={s.stratum} className="border-b border-white/[0.06] text-[11.5px] text-ink-soft">
                         <td className="py-1.5 pr-2">
                           <span className="text-white">{s.stratum}</span>
-                          <span className="block text-[8px] text-ink-mute">
+                          <span className="block text-[11px] text-ink-mute">
                             {s.loading_range_cm?.[0] == null ? "low" : `${fmt(s.loading_range_cm[0], 1)} cm`}
                             {" – "}
                             {s.loading_range_cm?.[1] == null ? "high" : `${fmt(s.loading_range_cm[1], 1)} cm`}
@@ -780,15 +779,15 @@ function ValidationReport() {
           </div>
 
           <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-            <div className="rounded-[10px] border border-[#fbbf24]/35 bg-[#fbbf24]/[0.05] px-3.5 py-3" data-validation-observational>
-              <p className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[#fde9b8]">
+            <div className="rounded-md border border-[#e9ae45]/35 bg-[#e9ae45]/[0.05] px-3.5 py-3" data-validation-observational>
+              <p className="text-[11px] font-semibold text-[#fde9b8]">
                 Observational validation · {obs.status || "not claimed"}
               </p>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-ink-soft">{obs.reason}</p>
+              <p className="mt-1.5 text-[12px] leading-relaxed text-ink-soft">{obs.reason}</p>
               {Array.isArray(obs.what_would_close_it) && obs.what_would_close_it.length > 0 && (
                 <>
-                  <p className="mt-2 font-mono text-[8px] uppercase tracking-[0.1em] text-ink-mute">What would close the gap</p>
-                  <ul className="mt-1 list-disc space-y-1 pl-4 text-[10.5px] leading-relaxed text-ink-soft">
+                  <p className="mt-2 text-[11px] text-ink-mute">What would close the gap</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-4 text-[12px] leading-relaxed text-ink-soft">
                     {obs.what_would_close_it.map((w, i) => (
                       <li key={i}>{w}</li>
                     ))}
@@ -797,8 +796,8 @@ function ValidationReport() {
               )}
               {Array.isArray(obs.sources_considered) && obs.sources_considered.length > 0 && (
                 <>
-                  <p className="mt-2 font-mono text-[8px] uppercase tracking-[0.1em] text-ink-mute">Sources considered</p>
-                  <ul className="mt-1 space-y-1 text-[10px] leading-relaxed text-ink-mute">
+                  <p className="mt-2 text-[11px] text-ink-mute">Sources considered</p>
+                  <ul className="mt-1 space-y-1 text-[11.5px] leading-relaxed text-ink-mute">
                     {obs.sources_considered.map((s, i) => (
                       <li key={i}>
                         <span className="text-ink-soft">{s.name}</span>: {s.note}
@@ -810,20 +809,20 @@ function ValidationReport() {
             </div>
 
             <div>
-              <p className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute">Uncertainty taxonomy</p>
+              <p className="text-[11px] text-ink-mute">Uncertainty taxonomy</p>
               <ul className="mt-1.5 grid gap-1.5 sm:grid-cols-2" data-validation-taxonomy>
                 {taxonomy.map((t) => (
                   <li
                     key={t.type}
-                    className={`rounded-[8px] border px-2.5 py-2 text-[10px] leading-relaxed ${
-                      t.available ? "border-white/12 bg-white/[0.03] text-ink-soft" : "border-white/10 bg-[#0a1220]/60 text-ink-mute"
+                    className={`rounded-md border px-2.5 py-2 text-[11.5px] leading-relaxed ${
+                      t.available ? "border-ink-line bg-white/[0.03] text-ink-soft" : "border-white/10 bg-[#0a1626]/60 text-ink-mute"
                     }`}
                     data-taxonomy-type={t.type}
                     data-taxonomy-available={t.available ? "true" : "false"}
                   >
-                    <span className="flex items-center justify-between gap-2 font-mono text-[8px] uppercase tracking-[0.08em]">
+                    <span className="flex items-center justify-between gap-2 text-[11px]">
                       <span className={t.available ? "text-white" : "text-ink-mute"}>{t.label || t.type}</span>
-                      <span className={t.available ? "text-moss" : "text-[#fbbf24]"}>{t.available ? "quantified" : "not available"}</span>
+                      <span className={t.available ? "text-moss" : "text-[#e9ae45]"}>{t.available ? "quantified" : "not available"}</span>
                     </span>
                     <span className="mt-1 block">{t.available ? t.evidence : t.reason}</span>
                   </li>
@@ -831,8 +830,8 @@ function ValidationReport() {
               </ul>
               {Array.isArray(v.limitations) && v.limitations.length > 0 && (
                 <>
-                  <p className="mt-3 font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute">Limitations</p>
-                  <ul className="mt-1 list-disc space-y-1 pl-4 text-[10.5px] leading-relaxed text-ink-soft">
+                  <p className="mt-3 text-[11px] text-ink-mute">Limitations</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-4 text-[12px] leading-relaxed text-ink-soft">
                     {v.limitations.map((l, i) => (
                       <li key={i}>{l}</li>
                     ))}
@@ -843,7 +842,7 @@ function ValidationReport() {
           </div>
 
           {v.method?.note && (
-            <p className="mt-3 text-[12px] leading-relaxed text-ink-mute">{v.method.note}</p>
+            <p className="mt-3 text-[13px] leading-relaxed text-ink-mute">{v.method.note}</p>
           )}
           {contractLine(v.contract)}
         </>

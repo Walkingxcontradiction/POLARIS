@@ -78,7 +78,7 @@ export default function CommandPalette({ open, onClose, commands, apiStatus }) {
         {header && (
           <div
             role="presentation"
-            className="px-5 pb-1 pt-3 font-mono text-[8px] font-semibold uppercase tracking-[0.2em] text-ink-mute"
+            className="px-5 pb-1 pt-3 text-[11px] font-semibold text-ink-mute"
           >
             {header}
           </div>
@@ -97,15 +97,15 @@ export default function CommandPalette({ open, onClose, commands, apiStatus }) {
           }`}
         >
           <span className="min-w-0">
-            <span className="block text-[12px] font-medium leading-snug">{c.label}</span>
+            <span className="block text-[13px] font-medium leading-snug">{c.label}</span>
             {c.hint && (
-              <span className={`block font-mono text-[9px] leading-snug ${on ? "text-paper/60" : "text-ink-mute"}`}>
+              <span className={`block text-[11px] leading-snug ${on ? "text-paper/60" : "text-ink-mute"}`}>
                 {c.hint}
               </span>
             )}
           </span>
           {on && (
-            <span className="shrink-0 font-mono text-[10px] text-paper/60" aria-hidden="true">
+            <span className="shrink-0 text-[11.5px] text-paper/60" aria-hidden="true">
               ↵
             </span>
           )}
@@ -123,7 +123,7 @@ export default function CommandPalette({ open, onClose, commands, apiStatus }) {
 
   return createPortal(
     <div
-      className="geoff-backdrop fixed inset-0 z-[2000] flex items-start justify-center bg-[#070c18]/75 px-3 pt-[10vh] backdrop-blur-sm"
+      className="geoff-backdrop fixed inset-0 z-[2000] flex items-start justify-center bg-[#07111f]/75 px-3 pt-[10vh] backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
@@ -136,7 +136,7 @@ export default function CommandPalette({ open, onClose, commands, apiStatus }) {
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2.5 border-b border-ink/15 px-4 py-3">
-          <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-signal">
+          <span className="shrink-0 text-[11.5px] font-semibold text-signal">
             KangriNAV
           </span>
           <input
@@ -159,7 +159,7 @@ export default function CommandPalette({ open, onClose, commands, apiStatus }) {
             type="button"
             onClick={onClose}
             aria-label="Close command palette"
-            className="shrink-0 border border-ink/25 px-1.5 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute transition hover:border-ink hover:text-ink"
+            className="shrink-0 border border-ink/25 px-1.5 py-0.5 text-[11px] text-ink-mute transition hover:border-ink hover:text-ink"
           >
             Esc
           </button>
@@ -171,14 +171,14 @@ export default function CommandPalette({ open, onClose, commands, apiStatus }) {
           className="thin-scroll max-h-[55vh] overflow-y-auto pb-2"
         >
           {filtered.length === 0 ? (
-            <p className="px-4 py-8 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-ink-mute">
+            <p className="px-4 py-8 text-center text-[11.5px] text-ink-mute">
               No matching command
             </p>
           ) : (
             items
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-ink/15 bg-paper-dark/60 px-4 py-2 font-mono text-[8px] uppercase tracking-[0.12em] text-ink-mute">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-ink/15 bg-paper-dark/60 px-4 py-2 text-[11px] text-ink-mute">
           <span>↑↓ move · ↵ run · Esc close</span>
           <span className="flex items-center gap-1.5" data-api-status={apiStatus?.state || "checking"}>
             <span

@@ -40,7 +40,7 @@ const MAX_BOUNDS = [
   [34.36, 74.68],
 ];
 
-const LEG_COLOR = { vehicle: "#38bdf8", foot: "#e879f9", approach: "#34d399" };
+const LEG_COLOR = { vehicle: "#56c4dc", foot: "#cf7be0", approach: "#6bbf9f" };
 
 /** Group consecutive coordinates that share a leg into one polyline. */
 export function buildRuns(coords, legs) {
@@ -143,7 +143,7 @@ export default function NavMap({
       <TileLayer url={ROAD_OVERLAY_TILES} maxZoom={16} maxNativeZoom={16} opacity={0.72} detectRetina={false} />
       <Rectangle
         bounds={AREA_BOUNDS}
-        pathOptions={{ color: "#7dd3fc", weight: 1, opacity: 0.55, dashArray: "4 5", fill: false }}
+        pathOptions={{ color: "#9bdcea", weight: 1, opacity: 0.55, dashArray: "4 5", fill: false }}
         interactive={false}
       />
       <ViewSync view={view} coords={runs.length ? route?.route_coords : null} />
@@ -161,9 +161,9 @@ export default function NavMap({
             center={[h.lat, h.lng]}
             radius={isDest ? 7.4 : isCare ? 6.2 : hubRadius(h.type, zoomed)}
             pathOptions={{
-              color: isDest ? "#ffffff" : isCare ? "#7dd3fc" : "#04121e",
+              color: isDest ? "#ffffff" : isCare ? "#9bdcea" : "#07111f",
               weight: isDest ? 2.6 : isCare ? 2 : 1,
-              fillColor: hospital ? "#7dd3fc" : "#bae6fd",
+              fillColor: hospital ? "#9bdcea" : "#bfe6f0",
               fillOpacity: isDest || isCare ? 1 : 0.86,
               bubblingMouseEvents: false,
             }}
@@ -201,7 +201,7 @@ export default function NavMap({
           center={[origin.lat, origin.lng]}
           radius={7.5}
           interactive={false}
-          pathOptions={{ color: "#ffffff", weight: 3, fillColor: "#38bdf8", fillOpacity: 1 }}
+          pathOptions={{ color: "#ffffff", weight: 3, fillColor: "#56c4dc", fillOpacity: 1 }}
         />
       )}
       {origin && Number.isFinite(origin.lat) && (
@@ -209,7 +209,7 @@ export default function NavMap({
           center={[origin.lat, origin.lng]}
           radius={13}
           interactive={false}
-          pathOptions={{ color: "#38bdf8", weight: 1.5, opacity: 0.55, fill: false }}
+          pathOptions={{ color: "#56c4dc", weight: 1.5, opacity: 0.55, fill: false }}
         />
       )}
       {origin && Number.isFinite(origin.lat) && (
@@ -217,7 +217,7 @@ export default function NavMap({
           center={[origin.lat, origin.lng]}
           radius={1}
           interactive={false}
-          pathOptions={{ color: "#38bdf8", opacity: 0, fillOpacity: 0 }}
+          pathOptions={{ color: "#56c4dc", opacity: 0, fillOpacity: 0 }}
         >
           <Tooltip direction="top" offset={[0, -12]} className="nav-tip nav-tip-you" permanent opacity={1}>
             <strong>{originName}</strong>

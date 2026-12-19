@@ -14,6 +14,8 @@ import L from "leaflet";
 import SnowLayer from "./SnowLayer.jsx";
 import Telemetry from "./Telemetry.jsx";
 import TopNav, { VIEWS } from "./TopNav.jsx";
+import StatusStrip from "./StatusStrip.jsx";
+import ElevationScale, { elevationAt } from "./ElevationScale.jsx";
 import ForecastView from "./views/ForecastView.jsx";
 import SnowLabView from "./views/SnowLabView.jsx";
 import DataView from "./views/DataView.jsx";
@@ -89,7 +91,7 @@ const LEG_STYLE = {
     interactive: false,
   },
   foot: {
-    color: "#e6b34a",
+    color: "#e9ae45",
     weight: 5,
     dashArray: "1 9",
     lineCap: "round",
@@ -159,33 +161,31 @@ function ClickCatcher({ onPick }) {
   return null;
 }
 
-function MapControls({ map, point }) {
+/** One column of map tools: layers, key, zoom, centre. */
+function MapControls({ map, point, panel, onPanel }) {
+  const cell = "grid h-10 w-10 place-items-center text-ink-soft transition-colors hover:bg-white/10 hover:text-white aria-expanded:bg-glacier aria-expanded:text-[#07111f]";
+  const S = ({ children }) => (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  );
   return (
-    <div className="pointer-events-auto absolute right-3 top-10 z-[850] flex flex-col divide-y divide-white/10 overflow-hidden rounded-lg border border-white/10 bg-[#0c1526]/85 shadow-sheet backdrop-blur-md lg:bottom-3 lg:left-3 lg:right-auto lg:top-auto lg:flex-row lg:divide-x lg:divide-y-0">
-      <button
-        type="button"
-        onClick={() => map?.zoomIn()}
-        aria-label="Zoom in"
-        className="grid h-9 w-9 place-items-center font-mono text-[15px] leading-none text-ink transition hover:bg-white/10"
-      >
-        +
+    <div className="pointer-events-auto absolute right-3 top-3 z-[850] flex flex-col divide-y divide-ink-line overflow-hidden rounded-lg border border-ink-line bg-[#0a1626]/95">
+      <button type="button" className={cell} aria-label="Map layers" title="Map layers" aria-expanded={panel === "layers"} onClick={() => onPanel("layers")}>
+        <S><path d="m9 2.5 6.5 3.6L9 9.7 2.5 6.1zM2.8 9.3 9 12.7l6.2-3.4M2.8 12.2 9 15.6l6.2-3.4" /></S>
       </button>
-      <button
-        type="button"
-        onClick={() => map?.zoomOut()}
-        aria-label="Zoom out"
-        className="grid h-9 w-9 place-items-center font-mono text-[15px] leading-none text-ink transition hover:bg-white/10"
-      >
-        −
+      <button type="button" className={cell} aria-label="Map key" title="Map key" aria-expanded={panel === "key"} onClick={() => onPanel("key")}>
+        <S><path d="M3 4.5h.01M3 9h.01M3 13.5h.01M6.5 4.5h8.5M6.5 9h8.5M6.5 13.5h8.5" /></S>
       </button>
-      <button
-        type="button"
-        onClick={() => map?.flyTo([point.lat, point.lng], Math.max(map.getZoom(), 14), { duration: 0.8 })}
-        aria-label="Centre on the selected point"
-        className="grid h-9 w-9 place-items-center font-mono text-[8px] font-semibold uppercase tracking-[0.08em] text-ink transition hover:bg-white/10"
-        title="Centre on the pin"
-      >
-        Pin
+      <button type="button" className={cell} aria-label="Zoom in" title="Zoom in" onClick={() => map?.zoomIn()}>
+        <S><path d="M9 4v10M4 9h10" /></S>
+      </button>
+      <button type="button" className={cell} aria-label="Zoom out" title="Zoom out" onClick={() => map?.zoomOut()}>
+        <S><path d="M4 9h10" /></S>
+      </button>
+      <button type="button" className={cell} aria-label="Centre on the selected point" title="Centre on the selected point"
+        onClick={() => map?.flyTo([point.lat, point.lng], Math.max(map.getZoom(), 14), { duration: 0.8 })}>
+        <S><circle cx="9" cy="9" r="4.5" /><path d="M9 1.8v2.7M9 13.5v2.7M1.8 9h2.7M13.5 9h2.7" /></S>
       </button>
     </div>
   );
@@ -202,7 +202,7 @@ function HubLayer({ hubs, assigned, onSimulate }) {
             center={[h.lat, h.lng]}
             radius={isAssigned ? 7.5 : 4.5}
             pathOptions={{
-              color: "#070c18",
+              color: "#07111f",
               weight: isAssigned ? 2 : 1,
               fillColor: hubColor(h.type),
               fillOpacity: 0.95,
@@ -214,17 +214,17 @@ function HubLayer({ hubs, assigned, onSimulate }) {
             <Popup>
               <div className="min-w-[200px] font-sans text-ink">
                 <div className="font-display text-base font-semibold leading-tight">{h.name}</div>
-                <div className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-mute">
+                <div className="mt-0.5 text-[11px] text-ink-mute">
                   {h.type}
                   {h.elevation_m != null ? ` · ${Math.round(h.elevation_m)} m` : ""}
                 </div>
-                <div className="mt-1.5 text-[11px] text-ink-soft">
+                <div className="mt-1.5 text-[12px] text-ink-soft">
                   OSM {h.osm_id} · <span className="text-signal">{h.operational_status}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onSimulate(h.lat, h.lng)}
-                  className="mt-2 border border-ink bg-ink px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-paper transition hover:border-signal hover:bg-signal"
+                  className="mt-2 border border-ink bg-ink px-2.5 py-1 text-[11px] font-semibold text-paper transition hover:border-signal hover:bg-signal"
                 >
                   Simulate here
                 </button>
@@ -418,7 +418,7 @@ function PlaceLayer({ places, activeId, onPick }) {
           key={p.id}
           center={[p.lat, p.lng]}
           radius={activeId === p.id ? 6 : 4}
-          pathOptions={{ color: "#070c18", weight: 1.5, fillColor: "#f472b6", fillOpacity: 0.95 }}
+          pathOptions={{ color: "#07111f", weight: 1.5, fillColor: "#d6e4ee", fillOpacity: 0.95 }}
           eventHandlers={{
             click: (e) => {
               if (e.originalEvent) L.DomEvent.stopPropagation(e.originalEvent);
@@ -449,13 +449,13 @@ function LayerToggle({ label, hint, color, on, onToggle, count }) {
     >
       <span
         className={`relative inline-block h-[16px] w-[30px] shrink-0 rounded-full transition ${
-          on ? "bg-glacier/80 shadow-[0_0_10px_rgba(56,189,248,0.45)]" : "bg-[#2c3850]"
+          on ? "bg-glacier/80" : "bg-[#2c3850]"
         }`}
         aria-hidden="true"
       >
         <span
           className={`absolute top-[3px] h-[10px] w-[10px] rounded-full transition-all duration-150 ${
-            on ? "left-[17px] bg-[#67e8f9]" : "left-[3px] bg-[#93a4bd]"
+            on ? "left-[17px] bg-[#bfe8f1]" : "left-[3px] bg-[#93a4bd]"
           }`}
         />
       </span>
@@ -464,11 +464,11 @@ function LayerToggle({ label, hint, color, on, onToggle, count }) {
         style={{ background: color, opacity: on ? 1 : 0.4 }}
         aria-hidden="true"
       />
-      <span className={`min-w-0 flex-1 truncate text-[11.5px] font-medium leading-tight ${on ? "text-[#e3ecf8]" : "text-[#8494ab]"}`}>
+      <span className={`min-w-0 flex-1 truncate text-[12.5px] font-medium leading-tight ${on ? "text-[#e3ecf8]" : "text-[#8494ab]"}`}>
         {label}
       </span>
       {count != null && (
-        <span className="shrink-0 font-mono text-[8.5px] text-[#6b7d96]" aria-hidden="true">
+        <span className="shrink-0 text-[11px] text-[#6b7d96]" aria-hidden="true">
           {count}
         </span>
       )}
@@ -489,34 +489,11 @@ function LayersPanel({
   onExaggeration,
   surfaceOpacity,
   onSurfaceOpacity,
-  open,
-  onToggleOpen,
 }) {
   const exPct = ((exaggeration - EXAGGERATION_MIN) / (EXAGGERATION_MAX - EXAGGERATION_MIN)) * 100;
   return (
-    <div className="flex flex-col items-start gap-2">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-label="Map layers"
-        onClick={onToggleOpen}
-        className={`sheet flex items-center gap-2 px-3 py-2 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] transition ${
-          open ? "text-white" : "text-[#b9c8dc] hover:text-white"
-        }`}
-      >
-        <span className="flex flex-col gap-[3px]" aria-hidden="true">
-          <span className="block h-[2px] w-3.5 rounded-full bg-glacier" />
-          <span className="block h-[2px] w-3.5 rounded-full bg-glacier/70" />
-          <span className="block h-[2px] w-3.5 rounded-full bg-glacier/45" />
-        </span>
-        Layers
-        <span className="text-[8px] text-ink-mute" aria-hidden="true">
-          {open ? "▾" : "▸"}
-        </span>
-      </button>
-      {open && (
-    <section className="sheet flex max-h-[calc(100svh-220px)] min-h-0 w-[212px] flex-col overflow-hidden" aria-label="Map layers">
-      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-2.5 pb-2.5 pt-2">
+    <section aria-label="Map layers">
+      <div>
         <div className="flex flex-col">
           <LayerToggle
             label="Terrain surface"
@@ -528,21 +505,21 @@ function LayersPanel({
           <LayerToggle
             label="Forecast snow cover"
             hint="Ground accumulation above the forecast snowline, scaled by the lying snow depth"
-            color="#7dd3fc"
+            color="#9bdcea"
             on={layers.snow}
             onToggle={() => onToggle("snow")}
           />
           <LayerToggle
             label="Roads"
             hint="Road-name overlay tiles (Esri reference layer)"
-            color="#fbbf24"
+            color="#e9ae45"
             on={layers.roads}
             onToggle={() => onToggle("roads")}
           />
           <LayerToggle
             label="Reference places"
             hint="The four reference places as pink dots: click a dot to pick it"
-            color="#f472b6"
+            color="#d6e4ee"
             on={layers.places}
             onToggle={() => onToggle("places")}
             count={PRESETS.length}
@@ -550,7 +527,7 @@ function LayersPanel({
           <LayerToggle
             label="Health facilities"
             hint="Hospitals and clinics from OpenStreetMap: community records, checked against OSM"
-            color="#f59e0b"
+            color="#e9ae45"
             on={layers.health}
             onToggle={() => onToggle("health")}
             count={healthCount}
@@ -558,7 +535,7 @@ function LayersPanel({
           <LayerToggle
             label="Emergency services"
             hint="Police stations from OpenStreetMap: community records, checked against OSM"
-            color="#38bdf8"
+            color="#56c4dc"
             on={layers.emergency}
             onToggle={() => onToggle("emergency")}
             count={emergencyCount}
@@ -573,7 +550,7 @@ function LayersPanel({
           <LayerToggle
             label="Traffic delay on route"
             hint="Colour each road segment of the care route by its modelled snow delay (clear free-flow time vs snow time); hover a stretch for the numbers"
-            color="#fb923c"
+            color="#e28a3c"
             on={layers.delay}
             onToggle={() => onToggle("delay")}
           />
@@ -581,10 +558,10 @@ function LayersPanel({
 
         <div className="mt-2 border-t border-white/10 pt-2.5">
           <div className="flex items-baseline justify-between gap-2 px-1.5">
-            <label htmlFor="geoff-exaggeration" className="text-[10.5px] font-medium text-[#b9c8dc]">
+            <label htmlFor="geoff-exaggeration" className="text-[12px] font-medium text-[#b9c8dc]">
               Vertical exaggeration
             </label>
-            <span className="font-mono text-[9px] text-[#8fd8ff]">{exaggeration.toFixed(1)}×</span>
+            <span className="text-[11px] text-[#a9deea]">{exaggeration.toFixed(1)}×</span>
           </div>
           <input
             id="geoff-exaggeration"
@@ -602,10 +579,10 @@ function LayersPanel({
 
         <div className="mt-2.5 border-t border-white/10 pt-2.5">
           <div className="flex items-baseline justify-between gap-2 px-1.5">
-            <label htmlFor="geoff-surface-opacity" className="text-[10.5px] font-medium text-[#b9c8dc]">
+            <label htmlFor="geoff-surface-opacity" className="text-[12px] font-medium text-[#b9c8dc]">
               Surface opacity
             </label>
-            <span className="font-mono text-[9px] text-[#8fd8ff]">{Math.round(surfaceOpacity)}%</span>
+            <span className="text-[11px] text-[#a9deea]">{Math.round(surfaceOpacity)}%</span>
           </div>
           <input
             id="geoff-surface-opacity"
@@ -622,14 +599,11 @@ function LayersPanel({
         </div>
       </div>
     </section>
-      )}
-    </div>
   );
 }
 
 /** "Reading this view" legend card: how the route, snow and dots on the map are drawn. */
 function MapLegend({ snowlineM, snowPossible, result }) {
-  const [open, setOpen] = useState(false);
   const snowText =
     snowPossible === true && snowlineM != null
       ? `Snow cover only above the ${Math.round(snowlineM).toLocaleString("en-GB")} m forecast snowline`
@@ -646,22 +620,8 @@ function MapLegend({ snowlineM, snowPossible, result }) {
   );
   const Dot = ({ color }) => <span className="h-[9px] w-[9px] rounded-full" style={{ background: color }} />;
   return (
-    <section className="sheet pointer-events-auto p-1.5" aria-label="Reading this view">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-label="Reading this view"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 font-mono text-[8.5px] font-medium uppercase tracking-[0.22em] text-[#8ea2bd] transition hover:text-white"
-      >
-        Reading this view
-        <span className="text-[8px] text-ink-mute" aria-hidden="true">
-          {open ? "▾" : "▸"}
-        </span>
-      </button>
-      {open && (
-      <div className="px-2.5 pb-2.5 pt-1">
-      <ul className="flex flex-col gap-1.5 text-[11.5px] leading-snug text-ink-soft">
+    <section aria-label="Map key">
+      <ul className="flex flex-col gap-1.5 text-[12.5px] leading-snug text-ink-soft">
         <Row
           swatch={
             <span className="flex h-[9px] w-4 overflow-hidden rounded-[2px]">
@@ -683,26 +643,24 @@ function MapLegend({ snowlineM, snowPossible, result }) {
         <Row swatch={<span className="block h-2.5 w-3.5 rounded-[2px] bg-[#eef4fa] ring-1 ring-glacier/50" />}>
           {snowText}
         </Row>
-        <Row swatch={<Dot color="#f472b6" />}>
+        <Row swatch={<Dot color="#d6e4ee" />}>
           Reference places: click a dot to pick it
         </Row>
-        <Row swatch={<Dot color="#f59e0b" />}>
+        <Row swatch={<Dot color="#e9ae45" />}>
           Health facilities (hospital, clinic): OSM community records, checked against OSM
         </Row>
-        <Row swatch={<Dot color="#38bdf8" />}>
+        <Row swatch={<Dot color="#56c4dc" />}>
           Emergency services (police): OSM community records, checked against OSM
         </Row>
         {result && (
-          <Row swatch={<span className="block h-[9px] w-[9px] rotate-45 bg-[#f8fafc] ring-1 ring-[#070c18]" />}>
+          <Row swatch={<span className="block h-[9px] w-[9px] rotate-45 bg-[#f8fafc] ring-1 ring-[#07111f]" />}>
             Care route: recommended hospital/clinic → pin · ring marks the choice
           </Row>
         )}
       </ul>
-      <p className="mt-2.5 border-t border-white/10 pt-2 text-[12px] leading-relaxed text-[#71839c]">
+      <p className="mt-2.5 border-t border-white/10 pt-2 text-[13px] leading-relaxed text-[#71839c]">
         Simulation only · modelled delay, not live traffic · no live road closures (check trafficpolice.jk.gov.in/advisory.html) · free-flow assumptions
       </p>
-      </div>
-      )}
     </section>
   );
 }
@@ -761,7 +719,12 @@ function Overview({
   });
   const [exaggeration, setExaggeration] = useState(EXAGGERATION_DEFAULT);
   const [surfaceOpacity, setSurfaceOpacity] = useState(100);
-  const [layersOpen, setLayersOpen] = useState(false);
+  const [mapPanel, setMapPanel] = useState(null);
+  const togglePanel = useCallback((id) => setMapPanel((p) => (p === id ? null : id)), []);
+  const [resultsOpen, setResultsOpen] = useState(true);
+  useEffect(() => {
+    if (map) map.invalidateSize();
+  }, [map, resultsOpen]);
   const toggleLayer = useCallback((key) => setLayers((l) => ({ ...l, [key]: !l[key] })), []);
 
   // Health facilities (hospital, clinic) and emergency services (police) are
@@ -796,6 +759,7 @@ function Overview({
   // ---- snow-on-map visuals --------------------------------------------------
   const t = Math.max(0, Math.min(1, (snowfall ?? 0) / 100));
   const extreme = (snowfall ?? 0) >= 100;
+  const pointM = useMemo(() => elevationAt(grid, point.lat, point.lng), [grid, point.lat, point.lng]);
   const snowlineM = forecast?.available ? forecast.snowline_m : null;
   const snowPossible = forecast?.available ? Boolean(forecast.snow_possible) : null;
   // The satellite textures stay the base; grade them a touch darker and cooler
@@ -816,10 +780,45 @@ function Overview({
     [grid, exaggeration, layers.relief]
   );
 
+  const originLabel =
+    snowOrigin === "lab" ? "Set in Snow Lab" : snowOrigin === "shared" ? "From a shared link" : "Open-Meteo forecast";
+  const originNote =
+    snowOrigin === "lab"
+      ? "Fresh snow from your designed storm. This is a what-if depth."
+      : snowOrigin === "shared"
+        ? "A what-if depth carried in the link you opened, not the forecast."
+        : hasSnow
+          ? `Gulmarg town, 2,650 m${snowAt ? `, ${snowAt}` : ""}. Modelled, not measured.`
+          : "Waiting for the current forecast.";
+  const snowDock = (
+    <>
+      <div className="shrink-0">
+        <p className="flex items-baseline gap-1.5">
+          <span className={`font-display text-[34px] font-semibold leading-none tracking-[-0.02em] ${extreme ? "hero-num-signal" : "hero-num"}`}>
+            {hasSnow ? snowfall : "…"}
+          </span>
+          <span className="text-[14px] text-ink-soft">cm of snow</span>
+        </p>
+      </div>
+      <div className="min-w-[200px] flex-1 text-[13px] leading-snug" data-snow-origin>
+        <p className="font-medium text-ink">
+          {originLabel}
+          {hasSnow && <span className={extreme ? "text-signal-dark" : "text-ochre"}>, {snowWord(snowfall).toLowerCase()}</span>}
+        </p>
+        <p className="text-ink-mute">{originNote}</p>
+        {extreme && <p className="text-signal-dark">At this depth the model shuts every road class.</p>}
+        {forecastError && <p className="text-ochre">{forecastError}</p>}
+      </div>
+      <button type="button" onClick={onOpenLab} className="btn-primary shrink-0">
+        Change snow in Snow Lab
+      </button>
+    </>
+  );
+
   return (
     <main className="relative flex min-h-0 flex-1 flex-col lg:h-full lg:flex-row lg:overflow-hidden">
       {/* ============================== MAP ============================== */}
-      <div className="relative z-0 order-1 h-[52svh] min-h-[340px] w-full overflow-hidden bg-[#070c18] lg:order-2 lg:h-full lg:min-h-0 lg:w-auto lg:min-w-0 lg:flex-1">
+      <div className="relative z-0 h-[58svh] min-h-[380px] w-full overflow-hidden bg-[#07111f] lg:h-full lg:min-h-0 lg:w-auto lg:min-w-0 lg:flex-1">
         <div className="h-full w-full transition-[filter] duration-500" style={{ filter: mapFilter }}>
           <MapContainer
             ref={handleMapRef}
@@ -879,7 +878,7 @@ function Overview({
             <RouteLayer result={shownResult} showDelay={layers.delay} />
             <Marker position={[point.lat, point.lng]} icon={PIN_ICON} zIndexOffset={800}>
               <Tooltip direction="top" offset={[0, -12]} opacity={1} permanent className="coord-tooltip">
-                <span className="font-mono text-[10px]">
+                <span className="text-[11.5px]">
                   {point.lat.toFixed(4)}, {point.lng.toFixed(4)}
                 </span>
               </Tooltip>
@@ -894,232 +893,73 @@ function Overview({
           map={map}
         />
 
-        {/* top kicker strip: what the layers on this map actually are */}
-        <div className="map-vignette pointer-events-none absolute inset-0 z-[840]" aria-hidden="true" />
-        <div className="pointer-events-none absolute left-1/2 top-2.5 z-[846] flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-x-2 overflow-hidden whitespace-nowrap rounded-full border border-white/10 bg-[#070c18]/80 px-3 py-1 font-mono text-[8px] font-medium uppercase tracking-[0.14em] text-[#9fb2cb] shadow-[0_10px_30px_-12px_rgba(0,0,0,0.9)] backdrop-blur-md">
-          <span className="text-[#e2ebf7]">KangriNAV</span>
-          <span className="text-[#54698a]" aria-hidden="true">|</span>
-          <span>Gulmarg digital twin</span>
-          <span className="hidden text-[#54698a] sm:inline" aria-hidden="true">|</span>
-          <span className="hidden text-[#f0b45a] sm:inline">Snow: forecast-driven · simulation</span>
+        {/* place picker */}
+        <div className="absolute left-3 right-16 top-3 z-[846] flex gap-px overflow-x-auto rounded-lg border border-ink-line bg-ink-line [scrollbar-width:none] sm:right-auto sm:max-w-[calc(100%-5rem)]" role="group" aria-label="Reference places">
+          {PRESETS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              title={p.note}
+              aria-pressed={point.presetId === p.id}
+              onClick={() => selectPreset(p)}
+              className="h-10 shrink-0 whitespace-nowrap bg-[#0a1626] px-3.5 text-[13px] font-medium text-ink-soft transition-colors hover:text-white aria-pressed:bg-glacier aria-pressed:text-[#07111f]"
+            >
+              {p.name}
+            </button>
+          ))}
         </div>
 
-        <MapControls map={map} point={point} />
+        <ElevationScale forecast={forecast?.available ? forecast : null} pointM={pointM} />
+        <MapControls map={map} point={point} panel={mapPanel} onPanel={togglePanel} />
+
+        {mapPanel && (
+          <div className="thin-scroll absolute right-16 top-3 z-[860] max-h-[calc(100%-1.5rem)] lg:max-h-[calc(100%-7rem)] w-[min(300px,calc(100%-5rem))] overflow-y-auto rounded-lg border border-ink-line bg-[#0e1c2e] p-3 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.8)]">
+            {mapPanel === "layers" ? (
+              <LayersPanel
+                layers={layers}
+                onToggle={toggleLayer}
+                healthCount={healthHubs.length}
+                emergencyCount={emergencyHubs.length}
+                exaggeration={exaggeration}
+                onExaggeration={setExaggeration}
+                surfaceOpacity={surfaceOpacity}
+                onSurfaceOpacity={setSurfaceOpacity}
+              />
+            ) : (
+              <MapLegend snowlineM={snowlineM} snowPossible={snowPossible} result={shownResult} />
+            )}
+          </div>
+        )}
+
+        {/* snow depth this run uses */}
+        <section className="absolute bottom-3 left-3 right-3 z-[848] hidden items-center gap-5 rounded-lg border border-ink-line bg-[#0a1626]/95 px-4 py-3 lg:flex" aria-label="Snow depth in this run">
+          {snowDock}
+        </section>
       </div>
 
-      {/* ============================== SIDE COLUMNS ============================== */}
+      <section className="flex flex-wrap items-center gap-x-5 gap-y-3 border-y border-ink-line bg-[#0a1626] px-4 py-3 lg:hidden" aria-label="Snow depth in this run">
+        {snowDock}
+      </section>
+
+      {!resultsOpen && !mapPanel && (
+        <button type="button" onClick={() => setResultsOpen(true)} className="btn-primary absolute right-16 top-3 z-[846] hidden h-10 lg:inline-flex">
+          Show results
+        </button>
+      )}
+
       <div className="contents">
-        {/* ---------- SCENARIO / CONTROLS ---------- */}
-        <aside className="thin-scroll col-bg order-2 flex w-full flex-col gap-3 px-3 pt-3 sm:gap-3.5 sm:px-4 sm:pt-4 lg:order-1 lg:h-full lg:max-h-full lg:w-[300px] lg:shrink-0 lg:gap-2.5 lg:overflow-y-auto lg:border-r lg:border-white/[0.07] lg:p-3 xl:w-[316px] 2xl:w-[340px]">
-          <header className="sheet relative overflow-hidden px-4 pb-4 pt-5">
-            <span
-              className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-glacier via-[#818cf8] to-signal"
-              aria-hidden="true"
-            />
-            <span
-              className="pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full bg-glacier/20 blur-3xl"
-              aria-hidden="true"
-            />
-            <p className="relative flex items-center gap-2 font-mono text-[8.5px] font-medium uppercase tracking-[0.2em] text-[#9ed9ff]">
-              <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-glacier shadow-[0_0_8px_rgba(56,189,248,0.9)]" aria-hidden="true" />
-              Gulmarg · Baramulla · Jammu &amp; Kashmir
-            </p>
-            <h1 className="relative mt-2.5 font-display text-[29px] font-semibold leading-[0.98] tracking-[-0.025em] text-white xl:text-[34px]">
-              Snow &amp; the{" "}
-              <span className="bg-gradient-to-r from-[#7dd3fc] to-[#38bdf8] bg-clip-text text-transparent">
-                road to care
-              </span>
-            </h1>
-            <p className="relative mt-2.5 max-w-[34ch] text-[12px] leading-relaxed text-ink-soft">
-              Pick a point. Change the snow in Snow Lab. See what it does to the time help takes.
-            </p>
-            <div className="relative mt-3.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/10 pt-2.5 font-mono text-[8px] font-medium uppercase tracking-[0.1em] text-ink-mute">
-              <span className="flex items-center gap-1.5">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-moss" aria-hidden="true" />
-                KangriNAV · winter emergency simulator
-              </span>
-              <span className="rounded-full border border-signal/40 bg-signal/10 px-2 py-0.5 text-signal">
-                Simulation only
-              </span>
-            </div>
-            {result?.contract && (
-              <p
-                className="relative mt-2 text-[12px] leading-relaxed text-ink-mute"
-                data-core-provenance
-              >
-                Kangri Core {result.contract.core_version} · {result.contract.source_label} · model{" "}
-                {result.contract.model_version}
-                {result.contract.forecast?.fingerprint ? ` · forecast ${result.contract.forecast.fingerprint}` : ""}
-                {result.contract.cached ? " · cached" : ""}
-              </p>
-            )}
-          </header>
-
-          <section className="sheet p-4">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 className="kicker text-ink-soft">01 · Where</h2>
-              <span className="font-mono text-[10px] text-ink-mute">
-                {point.lat.toFixed(4)}, {point.lng.toFixed(4)}
-              </span>
-            </div>
-            <p className="mt-2 text-[12px] leading-snug text-ink-soft">
-              <span className="font-semibold text-ink">{point.label}</span> · or click anywhere on the
-              map.
-            </p>
-            <div className="mt-3 grid grid-cols-2 gap-1.5">
-              {PRESETS.map((p) => {
-                const active = point.presetId === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => selectPreset(p)}
-                    className={`flex min-h-[56px] flex-col justify-between rounded-md border px-2.5 py-2 text-left transition ${
-                      active
-                        ? "border-glacier/60 bg-glacier/15 text-white shadow-[0_0_0_1px_rgba(56,189,248,0.25)]"
-                        : "border-white/10 bg-white/[0.03] text-ink hover:border-white/25 hover:bg-white/[0.07]"
-                    }`}
-                  >
-                    <span className="text-[11.5px] font-semibold leading-tight">{p.name}</span>
-                    <span className={`mt-1 text-[9px] leading-tight ${active ? "text-[#9ed9ff]" : "text-ink-mute"}`}>
-                      {p.note}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="sheet p-4">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 className="kicker text-ink-soft">02 · How much snow</h2>
-              <span
-                className={`font-mono text-[9px] font-medium uppercase tracking-[0.16em] ${
-                  extreme ? "text-signal" : "text-ink-mute"
-                }`}
-              >
-                {hasSnow ? snowWord(snowfall) : "Waiting for forecast"}
-              </span>
-            </div>
-            <div className="mt-1 flex items-end gap-2">
-              <span
-                className={`font-display text-[60px] font-semibold leading-[0.85] tracking-[-0.035em] xl:text-[68px] ${
-                  extreme ? "hero-num-signal" : "hero-num"
-                }`}
-              >
-                {hasSnow ? snowfall : "…"}
-              </span>
-              <span className="mb-2 font-mono text-[12px] font-medium uppercase tracking-[0.2em] text-ink-mute">
-                cm
-              </span>
-            </div>
-            <div
-              className="mt-3 h-[6px] w-full overflow-hidden rounded-full bg-white/10"
-              role="img"
-              aria-label={hasSnow ? `${snowfall} centimetres of lying snow: ${snowOrigin === "lab" ? "set in Snow Lab" : snowOrigin === "shared" ? "from a shared link, KangriLAB or Snow Lab" : "the real forecast snow"}` : "Snow depth loading"}
-            >
-              <div
-                className="h-full rounded-full"
-                style={{
-                  width: `${Math.round(t * 100)}%`,
-                  background: extreme ? "#f0563a" : (snowfall ?? 0) >= 50 ? "#38bdf8" : "#7dd3fc",
-                }}
-              />
-            </div>
-            <div className="mt-1 flex justify-between font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-mute" aria-hidden="true">
-              <span>0</span>
-              <span>Read-only here</span>
-              <span>100+</span>
-            </div>
-            <p className="mt-3 rounded-md border border-amber-300/20 border-l-2 border-l-amber-300/70 bg-white/[0.03] px-2.5 py-2 text-[11px] leading-snug text-ink-soft" data-snow-origin>
-              <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-[#f5c46a]">
-                {snowOrigin === "lab"
-                  ? "Set in Snow Lab · storm depth"
-                  : snowOrigin === "shared"
-                    ? "From a shared link · KangriLAB or Snow Lab"
-                    : "Real forecast snow · current hour"}
-              </span>
-              <br />
-              {snowOrigin === "lab" ? (
-                <>
-                  Snow Lab (04) sent this storm&apos;s fresh-snow depth from the full road-network
-                  outlook to this map. Send the real forecast snow back, or try another storm, in
-                  Snow Lab.
-                </>
-              ) : snowOrigin === "shared" ? (
-                <>
-                  This depth came in the link: a storm designed in KangriLAB or Snow Lab, the same
-                  model. It is a what-if depth, not the forecast. Change it in Snow Lab (04), or
-                  design a different storm in{" "}
-                  <a
-                    href="https://kangrilab.vercel.app"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-medium text-[#c4b5fd] underline decoration-[#c4b5fd]/40 underline-offset-2 hover:text-white"
-                  >
-                    KangriLAB ↗
-                  </a>
-                  .
-                </>
-              ) : (
-                <>
-                  {hasSnow
-                    ? `Current Open-Meteo forecast depth at Gulmarg town (2,650 m)${snowAt ? `, ${snowAt}` : ""}: a forecast (model output), not a gauge reading. `
-                    : "Waiting for the current forecast's snow depth. "}
-                  Read-only here; change it in Snow Lab (04).
-                </>
-              )}
-            </p>
-            <button
-              type="button"
-              onClick={onOpenLab}
-              className="mt-2.5 flex w-full items-center justify-between rounded-md border border-glacier/50 bg-glacier/15 px-2.5 py-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[#c9ecff] transition hover:border-glacier hover:bg-glacier hover:text-[#04121e]"
-            >
-              <span>Change the snow in Snow Lab</span>
-              <span aria-hidden="true">→</span>
-            </button>
-            {extreme && (
-              <p className="mt-3 rounded-md border-l-2 border-signal bg-signal-soft/70 px-3 py-2 text-[11px] leading-snug text-signal-dark">
-                Extreme depth: every road class is modelled as overwhelmed. Snow on the map stays
-                above the forecast snowline only.
-              </p>
-            )}
-            {forecastError && (
-              <p className="mt-2 rounded-md border-l-2 border-ochre bg-white/[0.04] px-2.5 py-1.5 text-[10px] leading-snug text-ink-soft">
-                {forecastError}
-              </p>
-            )}
-          </section>
-
-          {/* ---------- LAYERS PANEL (opens in the column, never over the map) ---------- */}
-          <LayersPanel
-            layers={layers}
-            onToggle={toggleLayer}
-            healthCount={healthHubs.length}
-            emergencyCount={emergencyHubs.length}
-            exaggeration={exaggeration}
-            onExaggeration={setExaggeration}
-            surfaceOpacity={surfaceOpacity}
-            onSurfaceOpacity={setSurfaceOpacity}
-            open={layersOpen}
-            onToggleOpen={() => setLayersOpen((v) => !v)}
-          />
-
-          <MapLegend snowlineM={snowlineM} snowPossible={snowPossible} result={shownResult} />
-        </aside>
-
-        {/* ---------- TELEMETRY ---------- */}
-        <aside className="thin-scroll col-bg order-3 flex w-full flex-col gap-3 px-3 pb-6 pt-3 sm:gap-3.5 sm:px-4 sm:pt-4 lg:h-full lg:max-h-full lg:w-[366px] lg:shrink-0 lg:gap-2.5 lg:overflow-y-auto lg:border-l lg:border-white/[0.07] lg:p-3 xl:w-[400px]">
+        {/* ---------- RESULTS ---------- */}
+        <aside className={`thin-scroll flex w-full flex-col bg-paper lg:h-full lg:w-[372px] lg:shrink-0 lg:overflow-y-auto lg:overflow-x-hidden lg:border-l lg:border-ink-line xl:w-[396px] ${resultsOpen ? "" : "lg:hidden"}`} aria-label="Results">
           {metaError && (
-            <div className="pointer-events-auto rounded-lg border border-signal bg-paper px-4 py-3 text-[11.5px] leading-snug text-ink shadow-sheet">
-              <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-signal">
+            <div className="pointer-events-auto rounded-lg border border-signal bg-paper px-4 py-3 text-[12.5px] leading-snug text-ink shadow-sheet">
+              <p className="text-[11px] font-semibold text-signal">
                 Mapped hubs unavailable
               </p>
               <p className="mt-1 text-ink-soft">{metaError}</p>
               <button
                 type="button"
                 onClick={retryMeta}
-                className="mt-2 rounded border border-glacier/60 bg-glacier/20 px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#c9ecff] transition hover:bg-glacier hover:text-[#04121e]"
+                className="mt-2 rounded border border-glacier/60 bg-glacier/20 px-2.5 py-1 text-[11px] font-semibold text-[#d6f0f6] transition hover:bg-glacier hover:text-[#07111f]"
               >
                 Retry
               </button>
@@ -1127,15 +967,15 @@ function Overview({
           )}
 
           {error && (
-            <div className="pointer-events-auto rounded-lg border border-signal bg-paper px-4 py-3 text-[12px] leading-snug text-ink shadow-sheet">
-              <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-signal">
+            <div className="pointer-events-auto rounded-lg border border-signal bg-paper px-4 py-3 text-[13px] leading-snug text-ink shadow-sheet">
+              <p className="text-[11px] font-semibold text-signal">
                 Simulation failed
               </p>
               <p className="mt-1 text-ink-soft">{error}</p>
               <button
                 type="button"
                 onClick={retry}
-                className="mt-2 rounded border border-glacier/60 bg-glacier/20 px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#c9ecff] transition hover:bg-glacier hover:text-[#04121e]"
+                className="mt-2 rounded border border-glacier/60 bg-glacier/20 px-2.5 py-1 text-[11px] font-semibold text-[#d6f0f6] transition hover:bg-glacier hover:text-[#07111f]"
               >
                 Retry
               </button>
@@ -1145,9 +985,9 @@ function Overview({
           {!result && loading && !error && (
             <div className="sheet pointer-events-auto px-4 py-4">
               <p className="kicker">Connecting</p>
-              <p className="mt-1.5 text-[12px] leading-snug text-ink-soft">
+              <p className="mt-1.5 text-[13px] leading-snug text-ink-soft">
                 Waiting for the simulation service at{" "}
-                <span className="font-mono text-ink">{API_URL.replace(/^https?:\/\//, "")}</span>…
+                <span className="text-ink">{API_URL.replace(/^https?:\/\//, "")}</span>…
               </p>
               <div className="mt-3 h-[2px] w-full overflow-hidden bg-ink/10" aria-hidden="true">
                 <div className="load-bar" />
@@ -1158,6 +998,8 @@ function Overview({
           {shownResult && (
             <Telemetry
               result={shownResult}
+              point={point}
+              onHide={() => setResultsOpen(false)}
               loading={loading}
               lastUpdated={lastUpdated}
               pinned={pinned}
@@ -1166,65 +1008,25 @@ function Overview({
             />
           )}
 
-          {/* ---------- where the AI is, and is not ---------- */}
-          <section className="sheet pointer-events-auto p-3.5" data-ai-role>
-            <p className="kicker text-glacier-dark">Where the AI is, and where it isn&apos;t</p>
-            <h2 className="mt-1 font-display text-[17px] font-semibold leading-tight tracking-[-0.01em] text-white">
-              The road graph routes you; the surrogate only compares
-            </h2>
-            <p className="mt-1.5 text-[11.5px] leading-snug text-ink-soft">
-              This map runs on the real forecast snow and the road graph, no AI. Snow Lab&apos;s
-              valley outlook is the full road-network run too. Forecast (03) is the current Open-Meteo
-              forecast (live fetch, or the labelled cached snapshot when the live fetch fails), shown
-              as issued.
+          <details className="border-t border-ink-line px-5 py-4 text-[13px] leading-relaxed text-ink-soft" data-ai-role>
+            <summary className="cursor-pointer font-medium text-ink hover:text-white">Which of these numbers use AI?</summary>
+            <p className="mt-2">
+              None on this screen. The forecast snow sets the depth, and a shortest-path search over the mapped road
+              graph works out the route and time.
             </p>
-            <details className="group mt-2">
-              <summary className="cursor-pointer list-none font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#8ea2bd] transition hover:text-white">
-                What the two layers do in Snow Lab <span className="text-ink-mute" aria-hidden="true">▸</span>
-              </summary>
-            <ul className="mt-2 flex flex-col gap-2">
-              <li className="flex items-start gap-2">
-                <span className="mt-px w-[46px] shrink-0 rounded border border-glacier/50 bg-glacier-soft px-1 py-0.5 text-center font-mono text-[7.5px] font-semibold uppercase leading-none tracking-[0.1em] text-glacier-dark">
-                  AI
-                </span>
-                <span className="text-[11.5px] leading-snug text-ink-soft">
-                  <strong className="font-semibold text-ink">Snow Lab (04)</strong>: five storm levers go
-                  in; the full road-network run gives fresh snow and the valley-wide outlook, and a
-                  gradient-boosting surrogate emulator fitted to those runs is reported beside it as a
-                  comparison (and as a labelled fallback if the network run is unavailable). The
-                  surrogate is the only AI; a neural network was trained on the same runs, scored lower,
-                  and is shown for comparison in Snow Lab. Neither forecasts weather.
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="mt-px w-[46px] shrink-0 rounded border border-white/15 px-1 py-0.5 text-center font-mono text-[7.5px] font-semibold uppercase leading-none tracking-[0.1em] text-ink-mute">
-                  No AI
-                </span>
-                <span className="text-[11.5px] leading-snug text-ink-soft">
-                  <strong className="font-semibold text-ink">This map (01)</strong>: the real forecast
-                  snow sets the depth (change it only in Snow Lab); the road graph works out the
-                  response time and route.
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="mt-px w-[46px] shrink-0 rounded border border-white/15 px-1 py-0.5 text-center font-mono text-[7.5px] font-semibold uppercase leading-none tracking-[0.1em] text-ink-mute">
-                  No AI
-                </span>
-                <span className="text-[11.5px] leading-snug text-ink-soft">
-                  <strong className="font-semibold text-ink">Forecast (03)</strong>: the current
-                  Open-Meteo forecast (live fetch, or labelled cached snapshot fallback), shown as issued.
-                </span>
-              </li>
-            </ul>
-            </details>
-            <button
-              type="button"
-              onClick={onOpenLab}
-              className="mt-2.5 rounded border border-glacier/50 bg-glacier/15 px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#c9ecff] transition hover:bg-glacier hover:text-[#04121e]"
-            >
-              Open Snow Lab →
-            </button>
-          </section>
+            <p className="mt-2">
+              Snow Lab also runs the full road network. Beside it, for comparison, it shows a gradient-boosting model
+              fitted to those runs, and uses that model as a labelled fallback if the network run is unavailable. A
+              neural network trained on the same runs scored lower and is shown there too. Neither forecasts weather.
+            </p>
+            {result?.contract && (
+              <p className="mt-2 text-ink-mute" data-core-provenance>
+                Kangri Core {result.contract.core_version}, {result.contract.source_label}, model {result.contract.model_version}
+                {result.contract.forecast?.fingerprint ? `, forecast ${result.contract.forecast.fingerprint}` : ""}
+                {result.contract.cached ? ", cached" : ""}
+              </p>
+            )}
+          </details>
         </aside>
       </div>
     </main>
@@ -1554,7 +1356,7 @@ export default function App() {
     setMetaSeq((s) => s + 1);
   }, []);
 
-  // Snow Lab -> Overview: the only way the lying snow on the Overview map can
+  // Snow Lab -> Overview: the only way the lying snow on the Operations map can
   // change. "lab" sends the storm's fresh-snow depth from the valley outlook;
   // "forecast" sends the real forecast snow for the current hour back.
   const applyFromLab = useCallback(
@@ -1681,7 +1483,7 @@ export default function App() {
         id: `view-${v.id}`,
         group: "Views",
         label: `Go to ${v.label}`,
-        hint: `${v.n} · ${v.id === "overview" ? "landing page" : `#${v.id}`}`,
+        hint: `Press ${v.n}`,
         keywords: `tab view navigate ${v.label} ${v.n}`,
         run: () => navigate(v.id),
       });
@@ -1807,7 +1609,7 @@ export default function App() {
   const hubs = useMemo(() => (Array.isArray(meta?.hubs) ? meta.hubs : []), [meta]);
 
   return (
-    <div className="relative flex min-h-full w-full flex-col overflow-x-hidden bg-[#070c18] font-sans text-ink lg:h-full lg:flex-row lg:overflow-hidden">
+    <div className="relative flex min-h-full w-full flex-col overflow-x-hidden bg-[#07111f] font-sans text-ink lg:h-full lg:overflow-hidden">
       <TopNav
         view={view}
         onNavigate={navigate}
@@ -1820,7 +1622,9 @@ export default function App() {
         onUnpin={unpinScenario}
         pinned={pinned}
         onCopyLink={copyShareLink}
+        onExport={exportScenario}
       />
+      <StatusStrip forecast={forecast} hubCount={hubs.length} />
 
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       {view === "overview" && (
