@@ -531,3 +531,9 @@ input[type="range"].glass-slider:focus-visible::-webkit-slider-thumb {
     animation: none !important;
   }
 }
+
+/* Whole-valley view: soften the edge where the elevation data ends. */
+.map-fade {
+  mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+  mask-composite: intersect;
+}

@@ -15,6 +15,7 @@ import SnowLayer from "./SnowLayer.jsx";
 import Telemetry from "./Telemetry.jsx";
 import TopNav, { VIEWS } from "./TopNav.jsx";
 import StatusStrip from "./StatusStrip.jsx";
+import { EMBEDDED, listenToLab, sendPlace } from "./embed.js";
 import ElevationScale, { elevationAt } from "./ElevationScale.jsx";
 import ForecastView from "./views/ForecastView.jsx";
 import SnowLabView from "./views/SnowLabView.jsx";
@@ -410,6 +411,50 @@ function RouteLayer({ result, showDelay = true }) {
 }
 
 /** Clickable pink dots for the reference places (the same four as the presets). */
+/** The area that holds the mapped settlements. */
+const VALLEY_BOUNDS = [
+  [33.975, 74.27],
+  [34.25, 74.53],
+];
+const ACCESS_COLORS = { open: "#6bbf9f", lost: "#ee7d76" };
+
+/** KangriLAB's 52 settlements, coloured by vehicle access in the lab's storm. */
+function SettlementLayer({ settlements, onPick }) {
+  return settlements.map((s) => {
+    const time = Number.isFinite(s.effective_min) ? `${s.effective_min.toFixed(1)} min to care` : "no route to care";
+    return (
+      <CircleMarker
+        key={`${s.name}-${s.lat}-${s.lon}`}
+        center={[s.lat, s.lon]}
+        radius={6}
+        pathOptions={{ color: "#07111f", weight: 1.5, fillColor: s.vehicle_reachable ? ACCESS_COLORS.open : ACCESS_COLORS.lost, fillOpacity: 0.95 }}
+        eventHandlers={{
+          click: (e) => {
+            if (e.originalEvent) L.DomEvent.stopPropagation(e.originalEvent);
+            onPick(s.lat, s.lon, String(s.name));
+          },
+        }}
+      >
+        <Tooltip direction="top" offset={[0, -6]} className="hub-tooltip" opacity={1}>
+          {s.name}: {time}, {s.vehicle_reachable ? "vehicle route open" : "no vehicle route"}
+        </Tooltip>
+      </CircleMarker>
+    );
+  });
+}
+
+function SettlementKey({ settlements }) {
+  const open = settlements.filter((s) => s.vehicle_reachable).length;
+  if (!settlements.length) return null;
+  const dot = (c) => <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c }} aria-hidden="true" />;
+  return (
+    <div className="absolute bottom-3 left-3 z-[848] flex flex-wrap gap-x-4 gap-y-1 rounded-lg border border-ink-line bg-[#0a1626]/95 px-3 py-2 text-[13px] text-ink-soft" data-settlement-key>
+      <span className="flex items-center gap-2">{dot(ACCESS_COLORS.open)} {open} settlements with a vehicle route</span>
+      <span className="flex items-center gap-2">{dot(ACCESS_COLORS.lost)} {settlements.length - open} without</span>
+    </div>
+  );
+}
+
 function PlaceLayer({ places, activeId, onPick }) {
   return (
     <>
@@ -692,8 +737,23 @@ function Overview({
   onPin,
   onUnpin,
   onOpenLab,
+  labStorm,
+  detailsSeq,
 }) {
   const [map, setMap] = useState(null);
+  // In the lab the storm's temperature moves the forecast's snow line too.
+  const baseForecast = forecast;
+  const shiftM = labStorm?.snowlineShiftM || 0;
+  forecast = useMemo(() => {
+    if (!baseForecast?.available || !shiftM) return baseForecast;
+    const move = (m) => (m == null ? m : m + shiftM);
+    return {
+      ...baseForecast,
+      snowline_m: move(baseForecast.snowline_m),
+      freezing_level_m: move(baseForecast.freezing_level_m),
+      snow_level_m: move(baseForecast.snow_level_m),
+    };
+  }, [baseForecast, shiftM]);
   const hasSnow = snowfall != null;
   const snowAt = realSnow?.time
     ? (() => {
@@ -721,7 +781,10 @@ function Overview({
   const [surfaceOpacity, setSurfaceOpacity] = useState(100);
   const [mapPanel, setMapPanel] = useState(null);
   const togglePanel = useCallback((id) => setMapPanel((p) => (p === id ? null : id)), []);
-  const [resultsOpen, setResultsOpen] = useState(true);
+  const [resultsOpen, setResultsOpen] = useState(!EMBEDDED);
+  useEffect(() => {
+    if (detailsSeq) setResultsOpen(true);
+  }, [detailsSeq]);
   useEffect(() => {
     if (map) map.invalidateSize();
   }, [map, resultsOpen]);
@@ -752,9 +815,14 @@ function Overview({
   }, []);
 
   const shownResult = error ? null : result;
+  // Draw a route only under the pin it was run for.
+  const drawnResult =
+    shownResult?.request && Math.abs(shownResult.request.lat - point.lat) < 1e-5 && Math.abs(shownResult.request.lng - point.lng) < 1e-5
+      ? shownResult
+      : null;
   // The ring on the map marks the hospital-choice recommendation (the
   // fastest responder stays available in the Emergency service tab).
-  const assignedHub = shownResult?.recommended_care?.hub || shownResult?.nearest_hub || null;
+  const assignedHub = drawnResult?.recommended_care?.hub || drawnResult?.nearest_hub || null;
 
   // ---- snow-on-map visuals --------------------------------------------------
   const t = Math.max(0, Math.min(1, (snowfall ?? 0) / 100));
@@ -818,12 +886,12 @@ function Overview({
   return (
     <main className="relative flex min-h-0 flex-1 flex-col lg:h-full lg:flex-row lg:overflow-hidden">
       {/* ============================== MAP ============================== */}
-      <div className="relative z-0 h-[58svh] min-h-[380px] w-full overflow-hidden bg-[#07111f] lg:h-full lg:min-h-0 lg:w-auto lg:min-w-0 lg:flex-1">
+      <div className={`relative z-0 w-full overflow-hidden bg-[#07111f] ${EMBEDDED ? "h-full" : "h-[58svh] min-h-[380px]"} lg:h-full lg:min-h-0 lg:w-auto lg:min-w-0 lg:flex-1`}>
         <div className="h-full w-full transition-[filter] duration-500" style={{ filter: mapFilter }}>
           <MapContainer
             ref={handleMapRef}
-            center={MAP_CENTRE}
-            zoom={14}
+            {...(EMBEDDED ? { bounds: VALLEY_BOUNDS } : { center: MAP_CENTRE, zoom: 14 })}
+            scrollWheelZoom={!EMBEDDED}
             minZoom={11}
             maxZoom={18}
             maxBounds={MAX_BOUNDS}
@@ -841,7 +909,7 @@ function Overview({
                 pane="relief"
                 interactive={false}
                 zIndex={5}
-                className="relief-layer"
+                className={EMBEDDED ? "relief-layer map-fade" : "relief-layer"}
               />
             )}
             {overlayUrl && layers.snow && (
@@ -850,6 +918,7 @@ function Overview({
                 bounds={gridBounds(grid)}
                 opacity={groundOpacity}
                 pane="snowground"
+                className={EMBEDDED ? "map-fade" : ""}
                 interactive={false}
                 zIndex={10}
               />
@@ -875,7 +944,8 @@ function Overview({
             {layers.emergency && (
               <HubLayer hubs={emergencyHubs} assigned={assignedHub} onSimulate={pickPoint} />
             )}
-            <RouteLayer result={shownResult} showDelay={layers.delay} />
+            {labStorm && <SettlementLayer settlements={labStorm.settlements} onPick={pickPoint} />}
+            <RouteLayer result={drawnResult} showDelay={layers.delay} />
             <Marker position={[point.lat, point.lng]} icon={PIN_ICON} zIndexOffset={800}>
               <Tooltip direction="top" offset={[0, -12]} opacity={1} permanent className="coord-tooltip">
                 <span className="text-[11.5px]">
@@ -895,6 +965,15 @@ function Overview({
 
         {/* place picker */}
         <div className="absolute left-3 right-16 top-3 z-[846] flex gap-px overflow-x-auto rounded-lg border border-ink-line bg-ink-line [scrollbar-width:none] sm:right-auto sm:max-w-[calc(100%-5rem)]" role="group" aria-label="Reference places">
+          {EMBEDDED && (
+            <button
+              type="button"
+              onClick={() => map?.flyToBounds(VALLEY_BOUNDS, { duration: 0.8, padding: [8, 8] })}
+              className="h-10 shrink-0 whitespace-nowrap bg-[#0a1626] px-3.5 text-[13px] font-medium text-ink-soft transition-colors hover:text-white"
+            >
+              Whole valley
+            </button>
+          )}
           {PRESETS.map((p) => (
             <button
               key={p.id}
@@ -932,16 +1011,19 @@ function Overview({
         )}
 
         {/* snow depth this run uses */}
-        <section className="absolute bottom-3 left-3 right-3 z-[848] hidden items-center gap-5 rounded-lg border border-ink-line bg-[#0a1626]/95 px-4 py-3 lg:flex" aria-label="Snow depth in this run">
-          {snowDock}
-        </section>
+        {!EMBEDDED && (
+          <section className="absolute bottom-3 left-3 right-3 z-[848] hidden items-center gap-5 rounded-lg border border-ink-line bg-[#0a1626]/95 px-4 py-3 lg:flex" aria-label="Snow depth in this run">
+            {snowDock}
+          </section>
+        )}
+        {labStorm && <SettlementKey settlements={labStorm.settlements} />}
       </div>
 
-      <section className="flex flex-wrap items-center gap-x-5 gap-y-3 border-y border-ink-line bg-[#0a1626] px-4 py-3 lg:hidden" aria-label="Snow depth in this run">
+      <section className={`flex-wrap items-center gap-x-5 gap-y-3 border-y border-ink-line bg-[#0a1626] px-4 py-3 lg:hidden ${EMBEDDED ? "hidden" : "flex"}`} aria-label="Snow depth in this run">
         {snowDock}
       </section>
 
-      {!resultsOpen && !mapPanel && (
+      {!EMBEDDED && !resultsOpen && !mapPanel && (
         <button type="button" onClick={() => setResultsOpen(true)} className="btn-primary absolute right-16 top-3 z-[846] hidden h-10 lg:inline-flex">
           Show results
         </button>
@@ -949,7 +1031,7 @@ function Overview({
 
       <div className="contents">
         {/* ---------- RESULTS ---------- */}
-        <aside className={`thin-scroll flex w-full flex-col bg-paper lg:h-full lg:w-[372px] lg:shrink-0 lg:overflow-y-auto lg:overflow-x-hidden lg:border-l lg:border-ink-line xl:w-[396px] ${resultsOpen ? "" : "lg:hidden"}`} aria-label="Results">
+        <aside className={EMBEDDED ? `thin-scroll absolute inset-y-0 right-0 z-[870] w-full max-w-[380px] flex-col overflow-y-auto overflow-x-hidden border-l border-ink-line bg-paper ${resultsOpen ? "flex" : "hidden"}` : `thin-scroll flex w-full flex-col bg-paper lg:h-full lg:w-[372px] lg:shrink-0 lg:overflow-y-auto lg:overflow-x-hidden lg:border-l lg:border-ink-line xl:w-[396px] ${resultsOpen ? "" : "lg:hidden"}`} aria-label="Results">
           {metaError && (
             <div className="pointer-events-auto rounded-lg border border-signal bg-paper px-4 py-3 text-[12.5px] leading-snug text-ink shadow-sheet">
               <p className="text-[11px] font-semibold text-signal">
@@ -1169,6 +1251,20 @@ export default function App() {
       stale: Boolean(forecast.is_stale),
     };
   }, [forecast]);
+  const [labStorm, setLabStorm] = useState(null);
+  const [detailsSeq, setDetailsSeq] = useState(0);
+  useEffect(
+    () =>
+      listenToLab({
+        onStorm: (storm) => {
+          setLabStorm(storm);
+          setSnowOverride(storm.cm);
+          setSnowOrigin("shared");
+        },
+        onDetails: () => setDetailsSeq((s) => s + 1),
+      }),
+    []
+  );
   const snowfall = snowOrigin === "forecast" ? (realSnow ? realSnow.cm : null) : snowOverride;
 
   // Keep the URL in step with the selected point and depth (no new history entries).
@@ -1329,12 +1425,12 @@ export default function App() {
     };
   }, [point, snowfall, retrySeq]);
 
-  const pickPoint = useCallback((lat, lng) => {
+  const pickPoint = useCallback((lat, lng, label) => {
     immediateRef.current = true;
     setPoint({
       lat: Number(lat.toFixed(6)),
       lng: Number(lng.toFixed(6)),
-      label: "Custom point",
+      label: typeof label === "string" ? label : "Custom point",
       presetId: null,
     });
   }, []);
@@ -1570,6 +1666,7 @@ export default function App() {
 
   // Global keyboard shortcuts: Ctrl/⌘+K, 1–6, [ ], P, ?. Paused while typing.
   useEffect(() => {
+    if (EMBEDDED) return undefined;
     const onKeyDown = (e) => {
       const mod = e.metaKey || e.ctrlKey;
       if (mod && !e.altKey && e.key.toLowerCase() === "k") {
@@ -1606,11 +1703,29 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [paletteOpen, shortcutsOpen, view, navigate, pinScenario]);
 
+  // Tell the lab which place is selected and what this storm does to it.
+  useEffect(() => {
+    if (!EMBEDDED) return;
+    const req = result?.request;
+    const same = req && Math.abs(req.lat - point.lat) < 1e-5 && Math.abs(req.lng - point.lng) < 1e-5 && Math.round(req.snowfall_cm) === snowfall;
+    sendPlace({
+      label: point.label,
+      cm: snowfall,
+      error: error || null,
+      loading: !same,
+      snowMin: same ? result.snow_eta_min : null,
+      clearMin: same ? result.baseline_eta_min : null,
+      from: same ? result.nearest_hub?.name : null,
+      vehicle: same ? Boolean(result.vehicle_accessible) : null,
+    });
+  }, [point, snowfall, result, error]);
+
   const hubs = useMemo(() => (Array.isArray(meta?.hubs) ? meta.hubs : []), [meta]);
 
   return (
-    <div className="relative flex min-h-full w-full flex-col overflow-x-hidden bg-[#07111f] font-sans text-ink lg:h-full lg:overflow-hidden">
-      <TopNav
+    <div className={`relative flex w-full flex-col overflow-x-hidden bg-[#07111f] font-sans text-ink ${EMBEDDED ? "h-full overflow-hidden" : "min-h-full"} lg:h-full lg:overflow-hidden`}>
+      {!EMBEDDED && (
+        <TopNav
         view={view}
         onNavigate={navigate}
         onOpenPalette={openPalette}
@@ -1623,8 +1738,9 @@ export default function App() {
         pinned={pinned}
         onCopyLink={copyShareLink}
         onExport={exportScenario}
-      />
-      <StatusStrip forecast={forecast} hubCount={hubs.length} />
+        />
+      )}
+      {!EMBEDDED && <StatusStrip forecast={forecast} hubCount={hubs.length} />}
 
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       {view === "overview" && (
@@ -1651,6 +1767,8 @@ export default function App() {
           onPin={pinScenario}
           onUnpin={unpinScenario}
           onOpenLab={() => navigate("lab")}
+          labStorm={labStorm}
+          detailsSeq={detailsSeq}
         />
       )}
 

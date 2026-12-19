@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getJson, postJson } from "./api.js";
+import TwinPanel from "./TwinPanel.jsx";
 import StressBench from "./StressBench.jsx";
 import CoreBench from "./CoreBench.jsx";
 import ValleyMaps from "./ValleyMaps.jsx";
@@ -8,6 +9,8 @@ import ValleyMaps from "./ValleyMaps.jsx";
 const NAV_URL = "https://kangrinav.vercel.app";
 /** The map-first KangriNAV dashboard: the same engine and forecast, as a live twin. */
 const TWIN_URL = "https://kangrinav-twin.vercel.app";
+/** Address framed in the storm page; the local twin when developing. */
+const TWIN_PANEL_URL = /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname) ? `http://${window.location.hostname}:5173` : TWIN_URL;
 const NAV_POINT = { lat: 34.049, lng: 74.3921, label: "Gulmarg Market" };
 
 /** Lever that the breaking-point sweep pushes through its whole trained range. */
@@ -254,21 +257,16 @@ function Lever({ name, spec, value, onChange }) {
 function Tile({ k, value, baseline }) {
   const t = TARGETS[k];
   const delta = baseline != null && Number.isFinite(Number(baseline)) ? Number(value) - Number(baseline) : null;
+  const moved = delta != null && Math.abs(delta) >= (t.dec ? 0.05 : 0.5);
   return (
-    <div className="rounded-md border border-white/10 bg-white/[0.035] px-3 py-2.5">
-      <p className="text-[11px] font-medium leading-snug text-ink-mute">{t.short}</p>
-      <div className="mt-1.5 flex items-baseline gap-1.5">
-        <span className="font-display text-[27px] font-semibold leading-none tracking-[-0.02em] text-ink">
-          {fmtVal(k, value)}
-        </span>
-        <span className="text-[11px] text-ink-mute">{t.unit}</span>
-      </div>
-      {delta != null && Math.abs(delta) >= (t.dec ? 0.05 : 0.5) && (
-        <p className={`mt-1 text-[11px] ${delta > 0 ? "text-[#ffb3a3]" : "text-moss"}`}>
-          {delta > 0 ? "+" : "−"}
-          {Math.abs(delta).toFixed(t.dec)} vs forecast as issued
-        </p>
-      )}
+    <div>
+      <dt className="text-[13px] text-ink-mute">{t.short}</dt>
+      <dd className="mt-0.5 whitespace-nowrap text-[20px] font-semibold leading-tight text-white">
+        {fmtVal(k, value)} <span className="text-[13px] font-normal text-ink-soft">{t.unit}</span>
+      </dd>
+      <dd className={`text-[12px] ${moved ? (delta > 0 ? "text-[#ffb3a3]" : "text-moss") : "text-ink-mute"}`} title="Compared with the forecast as issued">
+        {moved ? `${delta > 0 ? "+" : "−"}${Math.abs(delta).toFixed(t.dec)}` : "no change"}
+      </dd>
     </div>
   );
 }
@@ -428,8 +426,9 @@ export default function App() {
     if (!lab || !specs[SWEEP_LEVER]) return undefined;
     const ctrl = new AbortController();
     const spec = specs[SWEEP_LEVER];
+    // Drop the old curve at once: it belongs to the previous storm.
+    setSweep({ loading: true, error: null, points: null });
     const timer = window.setTimeout(async () => {
-      setSweep((s) => ({ ...s, loading: true, error: null }));
       const xs = Array.from({ length: SWEEP_POINTS }, (_, i) =>
         Math.round((Number(spec.min) + ((Number(spec.max) - Number(spec.min)) * i) / (SWEEP_POINTS - 1)) * 100) / 100
       );
@@ -548,70 +547,12 @@ export default function App() {
         />
       )}
       <div className={tab === "storm" ? "flex flex-col gap-4" : "hidden"}>
-      {/* ------------------------------- hero ------------------------------- */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-stretch">
-        <section className="sheet relative flex flex-col overflow-hidden px-5 pb-5 pt-6 sm:px-6" data-lab-hero>
-          <div className="relative flex flex-wrap items-end justify-between gap-3">
-            <div>
-<p className="text-[14px] text-ink-soft">Fresh snow in the heaviest 24 hours</p>
-              <div className="mt-2 flex items-end gap-2.5">
-                <span className="hero-num font-display text-[72px] font-semibold leading-[0.82] tracking-[-0.035em] sm:text-[86px]">
-                  {heroPred ? fmtVal("loading_snow_cm", heroPred.loading_snow_cm) : "…"}
-                </span>
-                <span className="mb-2 text-[13px] font-medium text-ink-mute">cm</span>
-              </div>
-            </div>
-            <div className="self-start">
-              <span className={`mt-2 inline-block rounded-md border px-2 py-0.5 text-[11px] font-semibold ${isBaseline ? "border-moss/50 text-moss" : "border-glacier/60 text-[#bfe6f0]"}`}>
-                {isBaseline ? "Forecast as issued" : "Storm modified"}
-              </span>
-            </div>
-          </div>
-          <p className="relative mt-3 max-w-[60ch] text-[13.5px] leading-relaxed text-ink-soft">
-            Move the levers and the full road network is run again: every mapped clinic and hospital to all 52
-            mapped settlements. The baseline is a fixed Open-Meteo snapshot, not the live weather. The faster
-            surrogate ({model.family || lab.surrogate?.family}, {model.n_samples ?? lab.surrogate?.n_samples} runs,
-            held-out R² {model.mean_heldout_r2 != null ? Number(model.mean_heldout_r2).toFixed(3) : "—"}) drives the curves and stress tests.
-          </p>
-          <div className="relative mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {TILES.map((k) => (
-              <Tile key={k} k={k} value={heroPred?.[k]} baseline={basePred?.[k] ?? baseline?.[k]} />
-            ))}
-          </div>
-          {outlookState.loading && (
-            <p className="relative mt-3 text-[11px] text-glacier" data-outlook-running>
-              Running the full road network…
-            </p>
-          )}
-          {outlookState.error && !outlookPred && (
-            <p className="relative mt-3 text-[12px] text-[#ffb3a3]">
-              Road-network outlook did not return: {outlookState.error}. Showing the surrogate trace instead.
-            </p>
-          )}
-          {outlook?.fallback?.used && (
-            <p className="relative mt-3 rounded-md border border-[#e9ae45]/45 bg-[#e9ae45]/[0.07] px-3 py-2 text-[12px] leading-relaxed text-[#fde9b8]" data-outlook-fallback>
-              {outlook.fallback.label}
-            </p>
-          )}
-          {outlookSurro && !outlook?.fallback?.used && (
-            <p className="relative mt-3 text-[13px] leading-relaxed text-ink-mute" data-surrogate-compare>
-              surrogate emulator at the same levers: {fmtVal("loading_snow_cm", outlookSurro.loading_snow_cm)} cm fresh snow ·{" "}
-              {fmtVal("n_losing_access", outlookSurro.n_losing_access)} of 52 losing access: comparison only; it drives the
-              curves and stress tests
-              {outlookCmp?.n_losing_access != null
-                ? ` (differs from the road-network run by ${Number(outlookCmp.n_losing_access) > 0 ? "+" : ""}${Number(outlookCmp.n_losing_access).toFixed(1)} settlements)`
-                : ""}
-            </p>
-          )}
-        </section>
-
-        <section className="sheet px-5 pb-5 pt-5 sm:px-6">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <p className="kicker">Storm levers</p>
-              <h2 className="mt-1 font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] text-white">Design the storm</h2>
-            </div>
-            {traceState.loading && <Loading label="Scoring" />}
+      {/* ------------------- levers, results and the twin ------------------- */}
+      <div className="grid gap-4 lg:min-h-[calc(100svh-88px)] lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
+        <section className="sheet px-5 pb-5 pt-5">
+          <div className="flex items-baseline justify-between gap-2">
+            <h1 className="font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] text-white">Design the storm</h1>
+            {outlookState.loading && <span className="text-[13px] text-glacier" data-outlook-running>Running…</span>}
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {PRESETS.map((p) => (
@@ -636,7 +577,67 @@ export default function App() {
             ))}
           </div>
           {traceState.error && <p className="mt-3 text-[12px] text-[#ffb3a3]">{traceState.error}</p>}
+          <details className="mt-4 border-t border-white/10 pt-3 text-[13px] leading-relaxed text-ink-soft">
+            <summary className="cursor-pointer font-medium text-ink hover:text-white">How this is calculated</summary>
+            <p className="mt-2">
+              Each change runs the full road network again: every mapped clinic and hospital to all 52 mapped
+              settlements. The baseline is a fixed Open-Meteo snapshot, not the live weather.
+            </p>
+            <p className="mt-2">
+              The map treats the storm&apos;s fresh snow as lying snow. It moves the current forecast&apos;s snowline by
+              the temperature lever at 6.5 °C per km, which is an estimate. Snow shading fades out where the elevation data ends.
+            </p>
+            <p className="mt-2">
+              A faster model ({model.family || lab.surrogate?.family}, {model.n_samples ?? lab.surrogate?.n_samples} runs,
+              held-out R² {model.mean_heldout_r2 != null ? Number(model.mean_heldout_r2).toFixed(3) : "—"}) drives the curves and stress tests only.
+              {outlookSurro && !outlook?.fallback?.used && (
+                <span data-surrogate-compare>
+                  {" "}For this storm it gives {fmtVal("loading_snow_cm", outlookSurro.loading_snow_cm)} cm of fresh snow and{" "}
+                  {fmtVal("n_losing_access", outlookSurro.n_losing_access)} of 52 losing access.
+                </span>
+              )}
+            </p>
+          </details>
         </section>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <section className="sheet px-5 py-4" data-lab-hero>
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+              <div>
+                <p className="text-[13px] text-ink-soft">Fresh snow in the heaviest 24 hours</p>
+                <p className="mt-1 flex items-baseline gap-2">
+                  <span className="hero-num font-display text-[46px] font-semibold leading-none tracking-[-0.03em]">
+                    {heroPred ? fmtVal("loading_snow_cm", heroPred.loading_snow_cm) : "…"}
+                  </span>
+                  <span className="text-[14px] text-ink-soft">cm</span>
+                </p>
+              </div>
+              <dl className="grid w-full grid-cols-2 items-end gap-x-5 gap-y-3 sm:w-auto sm:min-w-[300px] sm:flex-1 sm:grid-cols-3 xl:grid-cols-6">
+                {TILES.map((k) => (
+                  <Tile key={k} k={k} value={heroPred?.[k]} baseline={basePred?.[k] ?? baseline?.[k]} />
+                ))}
+              </dl>
+            </div>
+          {outlookState.error && !outlookPred && (
+            <p className="relative mt-3 text-[12px] text-[#ffb3a3]">
+              Road-network outlook did not return: {outlookState.error}. Showing the surrogate trace instead.
+            </p>
+          )}
+          {outlook?.fallback?.used && (
+            <p className="relative mt-3 rounded-md border border-[#e9ae45]/45 bg-[#e9ae45]/[0.07] px-3 py-2 text-[12px] leading-relaxed text-[#fde9b8]" data-outlook-fallback>
+              {outlook.fallback.label}
+            </p>
+          )}
+          </section>
+          <TwinPanel
+            url={TWIN_PANEL_URL}
+            start={NAV_POINT}
+            cm={shareCm}
+            temperatureOffset={active.temperature_offset_c}
+            settlements={outlook?.settlement_places}
+            running={outlookState.loading}
+          />
+        </div>
       </div>
 
       {/* -------------------------- breaking point -------------------------- */}
@@ -946,7 +947,7 @@ export default function App() {
 /* ------------------------------------------------------------------ shell */
 
 const TABS = [
-  { id: "storm", label: "Design storm" },
+  { id: "storm", label: "Storm and twin" },
   { id: "valley", label: "Valley map" },
   { id: "stress", label: "Stress tests" },
   { id: "core", label: "Scenarios and checks" },
@@ -1025,7 +1026,7 @@ function Shell({ children, core, tab }) {
           <Tabs tab={tab} className="flex h-11 items-stretch overflow-x-auto border-b border-ink-line bg-[#0a1626] px-1 [scrollbar-width:none] lg:hidden" />
         )}
       </header>
-      <main className="mx-auto flex w-full max-w-[1280px] flex-col gap-4 px-4 pb-10 pt-6 sm:px-6">{children}</main>
+      <main className={`mx-auto flex w-full flex-col gap-4 px-4 pb-10 sm:px-6 ${tab === "storm" ? "max-w-[1800px] pt-4" : "max-w-[1280px] pt-6"}`}>{children}</main>
       <footer className="mx-auto w-full max-w-[1280px] px-4 pb-8 text-[13px] leading-relaxed text-ink-mute sm:px-6">
         <p className="max-w-[90ch]">
           Research simulation, not operational advice. Valley results come from the full road-network run on a fixed

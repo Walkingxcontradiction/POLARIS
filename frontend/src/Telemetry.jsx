@@ -8,6 +8,7 @@ import {
   hubColor,
   titleCase,
 } from "./ui";
+import { EMBEDDED } from "./embed.js";
 
 const TABS = [
   { id: "storm", label: "Snow impact" },
@@ -622,6 +623,23 @@ export default function Telemetry({ result, point, onHide, loading, lastUpdated,
   const [tab, setTab] = useState("storm");
   const risk = result?.citizen_impact?.risk_level || "low";
   const compare = compareWithPinned(result, pinned, risk);
+  // A result belongs to the place it was run for. Until the new run returns,
+  // never show the previous place's numbers under the new name.
+  const same = (a, b) => Math.abs(Number(a) - Number(b)) < 1e-5;
+  if (point && result?.request && !(same(result.request.lat, point.lat) && same(result.request.lng, point.lng))) {
+    return (
+      <section className="px-5 py-4" aria-busy="true" data-result-pending>
+        <p className="text-[13px] text-ink-mute">Time for help to reach</p>
+        <h1 className="mt-0.5 text-[20px] font-semibold leading-snug text-white">{point.label}</h1>
+        <p className="mt-4 text-[14px] text-ink-soft">{loading ? "Running the road model for this point…" : "No result for this point."}</p>
+        {loading && (
+          <div className="mt-3 h-[2px] overflow-hidden bg-ink/10" aria-hidden="true">
+            <div className="load-bar" />
+          </div>
+        )}
+      </section>
+    );
+  }
   return (
     <section className="relative">
       {loading && (
@@ -638,7 +656,7 @@ export default function Telemetry({ result, point, onHide, loading, lastUpdated,
           <div className="flex shrink-0 items-center gap-2">
             <RiskTag risk={risk} />
             {onHide && (
-              <button type="button" onClick={onHide} aria-label="Hide results" title="Hide results" className="hidden h-8 w-8 place-items-center rounded-md text-ink-mute transition-colors hover:bg-white/10 hover:text-white lg:grid">
+              <button type="button" onClick={onHide} aria-label="Hide results" title="Hide results" className={`h-8 w-8 place-items-center rounded-md text-ink-mute transition-colors hover:bg-white/10 hover:text-white ${EMBEDDED ? "grid" : "hidden lg:grid"}`}>
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
                   <path d="m4 4 8 8M12 4l-8 8" />
                 </svg>

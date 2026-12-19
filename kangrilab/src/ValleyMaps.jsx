@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CircleMarker, ImageOverlay, MapContainer, TileLayer, Tooltip } from "react-leaflet";
 import { getJson } from "./api.js";
+import { snowlineShift } from "./TwinPanel.jsx";
 import { gridBounds, snowOverlayUrl } from "./snowMask.js";
 
 /**
@@ -194,7 +195,9 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
   const hubs = layers.hubs;
   const forecast = layers.forecast;
   const grid = layers.grid;
-  const snowlineM = forecast?.available && forecast.snowline_m != null ? Number(forecast.snowline_m) : null;
+  // The temperature lever moves the snowline at the same rate as on the twin.
+  const shiftM = snowlineShift(outlook?.params?.temperature_offset_c);
+  const snowlineM = forecast?.available && forecast.snowline_m != null ? Number(forecast.snowline_m) + shiftM : null;
   const snowPossible = forecast?.available ? forecast.snow_possible === true : false;
 
   const overlay = useMemo(() => {
@@ -265,7 +268,7 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
     snowlineM == null
       ? "The forecast baseline's snowline is not available, so no snow shading is drawn."
       : snowPossible
-        ? `Forecast snowline ${fmt0(snowlineM)} m · ${nAbove} of ${nSett} mapped settlements sit at or above it · fresh snow ${fmt(freshCm)} cm.`
+        ? `${shiftM ? "Snowline for this storm" : "Forecast snowline"} ${fmt0(snowlineM)} m · ${nAbove} of ${nSett} mapped settlements sit at or above it · fresh snow ${fmt(freshCm)} cm.`
         : `The bundled forecast baseline puts the snowline at ${fmt0(snowlineM)} m, no snow accumulation is drawn on the terrain.`;
 
   return (
@@ -393,7 +396,7 @@ export default function ValleyMaps({ outlook, baseOutlook, loading }) {
             { color: "#64748b", label: "below the snowline" },
             { color: "#9bdcea", label: "health facility" },
           ]}
-          note={`White shading covers the 30 m terrain grid at or above the forecast baseline's snowline; its opacity rises with this storm's fresh snow (${fmt(freshCm)} cm). The levers move the fresh-snow figure, not the forecast snowline itself. Forecast model output, not radar, not a measurement.`}
+          note={`White shading covers the 30 m terrain grid at or above the snowline; its opacity rises with this storm's fresh snow (${fmt(freshCm)} cm). The temperature lever moves the forecast snowline at 6.5 °C per km, which is an estimate. Forecast model output, not radar, not a measurement.`}
         >
           <BaseMap>
             {overlay && (
